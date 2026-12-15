@@ -1,0 +1,99 @@
+---
+name: godot-run
+description: all-about-skill-tree の Godot をヘッドレスで動かす手順。GUT テストの実行（全体・ファイル指定・テスト名指定）、シーンを起動して入力（キー・マウス・メソッド呼び出し）を流したあとのシーンツリーをテキストで取得する動作確認、見えないデスクトップでのスクリーンショット撮影に使う。テストを回すとき、実装後に実際のゲームで動くか確かめたいとき、見た目を確認したいときに使う。
+---
+
+# godot-run
+
+Godot は原則 **ヘッドレス** で実行する（ウィンドウを開かない）。描画の見た目の確認が必要なときだけ `tools/screenshot.sh` で撮影する。
+スクリーンショットは必ず `tools/screenshot.sh` でとること。ゲームを普通に起動して撮ってはならない（ウィンドウが前面に出て、ユーザーの作業の邪魔になる）。
+スクリプトはどれも Bash で、プロジェクトルートを自動で解決するのでどこから実行してもよい。
+
+## Godot の場所
+
+`tools/find_godot.sh` が以下の順で探す。パスを直書きしないこと。
+
+1. 環境変数 `GODOT`
+2. PATH 上の `godot` / `godot4`
+3. よくある設置場所（`C:\Tools\Godot*` など。Windows ではコンソール版 `*_console.exe` を優先）
+
+見つからない場合は推測で探し回らず、ユーザーに `GODOT` の設定を依頼する。
+
+## テスト実行
+
+```bash
+tools/run_tests.sh                          # test/ 以下の全テスト
+tools/run_tests.sh -gselect=test_stage.gd   # ファイル指定
+tools/run_tests.sh -gunit_test_name=move    # テスト名の部分一致
+```
+
+- 事前に `--import` を実行するので、新規 `class_name` を追加した直後でも正しく解決される。
+- 出力の末尾の Totals（Tests / Passing Tests）を確認する。`| tail -20` で要約、失敗時は `| grep -B2 -A10 "\[Failed\]"` で詳細。
+- Red の確認では「失敗したこと」だけでなく **失敗理由のメッセージ** が意図どおりかを確認する。
+
+## 動作確認（シーンツリーの取得）
+
+```bash
+tools/dump_tree.sh [options]
+```
+
+| option | 意味 |
+|---|---|
+| `--scene=res://...` | 起動するシーン（既定: `project.godot` の main_scene = `res://main.tscn`） |
+| `--do=<steps>` | `;` 区切りの入力シナリオ（下表） |
+| `--root=<NodePath>` | 出力するサブツリーの起点（シーンルートからの相対） |
+| `--depth=<n>` | 出力する最大深さ |
+| `--props=a,b` | 追加で出すプロパティ（持っているノードのみ表示） |
+| `--frames=<n>` | シナリオ開始前に待つフレーム数（既定 2） |
+
+| step | 動作 |
+|---|---|
+| `key:SPACE` | キーを押して離す（`W`, `ESCAPE` など） |
+| `action:ui_accept` | InputMap のアクションを押して離す |
+| `move:400,300` / `click:400,300` / `rclick:400,300` | ビューポート座標でマウス操作 |
+| `moveto:<NodePath>` / `clickon:<NodePath>` | ノードの画面位置へマウス移動 / 左クリック（カメラ変換込み） |
+| `mdrag:400,300,500,250` | 中ボタンを押したまま 1点目→2点目へドラッグ |
+| `wait:10` | フレーム待機 |
+| `call:_start_stage` / `call:Path/method` | メソッドを呼んで戻り値を表示（引数なしのみ。パスを省くとシーンルート） |
+| `script:res://tools/scenarios/x.gd` | シナリオの `run(scene)` を実行（await 可）。キーの押しっぱなしや複数フレームの観察など、ステップで書けない操作に使う |
+| `shot:<絶対パス.png>` | 画面を PNG に保存（screenshot.sh で起動したときのみ） |
+
+各ノードは `名前 (class_name:組み込みクラス)` と、既定値から変わったものだけ
+（`pos` / `rot` / `scale` / `rect` / `text` / `HIDDEN` / `modulate` / `z` / `color`）を表示する。
+
+```bash
+tools/dump_tree.sh --depth=4                          # ツリー画面の構成
+tools/dump_tree.sh "--do=call:_start_stage;wait:60" --depth=1   # ステージを始めて1秒後
+tools/dump_tree.sh "--do=call:_start_stage;key:ESCAPE" --depth=4  # 一時停止メニュー
+```
+
+### このプロジェクトでよく使う操作
+
+- ステージを始める: `call:_start_stage`（ツリー画面の「ステージ N へ」ボタンと同じ）
+- 一時停止メニュー: `key:ESCAPE`
+- UI はコードで組み立てているので、ノード名は `@Button@327` のような自動名になる（下の注意を参照）
+
+### シナリオ
+`tools/scenarios/` に `extends RefCounted` で `func run(scene: Node) -> void` を持つスクリプトを置く。
+`scene` は起動したシーンのルート。観察結果は `print` で出力する。追加したらこの一覧に一行で説明を書く。
+
+- （まだない）
+
+## スクリーンショット（描画の確認）
+
+```bash
+tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/tree.png;call:_start_stage;wait:300;shot:<scratchpad の絶対パス>/stage.png" --depth=0
+```
+
+- 引数は dump_tree.sh と同じで、`shot:<絶対パス.png>` ステップで画面を保存する（Read で画像を見られる）。1回の起動で何枚でも撮れる。
+- Windows では見えない別のデスクトップで起動する（`tools/run_hidden.ps1`）ので、ウィンドウは画面に出ず、フォーカスも奪わない。
+- 解像度は環境変数 `RESOLUTION`（既定 1280x720）。環境変数 `TIMEOUT`（秒、既定 120）を過ぎたら強制終了する。
+- 出力（シーンツリーや `print`）はゲームの終了後にまとめて表示される。
+
+## 注意
+
+- 動的に生成したノードは `@Button@327` のような自動名になる。番号は構成が変わるとずれるので、
+  一度 `--depth` 付きで出力して名前を確かめてから `moveto:` / `clickon:` に使う。
+- ヘッドレスでは描画されない。`_draw()` の実際の見た目は screenshot.sh で確認する。
+- ツール本体は `tools/dump_scene_tree.gd`。足りない機能はそちらに追加する。
+- `tools/run_hidden.ps1` は ASCII のみで書くこと（Windows PowerShell 5.1 は BOM なし UTF-8 を読み違える）。
