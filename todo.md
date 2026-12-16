@@ -221,9 +221,9 @@ PoE2では、ノータブルは行き止まりが47%、通り道が45%、キー�
 
 ### テストリスト（TDD）
 - [x] override はほかの効果に関係なく、ステータスをその値にする
-- [ ] convert は from の値の ratio% を to に足し、from を0にする
-- [ ] convert は from の上限を掛ける前の値を使う
-- [ ] 変換で足された値にも to の increased・more が掛かる
+- [x] convert は from の値の ratio% を to に足し、from を0にする
+- [x] convert は from の上限を掛ける前の値を使う
+- [x] 変換で足された値にも to の increased・more が掛かる
 - [ ] 効果を「会心率は常に0%」「回避率を防御力に変換する（1ポイントにつき防御力 +2）」のように表示する
 - [ ] override・convert を保存して読み込める
 - [ ] 未知のステータス・同じステータスへの変換・正でない ratio・負の override はエラーになる

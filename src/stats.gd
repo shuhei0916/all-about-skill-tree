@@ -105,12 +105,15 @@ static func _describe_one(effect: Dictionary) -> String:
 
 ## 効果を集計して最終的なステータスを返す。
 ## 最終値 = (基礎 + Σflat) × (1 + Σincreased%) × Π(1 + more%)
+## convert は from の値（上限を掛ける前）の ratio% を to の flat に足し、from を0にする。
+## override はほかの効果に関係なく、そのステータスを指定の値にする。
 ## 条件付き効果は、context でその条件が true のときだけ含める。
 static func calculate(effects: Array, context := {}) -> Dictionary:
 	var flat := {}
 	var increased := {}
 	var more := {}
 	var overrides := {}
+	var converts := []
 	for stat in NAMES:
 		flat[stat] = float(BASE[stat])
 		increased[stat] = 1.0
@@ -119,6 +122,9 @@ static func calculate(effects: Array, context := {}) -> Dictionary:
 		if effect["type"] == "on_hit":
 			continue
 		if effect.has("condition") and not context.get(effect["condition"], false):
+			continue
+		if effect["type"] == "convert":
+			converts.append(effect)
 			continue
 		var stat: String = effect["stat"]
 		match effect["type"]:
@@ -130,9 +136,16 @@ static func calculate(effects: Array, context := {}) -> Dictionary:
 				more[stat] *= 1.0 + effect["value"] / 100.0
 			"override":
 				overrides[stat] = float(effect["value"])
+	var converted_away := {}
+	for convert in converts:
+		var from: String = convert["from"]
+		flat[convert["to"]] += flat[from] * increased[from] * more[from] * convert["ratio"] / 100.0
+		converted_away[from] = true
 	var result := {}
 	for stat in NAMES:
 		result[stat] = flat[stat] * increased[stat] * more[stat]
+		if converted_away.has(stat):
+			result[stat] = 0.0
 		if overrides.has(stat):
 			result[stat] = overrides[stat]
 		if INTEGER_STATS.has(stat):

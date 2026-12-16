@@ -172,3 +172,36 @@ func test_overrideはほかの効果に関係なくステータスをその値�
 
 	assert_almost_eq(stats["crit_chance"], 0.0, 0.001)
 	assert_almost_eq(stats["attack"], float(Stats.BASE["attack"]), 0.001)
+
+
+func test_convertはfromの値のratio割合をtoに足しfromを0にする():
+	# 回避率 0+10 = 10 → 防御力に 10 × 200% = 20 を足す → 10 + 20 = 30
+	var stats := Stats.calculate([
+		{"type": "flat", "stat": "dodge", "value": 10},
+		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 200},
+	])
+
+	assert_almost_eq(stats["dodge"], 0.0, 0.001)
+	assert_almost_eq(stats["defense"], 30.0, 0.001)
+
+
+func test_convertはfromの上限を掛ける前の値を使う():
+	# 回避率 100 は上限60を超えるが、変換では100のまま使う
+	var stats := Stats.calculate([
+		{"type": "flat", "stat": "dodge", "value": 100},
+		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 100},
+	])
+
+	assert_almost_eq(stats["defense"], 110.0, 0.001)
+
+
+func test_変換で足された値にもtoのincreasedとmoreが掛かる():
+	# (10 + 10) × 1.5 × 2 = 60
+	var stats := Stats.calculate([
+		{"type": "flat", "stat": "dodge", "value": 10},
+		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 100},
+		{"type": "increased", "stat": "defense", "value": 50},
+		{"type": "more", "stat": "defense", "value": 100},
+	])
+
+	assert_almost_eq(stats["defense"], 60.0, 0.001)
