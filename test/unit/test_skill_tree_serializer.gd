@@ -223,6 +223,16 @@ func test_条件付き効果とon_hitを保存して読み込める():
 	assert_typeof(loaded.get_node(1).effects[1]["chance"], TYPE_INT)
 
 
+func test_移動速度と射程の効果を保存して読み込める():
+	var tree := _make_tree()
+	tree.get_node(1).effects = [_flat("move_speed", 15), {"type": "increased", "stat": "range", "value": 10}]
+
+	var loaded := serializer.from_json(serializer.to_json(tree))
+
+	assert_not_null(loaded, " / ".join(serializer.errors))
+	assert_eq(loaded.get_node(1).effects, tree.get_node(1).effects)
+
+
 func test_未知の条件はエラーになる():
 	var effect := {"type": "increased", "stat": "attack", "value": 10, "condition": "rainy_day"}
 	_assert_rejected([_root_entry(), _entry(1, 0, [effect])], "rainy_day")
