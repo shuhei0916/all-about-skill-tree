@@ -4,6 +4,7 @@ extends RefCounted
 
 const NAMES: Array[String] = [
 	"hp", "attack", "defense", "speed", "crit_chance", "crit_damage", "move_speed", "range",
+	"dodge", "hp_regen", "exp_gain",
 ]
 
 const LABELS := {
@@ -15,6 +16,9 @@ const LABELS := {
 	"crit_damage": "会心ダメージ",
 	"move_speed": "移動速度",
 	"range": "射程",
+	"dodge": "回避率",
+	"hp_regen": "毎分のHP回復",
+	"exp_gain": "EXP獲得量",
 }
 
 const BASE := {
@@ -28,10 +32,16 @@ const BASE := {
 	"move_speed": 200,
 	## ピクセル。弾はこの1.5倍まで飛ぶ
 	"range": 300,
+	## 接触ダメージを避ける確率（%）
+	"dodge": 0,
+	## 1分あたりに回復するHP
+	"hp_regen": 0,
+	## 倒した敵のEXPに掛ける倍率（%）
+	"exp_gain": 100,
 }
 
 ## 百分率で表示するステータス
-const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage"]
+const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage", "dodge", "exp_gain"]
 
 ## 条件付き効果の条件。戦闘中の状況（context）に同じキーで true が入っていれば成立する。
 const CONDITION_LABELS := {

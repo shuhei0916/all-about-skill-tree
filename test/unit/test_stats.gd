@@ -78,6 +78,14 @@ func test_移動速度と射程を持ち基礎値は200と300():
 	assert_eq(stats.get("range"), 300.0)
 
 
+func test_回避率と毎分のHP回復とEXP獲得量を持ち基礎値は0と0と100():
+	var stats := Stats.calculate([])
+
+	assert_eq(stats.get("dodge"), 0.0)
+	assert_eq(stats.get("hp_regen"), 0.0)
+	assert_eq(stats.get("exp_gain"), 100.0)
+
+
 func test_移動速度と射程の効果を表示する():
 	assert_eq(Stats.describe([{"type": "increased", "stat": "move_speed", "value": 10}]), "移動速度 +10%")
 	assert_eq(Stats.describe([{"type": "flat", "stat": "range", "value": 50}]), "射程 +50")
