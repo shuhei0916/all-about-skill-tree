@@ -1,6 +1,7 @@
 extends RefCounted
 ## ツリー画面で、ノードの画面上の位置にマウスを動かす（ツールチップの確認用）。
 ## 環境変数 KIND（small / notable / keystone、既定 keystone）の種類で、いちばん外側のノードを選ぶ。
+## 環境変数 NAME を渡すと、その名前のノード（キーストーンやテーマのノータブル）を持つシードでツリーを作り直し、そのノードを選ぶ。
 ## 選んだノードと、ツールチップの表示状態を出力する。続けて shot: で撮れば見た目も確認できる。
 ##
 ## ヘッドレスではウィンドウの大きさが 0 になりマウスの座標が正しく変換されないので、screenshot.sh（描画あり）で動かす。
@@ -11,9 +12,12 @@ func run(scene: Node) -> void:
 	var kind := OS.get_environment("KIND") if OS.has_environment("KIND") else "keystone"
 	var view: SkillTreeView = scene._view
 	var target: SkillNode = null
-	for node in view.tree.nodes:
-		if node.kind == kind and (target == null or node.position.length() > target.position.length()):
-			target = node
+	if OS.has_environment("NAME"):
+		target = await _regenerate_with(scene, OS.get_environment("NAME"))
+	else:
+		for node in view.tree.nodes:
+			if node.kind == kind and (target == null or node.position.length() > target.position.length()):
+				target = node
 	if target == null:
 		printerr("%s のノードがありません" % kind)
 		return
@@ -28,3 +32,17 @@ func run(scene: Node) -> void:
 		await scene.get_tree().process_frame
 	print("[scenario] %s（id %d）にカーソルを合わせた: %s" % [kind, target.id, pos])
 	print("[scenario] ツールチップ: 表示=%s 位置=%s\n%s" % [scene._tooltip.visible, scene._tooltip.position, scene._tooltip.text])
+
+
+## name のノードを持つシードを探してツリーを作り直し、そのノードを返す。
+func _regenerate_with(scene: Node, name: String) -> SkillNode:
+	for seed in 500:
+		for node in SkillTreeGenerator.new().generate(seed).nodes:
+			if node.name == name:
+				scene._seed_edit.text = str(seed)
+				scene._generate()
+				await scene.get_tree().process_frame
+				print("[scenario] シード %d に %s がある" % [seed, name])
+				return scene._view.tree.get_node(node.id)
+	printerr("%s のノードを持つシードが見つかりません" % name)
+	return null

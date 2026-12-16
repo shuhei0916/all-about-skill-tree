@@ -78,7 +78,7 @@ tools/dump_tree.sh "--do=call:_start_stage;key:ESCAPE" --depth=4  # 一時停止
 `scene` は起動したシーンのルート。観察結果は `print` で出力する。追加したらこの一覧に一行で説明を書く。
 
 - `visual_stage_range.gd`: 見た目確認用。射程と素早さを伸ばしてステージを始め、射程の端に倒れない的を2体置いて弾を撃たせる（射程の円と飛んでいる弾を撮る）。環境変数 `RANGE` で射程に足す値（既定 200）、`PROJECTILES` で投射物の数（既定 1）、`PIERCE` で貫通（既定 0）
-- `hover_node.gd`: ツリー画面で、環境変数 `KIND`（small / notable / keystone、既定 keystone）のいちばん外側のノードにマウスを合わせ、ツールチップの表示状態と文章を出力する。**screenshot.sh で動かす**（下の注意を参照）
+- `hover_node.gd`: ツリー画面で、環境変数 `KIND`（small / notable / keystone、既定 keystone）のいちばん外側のノードにマウスを合わせ、ツールチップの表示状態と文章を出力する。**screenshot.sh で動かす**（下の注意を参照）。環境変数 `NAME`（例: `確実な一撃`）を渡すと、その名前のノードを持つシードでツリーを作り直してから合わせる
 
 ## スクリーンショット（描画の確認）
 
