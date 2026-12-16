@@ -199,7 +199,7 @@ func _defeat(enemy: StageEnemy) -> void:
 
 func _nearest_enemy_in_range() -> StageEnemy:
 	var nearest: StageEnemy = null
-	var nearest_distance := ATTACK_RANGE
+	var nearest_distance: float = Stats.calculate(_effects)["range"]
 	for enemy in enemies:
 		var distance := enemy.position.distance_to(player_position)
 		if distance <= nearest_distance:

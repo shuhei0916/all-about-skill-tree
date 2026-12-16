@@ -115,6 +115,17 @@ func test_射程内に敵がいなければ攻撃せず準備を溜めたまま�
 	assert_almost_eq(enemy.max_hp - enemy.hp, 10.0, 0.001)
 
 
+func test_射程のステータスが伸びれば遠くの敵も狙う():
+	# 射程 300 + 100 = 400。基礎の射程の外にいる敵が射程に入る
+	var stage := _stage([NO_CRIT, {"type": "flat", "stat": "range", "value": 100}])
+	_target(stage, Vector2(350, 0))
+
+	for i in 10:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.projectiles.size(), 1)
+
+
 func test_HPが0になった敵は消えEXPが入る():
 	var stage := _stage([NO_CRIT])
 	var enemy := _target(stage, Vector2(100, 0))
