@@ -4,6 +4,8 @@ extends RefCounted
 
 
 func run(scene: Node) -> void:
+	# ゲームは戦闘から始まるので、ツリー画面に切り替えておく
+	scene._show_tree_screen()
 	var count := int(OS.get_environment("COUNT")) if OS.has_environment("COUNT") else 12
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 1

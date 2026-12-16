@@ -61,6 +61,11 @@ func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
 	queue_redraw()
 
 
+## 進行中のステージを止める（開発用の操作でツリー画面に戻るとき）。
+func stop() -> void:
+	stage = null
+
+
 func _physics_process(delta: float) -> void:
 	if stage == null or stage.state != Stage.State.PLAYING:
 		return
