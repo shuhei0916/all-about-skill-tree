@@ -68,7 +68,7 @@ func _draw() -> void:
 	draw_rect(arena, COLOR_ARENA_BORDER, false, 2.0)
 
 	var player := to_screen(stage.player_position)
-	draw_circle(player, Stage.ATTACK_RANGE * view_scale, COLOR_RANGE)
+	draw_circle(player, stage.attack_range() * view_scale, COLOR_RANGE)
 	draw_circle(player, Stage.PLAYER_RADIUS * view_scale, COLOR_PLAYER)
 
 	for enemy in stage.enemies:

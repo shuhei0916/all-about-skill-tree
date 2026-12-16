@@ -7,6 +7,8 @@ var position: Vector2
 var velocity: Vector2
 ## これまでに飛んだ距離
 var traveled := 0.0
+## この距離まで飛ぶと消える
+var max_distance := INF
 
 
 func _init(p_position: Vector2, p_velocity: Vector2) -> void:

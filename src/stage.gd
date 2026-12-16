@@ -7,7 +7,6 @@ enum State { PLAYING, CLEARED, FAILED }
 
 const ARENA_SIZE := Vector2(1200, 800)
 const PLAYER_RADIUS := 16.0
-const ATTACK_RANGE := 300.0
 ## 弾の速さ（ピクセル/秒）と当たり判定の半径。弾は射程のこの倍率まで飛ぶと消える
 const PROJECTILE_SPEED := 600.0
 const PROJECTILE_RADIUS := 4.0
@@ -130,7 +129,9 @@ func _player_attack(delta: float) -> void:
 			return
 		_attack_gauge -= ACTION_GAUGE
 		var direction := player_position.direction_to(target.position)
-		projectiles.append(StageProjectile.new(player_position, direction * PROJECTILE_SPEED))
+		var projectile := StageProjectile.new(player_position, direction * PROJECTILE_SPEED)
+		projectile.max_distance = attack_range() * PROJECTILE_RANGE_RATIO
+		projectiles.append(projectile)
 
 
 func _move_projectiles(delta: float) -> void:
@@ -142,7 +143,7 @@ func _move_projectiles(delta: float) -> void:
 		if hit != null:
 			projectiles.erase(projectile)
 			_hit(hit)
-		elif projectile.traveled >= ATTACK_RANGE * PROJECTILE_RANGE_RATIO:
+		elif projectile.traveled >= projectile.max_distance:
 			projectiles.erase(projectile)
 
 
@@ -197,9 +198,14 @@ func _defeat(enemy: StageEnemy) -> void:
 	kills += 1
 
 
+## いまのプレイヤーの射程。この距離以内の敵を狙う
+func attack_range() -> float:
+	return Stats.calculate(_effects)["range"]
+
+
 func _nearest_enemy_in_range() -> StageEnemy:
 	var nearest: StageEnemy = null
-	var nearest_distance: float = Stats.calculate(_effects)["range"]
+	var nearest_distance := attack_range()
 	for enemy in enemies:
 		var distance := enemy.position.distance_to(player_position)
 		if distance <= nearest_distance:

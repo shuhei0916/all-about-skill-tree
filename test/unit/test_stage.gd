@@ -101,7 +101,7 @@ func test_プレイヤーは射程内でいちばん近い敵を素早さに応�
 
 func test_射程内に敵がいなければ攻撃せず準備を溜めたまま待つ():
 	var stage := _stage([NO_CRIT])
-	var enemy := _target(stage, Vector2(Stage.ATTACK_RANGE + 50, 0))
+	var enemy := _target(stage, Vector2(Stats.BASE["range"] + 50, 0))
 
 	for i in 30:
 		stage.step(0.1, Vector2.ZERO)
@@ -288,6 +288,23 @@ func test_弾は射程の一定倍率まで飛ぶと消える():
 	# 撃った後に的が射程の外へ逃げる
 	enemy.position = stage.player_position + Vector2(0, 2000)
 
-	stage.step(Stage.ATTACK_RANGE * Stage.PROJECTILE_RANGE_RATIO / Stage.PROJECTILE_SPEED + 0.01, Vector2.ZERO)
+	stage.step(Stats.BASE["range"] * Stage.PROJECTILE_RANGE_RATIO / Stage.PROJECTILE_SPEED + 0.01, Vector2.ZERO)
 
+	assert_true(stage.projectiles.is_empty())
+
+
+func test_射程が伸びれば弾の飛距離も伸びる():
+	# 射程 300 + 100 = 400 なので、弾は 600 まで飛ぶ
+	var stage := _stage([NO_CRIT, {"type": "flat", "stat": "range", "value": 100}])
+	var enemy := _target(stage, Vector2(250, 0))
+	for i in 10:
+		stage.step(0.1, Vector2.ZERO)
+	assert_eq(stage.projectiles.size(), 1)
+	enemy.position = stage.player_position + Vector2(0, 2000)
+
+	# 基礎の射程なら消えている距離（450）を越えても、まだ飛んでいる
+	stage.step(500.0 / Stage.PROJECTILE_SPEED, Vector2.ZERO)
+	assert_eq(stage.projectiles.size(), 1)
+
+	stage.step(110.0 / Stage.PROJECTILE_SPEED, Vector2.ZERO)
 	assert_true(stage.projectiles.is_empty())
