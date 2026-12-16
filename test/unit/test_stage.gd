@@ -178,6 +178,23 @@ func test_盲目の敵は接触ダメージを外すことがある():
 	assert_gt(blinded.player_hp, normal.player_hp)
 
 
+# 接触ダメージ1の敵に30秒触れられ続けたあとの、プレイヤーが受けたダメージ（1秒に1回まで）
+func _contact_damage_taken(effects: Array) -> float:
+	var stage := _stage(effects)
+	_target(stage, Vector2(20, 0)).attack = 1.0
+	for i in 300:
+		stage.step(0.1, Vector2.ZERO)
+	return stage.player_max_hp - stage.player_hp
+
+
+func test_回避率の確率で接触ダメージを避ける():
+	var normal := _contact_damage_taken([NO_CRIT])
+	var dodging := _contact_damage_taken([NO_CRIT, {"type": "flat", "stat": "dodge", "value": 50}])
+
+	assert_gt(dodging, 0.0, "すべては避けない")
+	assert_lt(dodging, normal * 0.8, "半分ほどは避ける")
+
+
 func _on_edge(position: Vector2) -> bool:
 	return is_zero_approx(position.x) or is_zero_approx(position.y) \
 		or is_equal_approx(position.x, Stage.ARENA_SIZE.x) or is_equal_approx(position.y, Stage.ARENA_SIZE.y)

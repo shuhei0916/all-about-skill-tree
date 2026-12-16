@@ -232,7 +232,10 @@ func _enemies_act(delta: float) -> void:
 			enemy.contact_cooldown = CONTACT_COOLDOWN
 			if enemy.statuses.has("blind") and _rng.randf() < BLIND_MISS_CHANCE:
 				continue
-			player_hp -= _damage(enemy.attack, Stats.calculate(_effects, _context(enemy))["defense"])
+			var stats := Stats.calculate(_effects, _context(enemy))
+			if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < stats["dodge"]:
+				continue
+			player_hp -= _damage(enemy.attack, stats["defense"])
 			if player_hp <= 0.0:
 				player_hp = 0.0
 				state = State.FAILED
