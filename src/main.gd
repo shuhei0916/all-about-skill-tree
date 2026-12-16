@@ -9,6 +9,7 @@ var _allocation: SkillAllocation
 var _level: PlayerLevel
 ## 次に挑むステージ
 var _stage_number := 1
+var _route_bar: RouteBar
 
 var _tree_screen: Control
 var _stage_view: StageView
@@ -45,13 +46,22 @@ func _build_ui() -> void:
 	add_child(layout)
 	_tree_screen = layout
 
+	# 左側は、上にラン（ルート）、その下にツリーを置く
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 0)
+	layout.add_child(left)
+	_route_bar = RouteBar.new()
+	left.add_child(_route_bar)
+
 	_view = SkillTreeView.new()
 	_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_view.node_unlocked.connect(_on_node_unlocked)
 	_view.node_hovered.connect(_on_node_hovered)
 	_view.gui_input.connect(_on_view_gui_input)
 	_view.mouse_exited.connect(func(): _tooltip.hide())
-	layout.add_child(_view)
+	left.add_child(_view)
 
 	var margin := MarginContainer.new()
 	margin.custom_minimum_size.x = 300
@@ -239,6 +249,10 @@ func _on_stage_finished(stage: Stage) -> void:
 	_stage_view.hide()
 	_tree_screen.show()
 	if stage.state == Stage.State.CLEARED:
+		if StageRoute.is_last(stage.number):
+			_reset()
+			_message_label.text = "ラン完走！\n全%dステージをクリアしました。\nステージ1からやり直します（ツリーはそのまま）。" % StageRoute.LENGTH
+			return
 		var gained := _level.add_exp(stage.exp)
 		_allocation.points += gained
 		_stage_number += 1
@@ -253,7 +267,8 @@ func _on_stage_finished(stage: Stage) -> void:
 func _refresh_status() -> void:
 	_points_label.text = "レベル %d（EXP %d / %d）\nスキルポイント: %d" % [
 		_level.level, _level.exp, _level.exp_to_next(), _allocation.points]
-	_start_button.text = "ステージ %d へ" % _stage_number
+	_start_button.text = "ステージ %d / %d へ" % [_stage_number, StageRoute.LENGTH]
+	_route_bar.current = _stage_number
 	var stats := _allocation.stats()
 	var base := Stats.calculate([])
 	var lines: Array[String] = []

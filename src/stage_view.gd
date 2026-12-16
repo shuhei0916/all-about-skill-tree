@@ -19,10 +19,19 @@ const COLOR_HP := Color("8fd694")
 const COLOR_TEXT := Color.WHITE
 
 var stage: Stage
+var _route_bar: RouteBar
+
+
+func _init() -> void:
+	_route_bar = RouteBar.new()
+	_route_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	add_child(_route_bar)
 
 
 func start(p_stage: Stage) -> void:
 	stage = p_stage
+	_route_bar.current = stage.number
+	_route_bar.time_left = stage.duration
 	queue_redraw()
 
 
@@ -30,6 +39,7 @@ func _physics_process(delta: float) -> void:
 	if stage == null or stage.state != Stage.State.PLAYING:
 		return
 	stage.step(delta, _input_direction())
+	_route_bar.time_left = stage.duration - stage.time
 	queue_redraw()
 	if stage.state != Stage.State.PLAYING:
 		finished.emit(stage)
@@ -49,14 +59,21 @@ func _input_direction() -> Vector2:
 	return direction
 
 
+## アリーナを描ける領域。上はルートの表示の分を空ける
+func _arena_area() -> Rect2:
+	var top := RouteBar.full_height() + 8.0
+	return Rect2(Vector2(MARGIN, top), size - Vector2(MARGIN * 2.0, top + MARGIN))
+
+
 func _view_scale() -> float:
-	var available := size - Vector2.ONE * MARGIN * 2.0
+	var available := _arena_area().size
 	return maxf(minf(available.x / Stage.ARENA_SIZE.x, available.y / Stage.ARENA_SIZE.y), 0.01)
 
 
 func to_screen(arena_pos: Vector2) -> Vector2:
+	var area := _arena_area()
 	var arena_on_screen := Stage.ARENA_SIZE * _view_scale()
-	return (size - arena_on_screen) / 2.0 + arena_pos * _view_scale()
+	return area.position + (area.size - arena_on_screen) / 2.0 + arena_pos * _view_scale()
 
 
 func _draw() -> void:
@@ -103,8 +120,7 @@ func _draw_bar(top_left: Vector2, width: float, ratio: float) -> void:
 func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
 	var top_left := to_screen(Vector2.ZERO) + Vector2(12, 24)
-	var text := "ステージ %d    残り %d秒    撃破 %d    EXP %d" % [
-		stage.number, ceili(stage.duration - stage.time), stage.kills, stage.exp]
+	var text := "撃破 %d    EXP %d" % [stage.kills, stage.exp]
 	draw_string(font, top_left, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
 	draw_string(font, top_left + Vector2(0, 26), "HP %d / %d" % [ceili(stage.player_hp), roundi(stage.player_max_hp)],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
