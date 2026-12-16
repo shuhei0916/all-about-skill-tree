@@ -15,6 +15,8 @@ const PROJECTILE_RANGE_RATIO := 1.5
 const ACTION_GAUGE := 100.0
 ## HPがこの割合以下なら low_hp の条件が成立する
 const LOW_HP_RATIO := 0.5
+## 回避率の上限（%）
+const DODGE_CAP := 60.0
 ## 盲目: 敵の接触ダメージが一定確率で外れる
 const BLIND_MISS_CHANCE := 0.5
 ## 毒: 付与時の攻撃力に対するこの割合のダメージを毎秒与える
@@ -233,7 +235,7 @@ func _enemies_act(delta: float) -> void:
 			if enemy.statuses.has("blind") and _rng.randf() < BLIND_MISS_CHANCE:
 				continue
 			var stats := Stats.calculate(_effects, _context(enemy))
-			if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < stats["dodge"]:
+			if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < minf(stats["dodge"], DODGE_CAP):
 				continue
 			player_hp -= _damage(enemy.attack, stats["defense"])
 			if player_hp <= 0.0:

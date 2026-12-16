@@ -195,6 +195,14 @@ func test_回避率の確率で接触ダメージを避ける():
 	assert_lt(dodging, normal * 0.8, "半分ほどは避ける")
 
 
+func test_回避率は60パーセントを超えない():
+	var normal := _contact_damage_taken([NO_CRIT])
+	var capped := _contact_damage_taken([NO_CRIT, {"type": "flat", "stat": "dodge", "value": 100}])
+
+	# 30回のうち4割ほどは当たる
+	assert_gt(capped, normal * 0.2)
+
+
 func _on_edge(position: Vector2) -> bool:
 	return is_zero_approx(position.x) or is_zero_approx(position.y) \
 		or is_equal_approx(position.x, Stage.ARENA_SIZE.x) or is_equal_approx(position.y, Stage.ARENA_SIZE.y)
