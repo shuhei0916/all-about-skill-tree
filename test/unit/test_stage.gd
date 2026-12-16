@@ -203,6 +203,20 @@ func test_回避率は60パーセントを超えない():
 	assert_gt(capped, normal * 0.2)
 
 
+func test_HPは毎分のHP回復の分だけ回復し最大HPを超えない():
+	var stage := _stage([{"type": "flat", "stat": "hp_regen", "value": 60}])
+	stage.player_hp = 50.0
+
+	# 毎分60なので、毎秒1回復する
+	for i in 10:
+		stage.step(0.1, Vector2.ZERO)
+	assert_almost_eq(stage.player_hp, 51.0, 0.001)
+
+	for i in 600:
+		stage.step(0.1, Vector2.ZERO)
+	assert_eq(stage.player_hp, stage.player_max_hp)
+
+
 func _on_edge(position: Vector2) -> bool:
 	return is_zero_approx(position.x) or is_zero_approx(position.y) \
 		or is_equal_approx(position.x, Stage.ARENA_SIZE.x) or is_equal_approx(position.y, Stage.ARENA_SIZE.y)

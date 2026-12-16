@@ -83,6 +83,7 @@ func step(delta: float, move: Vector2) -> void:
 	time += delta
 	player_position += move.limit_length(1.0) * Stats.calculate(_effects)["move_speed"] * delta
 	player_position = player_position.clamp(Vector2.ONE * PLAYER_RADIUS, ARENA_SIZE - Vector2.ONE * PLAYER_RADIUS)
+	_regenerate(delta)
 	_player_attack(delta)
 	_move_projectiles(delta)
 	_enemies_act(delta)
@@ -95,6 +96,11 @@ func step(delta: float, move: Vector2) -> void:
 		return
 	if spawning:
 		_spawn(delta)
+
+
+func _regenerate(delta: float) -> void:
+	var per_minute: float = Stats.calculate(_effects)["hp_regen"]
+	player_hp = minf(player_hp + per_minute / 60.0 * delta, player_max_hp)
 
 
 func _spawn(delta: float) -> void:
