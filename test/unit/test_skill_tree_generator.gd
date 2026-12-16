@@ -207,6 +207,21 @@ func test_keystoneは名前を持ちプラスのmoreとマイナスのmoreを両
 		assert_true(mores.any(func(v): return v < 0), "%s に代償がない" % node.name)
 
 
+func test_キーストーン散弾は投射物の数を増やし攻撃力を下げる():
+	var found: SkillNode = null
+	for seed in 50:
+		for node in _nodes_of_kind(generator.generate(seed), "keystone"):
+			if node.name == "散弾":
+				found = node
+	assert_not_null(found, "どのシードにも散弾が出ない")
+	if found == null:
+		return
+
+	var stats := Stats.calculate(found.effects)
+	assert_gt(stats["projectile_count"], Stats.BASE["projectile_count"])
+	assert_lt(stats["attack"], Stats.BASE["attack"])
+
+
 func _all_effects(tree: SkillTree) -> Array:
 	var effects := []
 	for node in tree.nodes:

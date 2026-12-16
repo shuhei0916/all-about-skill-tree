@@ -51,6 +51,9 @@ const KEYSTONES := [
 	{"name": "一撃必殺", "effects": [
 		{"type": "more", "stat": "crit_damage", "value": 80},
 		{"type": "more", "stat": "crit_chance", "value": -30}]},
+	{"name": "散弾", "effects": [
+		{"type": "more", "stat": "projectile_count", "value": 200},
+		{"type": "more", "stat": "attack", "value": -50}]},
 	{"name": "ガラスの大砲", "effects": [
 		{"type": "more", "stat": "attack", "value": 80},
 		{"type": "more", "stat": "hp", "value": -50}]},
