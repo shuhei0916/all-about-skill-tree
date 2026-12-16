@@ -77,7 +77,7 @@ tools/dump_tree.sh "--do=call:_start_stage;key:ESCAPE" --depth=4  # 一時停止
 `tools/scenarios/` に `extends RefCounted` で `func run(scene: Node) -> void` を持つスクリプトを置く。
 `scene` は起動したシーンのルート。観察結果は `print` で出力する。追加したらこの一覧に一行で説明を書く。
 
-- （まだない）
+- `visual_stage_range.gd`: 見た目確認用。射程と素早さを伸ばしてステージを始め、射程の端に倒れない的を2体置いて弾を撃たせる（射程の円と飛んでいる弾を撮る）。環境変数 `RANGE` で射程に足す値（既定 200）
 
 ## スクリーンショット（描画の確認）
 
