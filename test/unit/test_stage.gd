@@ -409,3 +409,17 @@ func test_貫通した弾は同じ敵に二度当たらない():
 		stage.step(0.05, Vector2.ZERO)
 
 	assert_eq(enemy.max_hp - enemy.hp, 10.0)
+
+
+func test_会心率をoverrideで0にすると会心率をいくら上げても会心が出ない():
+	var stage := _stage([
+		{"type": "flat", "stat": "crit_chance", "value": 200},
+		{"type": "override", "stat": "crit_chance", "value": 0},
+	])
+	var target := _target(stage, Vector2(100, 0))
+
+	# 10回攻撃する。会心が1回でも出れば 10 を超えるダメージが入る
+	for i in 105:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_almost_eq(target.max_hp - target.hp, 100.0, 0.001)
