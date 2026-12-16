@@ -14,7 +14,8 @@ var keystone_count := [1, 2]
 var notable_chance_on_path := 0.15
 var notable_chance_at_leaf := 0.45
 
-## flat効果の値の範囲 [最小, 最大]。会心系は固定値だと分かりにくいので %系の効果だけにする。
+## flat効果の値の範囲 [最小, 最大]。会心系とEXP獲得量は固定値だと分かりにくいので %系の効果だけにする。
+## 回避率と毎分のHP回復は基礎値が0なので、flatだけにする。
 const FLAT_RANGE := {
 	"hp": [10, 30],
 	"attack": [1, 5],
@@ -22,6 +23,8 @@ const FLAT_RANGE := {
 	"speed": [1, 3],
 	"move_speed": [10, 20],
 	"range": [20, 50],
+	"dodge": [2, 5],
+	"hp_regen": [5, 15],
 }
 const SMALL_INCREASED_RANGE := [4, 8]
 const NOTABLE_INCREASED_RANGE := [10, 20]

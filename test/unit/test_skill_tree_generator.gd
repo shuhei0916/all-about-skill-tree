@@ -156,7 +156,7 @@ func test_smallはflatかincreasedを1つ持つ():
 		assert_gt(node.effects[0]["value"], 0)
 
 
-func test_smallのflatには移動速度と射程も出る():
+func test_smallのflatには移動速度・射程・回避率・毎分のHP回復も出る():
 	var flat_stats := {}
 	for seed in 20:
 		for node in _nodes_of_kind(generator.generate(seed), "small"):
@@ -165,6 +165,8 @@ func test_smallのflatには移動速度と射程も出る():
 
 	assert_has(flat_stats, "move_speed")
 	assert_has(flat_stats, "range")
+	assert_has(flat_stats, "dodge")
+	assert_has(flat_stats, "hp_regen")
 
 
 func test_基礎値が0のステータスにはincreasedを付けない():
