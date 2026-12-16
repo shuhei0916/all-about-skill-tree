@@ -97,6 +97,13 @@ func test_回避率と毎分のHP回復とEXP獲得量の効果を表示する()
 	assert_eq(Stats.describe([{"type": "increased", "stat": "exp_gain", "value": 10}]), "EXP獲得量 +10%")
 
 
+func test_投射物の数と貫通を持ち基礎値は1と0():
+	var stats := Stats.calculate([])
+
+	assert_eq(stats.get("projectile_count"), 1.0)
+	assert_eq(stats.get("pierce"), 0.0)
+
+
 func test_条件付き効果は状況が条件を満たすときだけ計算に含まれる():
 	var effects := [{"type": "increased", "stat": "attack", "value": 50, "condition": "enemy_blinded"}]
 

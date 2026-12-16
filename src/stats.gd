@@ -4,7 +4,7 @@ extends RefCounted
 
 const NAMES: Array[String] = [
 	"hp", "attack", "defense", "speed", "crit_chance", "crit_damage", "move_speed", "range",
-	"dodge", "hp_regen", "exp_gain",
+	"dodge", "hp_regen", "exp_gain", "projectile_count", "pierce",
 ]
 
 const LABELS := {
@@ -19,6 +19,8 @@ const LABELS := {
 	"dodge": "回避率",
 	"hp_regen": "毎分のHP回復",
 	"exp_gain": "EXP獲得量",
+	"projectile_count": "投射物の数",
+	"pierce": "貫通",
 }
 
 const BASE := {
@@ -38,6 +40,10 @@ const BASE := {
 	"hp_regen": 0,
 	## 倒した敵のEXPに掛ける倍率（%）
 	"exp_gain": 100,
+	## 1回の攻撃で撃つ弾の数
+	"projectile_count": 1,
+	## 弾が貫ける敵の数
+	"pierce": 0,
 }
 
 ## 百分率で表示するステータス
