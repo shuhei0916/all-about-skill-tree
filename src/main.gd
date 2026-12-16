@@ -249,12 +249,8 @@ func _refresh_status() -> void:
 	for stat in Stats.NAMES:
 		var diff := roundi(stats[stat]) - roundi(base[stat])
 		var suffix := "  (%+d)" % diff if diff != 0 else ""
-		lines.append("%s: %s%s" % [Stats.LABELS[stat], _format_stat(stat, stats[stat]), suffix])
+		lines.append("%s: %s%s" % [Stats.LABELS[stat], Stats.format_value(stat, stats[stat]), suffix])
 	_stats_label.text = "\n".join(lines)
-
-
-func _format_stat(stat: String, value: float) -> String:
-	return "%d%%" % roundi(value) if Stats.PERCENT_STATS.has(stat) else str(roundi(value))
 
 
 func _on_node_hovered(node: SkillNode) -> void:
@@ -273,7 +269,7 @@ func _on_node_hovered(node: SkillNode) -> void:
 		var after := _allocation.stats_if_unlocked(node.id)
 		for stat in Stats.NAMES:
 			if roundi(after[stat]) != roundi(before[stat]):
-				lines.append("  %s %s → %s" % [Stats.LABELS[stat], _format_stat(stat, before[stat]), _format_stat(stat, after[stat])])
+				lines.append("  %s %s → %s" % [Stats.LABELS[stat], Stats.format_value(stat, before[stat]), Stats.format_value(stat, after[stat])])
 		if not _allocation.can_unlock(node.id):
 			lines.append("（まだ取得できません）")
 	_hover_label.text = "\n".join(lines)

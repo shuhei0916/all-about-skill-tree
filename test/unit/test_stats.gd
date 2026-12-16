@@ -121,6 +121,15 @@ func test_回避率は計算の時点で上限60に収まる():
 	assert_eq(stats["dodge"], 60.0)
 
 
+func test_ステータスの値を表示用の文字列にする():
+	assert_eq(Stats.format_value("hp", 100.4), "100")
+	assert_eq(Stats.format_value("dodge", 5.0), "5%")
+
+
+func test_上限に達したステータスは上限と付けて表示する():
+	assert_eq(Stats.format_value("dodge", 60.0), "60%（上限）")
+
+
 func test_条件付き効果は状況が条件を満たすときだけ計算に含まれる():
 	var effects := [{"type": "increased", "stat": "attack", "value": 50, "condition": "enemy_blinded"}]
 

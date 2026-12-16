@@ -69,6 +69,14 @@ const STATUS_LABELS := {
 }
 
 
+## ステータスの値を「100」「5%」「60%（上限）」のような表示用の文字列にする。
+static func format_value(stat: String, value: float) -> String:
+	var text := "%d%%" % roundi(value) if PERCENT_STATS.has(stat) else str(roundi(value))
+	if CAPS.has(stat) and value >= CAPS[stat]:
+		text += "（上限）"
+	return text
+
+
 ## 効果を「攻撃力 +3」「攻撃力 +10%」「攻撃力 ×1.3」のような表示用の文字列にする。
 static func describe(effects: Array) -> String:
 	var lines: Array[String] = []
