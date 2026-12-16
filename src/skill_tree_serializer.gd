@@ -6,7 +6,7 @@ extends RefCounted
 const VERSION := 2
 const REQUIRED_KEYS := ["id", "parent", "kind", "effects"]
 const KINDS := ["root", "small", "notable", "keystone"]
-const EFFECT_TYPES := ["flat", "increased", "more", "on_hit"]
+const EFFECT_TYPES := ["flat", "increased", "more", "on_hit", "override", "convert"]
 
 ## 直前の読み込みで見つかった問題。AIに修正を依頼するときにもそのまま渡せる文言にする。
 var errors: Array[String] = []
@@ -142,6 +142,8 @@ func _validate_effects(index: int, effects: Variant) -> void:
 			errors.append("nodes[%d] の効果の type %s は未知です（使えるのは %s）" % [index, type, ", ".join(EFFECT_TYPES)])
 		elif type == "on_hit":
 			_validate_on_hit(index, effect)
+		elif type == "convert":
+			_validate_convert(index, effect)
 		else:
 			_validate_stat_effect(index, effect)
 
@@ -166,8 +168,22 @@ func _validate_stat_effect(index: int, effect: Dictionary) -> void:
 		errors.append("nodes[%d] の %s の値は整数にしてください: %s" % [index, stat, value])
 	elif type == "more" and (value == 0 or value <= -100):
 		errors.append("nodes[%d] の %s の more は0以外かつ-100より大きくしてください: %s" % [index, stat, value])
-	elif type != "more" and value <= 0:
+	elif type == "override" and value < 0:
+		errors.append("nodes[%d] の %s の override は0以上にしてください: %s" % [index, stat, value])
+	elif (type == "flat" or type == "increased") and value <= 0:
 		errors.append("nodes[%d] の %s の %s は正の値にしてください: %s" % [index, stat, type, value])
+
+
+func _validate_convert(index: int, effect: Dictionary) -> void:
+	for key in ["from", "to"]:
+		if not Stats.NAMES.has(effect.get(key)):
+			errors.append("nodes[%d] の convert の %s %s は未知のステータスです（使えるのは %s）" % [index, key, effect.get(key), ", ".join(Stats.NAMES)])
+			return
+	if effect["from"] == effect["to"]:
+		errors.append("nodes[%d] の convert の from と to が同じステータス %s です" % [index, effect["from"]])
+	var ratio = effect.get("ratio")
+	if not _is_integer(ratio) or ratio <= 0:
+		errors.append("nodes[%d] の convert の ratio は正の整数にしてください: %s" % [index, ratio])
 
 
 ## JSONの数値は小数として読まれるため、小数部がなければ整数とみなす。
@@ -215,7 +231,7 @@ func _build(entries: Array, root_entry: Dictionary) -> SkillTree:
 ## JSON由来の小数を整数に戻す。
 func _normalize_effect(effect: Dictionary) -> Dictionary:
 	var normalized := effect.duplicate()
-	for key in ["value", "chance"]:
+	for key in ["value", "chance", "ratio"]:
 		if normalized.has(key):
 			normalized[key] = int(normalized[key])
 	return normalized

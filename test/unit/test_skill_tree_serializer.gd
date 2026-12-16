@@ -246,3 +246,31 @@ func test_on_hitの確率が1から100の整数でなければエラーになる
 	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "on_hit", "chance": 0, "apply": "blind"}])], "chance")
 	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "on_hit", "chance": 101, "apply": "blind"}])], "chance")
 	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "on_hit", "chance": 12.5, "apply": "blind"}])], "chance")
+
+
+func test_overrideとconvertを保存して読み込める():
+	var tree := _make_tree()
+	tree.get_node(2).effects = [
+		{"type": "override", "stat": "crit_chance", "value": 0},
+		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 200},
+	]
+
+	var loaded := serializer.from_json(serializer.to_json(tree))
+
+	assert_not_null(loaded, " / ".join(serializer.errors))
+	if loaded == null:
+		return
+	assert_eq(loaded.get_node(2).effects, tree.get_node(2).effects)
+	assert_typeof(loaded.get_node(2).effects[1]["ratio"], TYPE_INT)
+
+
+func test_overrideは未知のステータスや負の値だとエラーになる():
+	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "override", "stat": "magic", "value": 0}])], "magic")
+	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "override", "stat": "hp", "value": -1}])], "hp")
+
+
+func test_convertは未知のステータスや同じステータスへの変換や正でないratioだとエラーになる():
+	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "convert", "from": "magic", "to": "hp", "ratio": 100}])], "magic")
+	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "convert", "from": "hp", "to": "mana", "ratio": 100}])], "mana")
+	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "convert", "from": "hp", "to": "hp", "ratio": 100}])], "hp")
+	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "convert", "from": "dodge", "to": "hp", "ratio": 0}])], "ratio")
