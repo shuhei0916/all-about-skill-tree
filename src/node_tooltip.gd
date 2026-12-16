@@ -19,7 +19,7 @@ func _init() -> void:
 	# ツールチップがカーソルの下に来ても、ツリーのホバーやクリックを邪魔しない
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("101216f0")
+	style.bg_color = Color("101216")
 	style.border_color = Color("5b6070")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(4)

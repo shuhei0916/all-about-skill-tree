@@ -1,0 +1,30 @@
+extends RefCounted
+## ツリー画面で、ノードの画面上の位置にマウスを動かす（ツールチップの確認用）。
+## 環境変数 KIND（small / notable / keystone、既定 keystone）の種類で、いちばん外側のノードを選ぶ。
+## 選んだノードと、ツールチップの表示状態を出力する。続けて shot: で撮れば見た目も確認できる。
+##
+## ヘッドレスではウィンドウの大きさが 0 になりマウスの座標が正しく変換されないので、screenshot.sh（描画あり）で動かす。
+## 入力はウィンドウの座標で送る（画面の伸縮の分を掛ける）。最初のマウス移動はウィンドウに入ったことの通知に使われてホバーの判定に届かないので、数フレームに分けて送る。
+
+
+func run(scene: Node) -> void:
+	var kind := OS.get_environment("KIND") if OS.has_environment("KIND") else "keystone"
+	var view: SkillTreeView = scene._view
+	var target: SkillNode = null
+	for node in view.tree.nodes:
+		if node.kind == kind and (target == null or node.position.length() > target.position.length()):
+			target = node
+	if target == null:
+		printerr("%s のノードがありません" % kind)
+		return
+	var pos := view.get_global_transform_with_canvas() * view.to_screen(target.position)
+	# 入力イベントはウィンドウの座標で送る。画面の伸縮（stretch）の分を掛ける
+	var window_pos := scene.get_viewport().get_final_transform() * pos
+	for i in 3:
+		var ev := InputEventMouseMotion.new()
+		ev.position = window_pos + Vector2(i, 0)
+		ev.global_position = ev.position
+		Input.parse_input_event(ev)
+		await scene.get_tree().process_frame
+	print("[scenario] %s（id %d）にカーソルを合わせた: %s" % [kind, target.id, pos])
+	print("[scenario] ツールチップ: 表示=%s 位置=%s\n%s" % [scene._tooltip.visible, scene._tooltip.position, scene._tooltip.text])

@@ -77,7 +77,8 @@ tools/dump_tree.sh "--do=call:_start_stage;key:ESCAPE" --depth=4  # 一時停止
 `tools/scenarios/` に `extends RefCounted` で `func run(scene: Node) -> void` を持つスクリプトを置く。
 `scene` は起動したシーンのルート。観察結果は `print` で出力する。追加したらこの一覧に一行で説明を書く。
 
-- `visual_stage_range.gd`: 見た目確認用。射程と素早さを伸ばしてステージを始め、射程の端に倒れない的を2体置いて弾を撃たせる（射程の円と飛んでいる弾を撮る）。環境変数 `RANGE` で射程に足す値（既定 200）
+- `visual_stage_range.gd`: 見た目確認用。射程と素早さを伸ばしてステージを始め、射程の端に倒れない的を2体置いて弾を撃たせる（射程の円と飛んでいる弾を撮る）。環境変数 `RANGE` で射程に足す値（既定 200）、`PROJECTILES` で投射物の数（既定 1）、`PIERCE` で貫通（既定 0）
+- `hover_node.gd`: ツリー画面で、環境変数 `KIND`（small / notable / keystone、既定 keystone）のいちばん外側のノードにマウスを合わせ、ツールチップの表示状態と文章を出力する。**screenshot.sh で動かす**（下の注意を参照）
 
 ## スクリーンショット（描画の確認）
 
@@ -95,5 +96,9 @@ tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/tree.png;cal
 - 動的に生成したノードは `@Button@327` のような自動名になる。番号は構成が変わるとずれるので、
   一度 `--depth` 付きで出力して名前を確かめてから `moveto:` / `clickon:` に使う。
 - ヘッドレスでは描画されない。`_draw()` の実際の見た目は screenshot.sh で確認する。
+- **マウス操作はヘッドレスでは確かめられない**。ウィンドウの大きさが 0 になり、マウスの座標が正しく変換されないため。マウスを使う確認は screenshot.sh（描画あり）で動かし、結果は `print` やシーンツリーで見る。
+- マウスの入力イベントは **ウィンドウの座標** で送る。画面の伸縮（stretch）があるので、キャンバスの座標には `scene.get_viewport().get_final_transform()` を掛ける（`move:` / `click:` ステップはウィンドウの座標として扱われる）。
+- 最初のマウス移動は「ウィンドウに入った」扱いになり、ホバーの判定に届かない。数フレームに分けて何回か送る（`tools/scenarios/hover_node.gd` 参照）。
+- 見えないデスクトップでは OS のカーソル位置が壊れた値になるので、`get_global_mouse_position()` に頼るコードはそこで正しく動かない。入力イベントの位置を使う。
 - ツール本体は `tools/dump_scene_tree.gd`。足りない機能はそちらに追加する。
 - `tools/run_hidden.ps1` は ASCII のみで書くこと（Windows PowerShell 5.1 は BOM なし UTF-8 を読み違える）。

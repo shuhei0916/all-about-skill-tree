@@ -2,7 +2,6 @@ extends Control
 ## シード入力・ステータス表示・スキルツリーを並べたメイン画面。
 
 const TREES_DIR := "user://trees"
-const KIND_LABELS := {"small": "小ノード", "notable": "ノータブル", "keystone": "キーストーン"}
 
 var _generator := SkillTreeGenerator.new()
 var _serializer := SkillTreeSerializer.new()
@@ -19,7 +18,11 @@ var _view: SkillTreeView
 var _seed_edit: LineEdit
 var _points_label: Label
 var _stats_label: Label
-var _hover_label: Label
+## ステージの結果や操作説明など、右のパネルに出すメッセージ
+var _message_label: Label
+var _tooltip: NodeTooltip
+## ツリー上の最後のカーソル位置（画面の座標）。ツールチップをこの近くに出す
+var _cursor := Vector2.ZERO
 var _save_dialog: FileDialog
 var _open_dialog: FileDialog
 
@@ -44,8 +47,10 @@ func _build_ui() -> void:
 
 	_view = SkillTreeView.new()
 	_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_view.node_unlocked.connect(func(_node): _refresh_status())
+	_view.node_unlocked.connect(_on_node_unlocked)
 	_view.node_hovered.connect(_on_node_hovered)
+	_view.gui_input.connect(_on_view_gui_input)
+	_view.mouse_exited.connect(func(): _tooltip.hide())
 	layout.add_child(_view)
 
 	var margin := MarginContainer.new()
@@ -90,9 +95,9 @@ func _build_ui() -> void:
 	panel.add_child(_stats_label)
 
 	panel.add_child(HSeparator.new())
-	_hover_label = _make_label("")
-	_hover_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	panel.add_child(_hover_label)
+	_message_label = _make_label("")
+	_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	panel.add_child(_message_label)
 
 	_save_dialog = _make_file_dialog(FileDialog.FILE_MODE_SAVE_FILE)
 	_save_dialog.file_selected.connect(_save_tree)
@@ -108,6 +113,11 @@ func _build_ui() -> void:
 
 	_pause_menu = _make_pause_menu()
 	add_child(_pause_menu)
+
+	# ツリーの上に重ねて出すので、ツリー画面より後に足す
+	_tooltip = NodeTooltip.new()
+	_tree_screen.add_child(_tooltip)
+	_tooltip.top_level = true
 
 
 func _make_pause_menu() -> Control:
@@ -190,20 +200,20 @@ func _show_tree(tree: SkillTree) -> void:
 	_level = PlayerLevel.new()
 	_stage_number = 1
 	_view.set_tree(tree, _allocation)
-	_hover_label.text = "ステージで敵を倒してレベルを上げると、スキルポイントがもらえます。\nWASD／矢印キーで移動、攻撃は自動。\n\nノードにカーソルを合わせると効果を表示します。緑のノードをクリックで取得。"
+	_message_label.text = "ステージで敵を倒してレベルを上げると、スキルポイントがもらえます。\nWASD／矢印キーで移動、攻撃は自動。\n\nノードにカーソルを合わせると効果が出ます。緑のノードをクリックで取得。"
 	_refresh_status()
 
 
 func _save_tree(path: String) -> void:
 	var error := _serializer.save(_allocation.tree, path)
-	_hover_label.text = "保存しました: %s" % path if error == OK \
+	_message_label.text = "保存しました: %s" % path if error == OK \
 		else "保存に失敗しました: %s" % error_string(error)
 
 
 func _load_tree(path: String) -> void:
 	var tree := _serializer.load_file(path)
 	if tree == null:
-		_hover_label.text = "読み込みに失敗しました:\n" + "\n".join(_serializer.errors)
+		_message_label.text = "読み込みに失敗しました:\n" + "\n".join(_serializer.errors)
 		return
 	_seed_edit.text = ""
 	_seed_edit.placeholder_text = path.get_file()
@@ -217,6 +227,7 @@ func _seed_from_text(text: String) -> int:
 
 func _start_stage() -> void:
 	_tree_screen.hide()
+	_tooltip.hide()
 	_stage_view.show()
 	_stage_view.start(Stage.new(_allocation.unlocked_effects(), randi(), _stage_number))
 
@@ -231,12 +242,12 @@ func _on_stage_finished(stage: Stage) -> void:
 		var gained := _level.add_exp(stage.exp)
 		_allocation.points += gained
 		_stage_number += 1
-		_hover_label.text = "ステージ %d クリア！\n%d体撃破、EXP +%d\nレベルが %d 上がりました。" % [stage.number, stage.kills, stage.exp, gained]
+		_message_label.text = "ステージ %d クリア！\n%d体撃破、EXP +%d\nレベルが %d 上がりました。" % [stage.number, stage.kills, stage.exp, gained]
 		_refresh_status()
 	else:
 		var reached := stage.number
 		_reset()
-		_hover_label.text = "ステージ %d で力尽きました。\nステージ1からやり直します（ツリーはそのまま）。" % reached
+		_message_label.text = "ステージ %d で力尽きました。\nステージ1からやり直します（ツリーはそのまま）。" % reached
 
 
 func _refresh_status() -> void:
@@ -254,22 +265,24 @@ func _refresh_status() -> void:
 
 
 func _on_node_hovered(node: SkillNode) -> void:
-	if node == null:
-		return
-	if node.kind == "root":
-		_hover_label.text = "スタート地点"
-		return
-	var title: String = node.name if node.name != "" else KIND_LABELS[node.kind]
-	var lines: Array[String] = ["【%s】" % title, Stats.describe(node.effects)]
-	if _allocation.is_unlocked(node.id):
-		lines.append("取得済み")
-	else:
-		# 取得した場合にステータスがどう変わるかを見せる（条件付き効果は条件が成立していないときの値）
-		var before := _allocation.stats()
-		var after := _allocation.stats_if_unlocked(node.id)
-		for stat in Stats.NAMES:
-			if roundi(after[stat]) != roundi(before[stat]):
-				lines.append("  %s %s → %s" % [Stats.LABELS[stat], Stats.format_value(stat, before[stat]), Stats.format_value(stat, after[stat])])
-		if not _allocation.can_unlock(node.id):
-			lines.append("（まだ取得できません）")
-	_hover_label.text = "\n".join(lines)
+	_tooltip.show_node(node, _allocation)
+	_move_tooltip()
+
+
+func _on_node_unlocked(node: SkillNode) -> void:
+	_refresh_status()
+	# 取得済みになったので、出ている説明を更新する
+	_on_node_hovered(node)
+
+
+## ツリーのホバー判定（node_hovered）より先に呼ばれるので、ここでカーソル位置を覚えておく
+func _on_view_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_cursor = _view.get_global_transform_with_canvas() * event.position
+		if _tooltip.visible:
+			_move_tooltip()
+
+
+func _move_tooltip() -> void:
+	_tooltip.position = NodeTooltip.place(
+		_cursor, _tooltip.get_combined_minimum_size(), get_viewport_rect())
