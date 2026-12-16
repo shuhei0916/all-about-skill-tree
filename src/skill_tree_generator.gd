@@ -15,7 +15,8 @@ var notable_chance_on_path := 0.15
 var notable_chance_at_leaf := 0.45
 
 ## flat効果の値の範囲 [最小, 最大]。会心系とEXP獲得量は固定値だと分かりにくいので %系の効果だけにする。
-## 回避率と毎分のHP回復は基礎値が0なので、flatだけにする。
+## 回避率・毎分のHP回復・貫通は基礎値が0なので、flatだけにする。
+## 投射物の数は +1 で火力がほぼ倍になるので、小ノードには出さずキーストーンで扱う。
 const FLAT_RANGE := {
 	"hp": [10, 30],
 	"attack": [1, 5],
@@ -25,6 +26,7 @@ const FLAT_RANGE := {
 	"range": [20, 50],
 	"dodge": [2, 5],
 	"hp_regen": [5, 15],
+	"pierce": [1, 1],
 }
 const SMALL_INCREASED_RANGE := [4, 8]
 const NOTABLE_INCREASED_RANGE := [10, 20]
