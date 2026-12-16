@@ -11,6 +11,8 @@ const PLAYER_RADIUS := 16.0
 const PROJECTILE_SPEED := 600.0
 const PROJECTILE_RADIUS := 4.0
 const PROJECTILE_RANGE_RATIO := 1.5
+## 投射物が複数あるとき、隣り合う弾の間の角度（ラジアン）
+const PROJECTILE_SPREAD := deg_to_rad(12.0)
 ## 攻撃ゲージがこの値まで溜まると1回攻撃する。素早さ10なら1秒に1回
 const ACTION_GAUGE := 100.0
 ## HPがこの割合以下なら low_hp の条件が成立する
@@ -136,8 +138,15 @@ func _player_attack(delta: float) -> void:
 			_attack_gauge = ACTION_GAUGE
 			return
 		_attack_gauge -= ACTION_GAUGE
-		var direction := player_position.direction_to(target.position)
-		var projectile := StageProjectile.new(player_position, direction * PROJECTILE_SPEED)
+		_fire(player_position.direction_to(target.position))
+
+
+## 狙った方向を中心に、投射物の数だけ扇状に弾を撃つ。
+func _fire(direction: Vector2) -> void:
+	var count := int(Stats.calculate(_effects)["projectile_count"])
+	for i in count:
+		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
+		var projectile := StageProjectile.new(player_position, direction.rotated(angle) * PROJECTILE_SPEED)
 		projectile.max_distance = attack_range() * PROJECTILE_RANGE_RATIO
 		projectiles.append(projectile)
 

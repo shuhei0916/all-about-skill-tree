@@ -364,3 +364,20 @@ func test_射程が伸びれば弾の飛距離も伸びる():
 
 	stage.step(110.0 / Stage.PROJECTILE_SPEED, Vector2.ZERO)
 	assert_true(stage.projectiles.is_empty())
+
+
+func test_投射物の数だけ狙った敵を中心に扇状に弾を撃つ():
+	# 投射物の数 1 × 3 = 3
+	var stage := _stage([NO_CRIT, {"type": "more", "stat": "projectile_count", "value": 200}])
+	_target(stage, Vector2(250, 0))
+
+	for i in 10:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.projectiles.size(), 3)
+	var angles: Array = stage.projectiles.map(func(p: StageProjectile): return p.velocity.angle())
+	angles.sort()
+	# 真ん中の弾は的（右）へ向かい、両側の弾は同じ角度だけ開く
+	assert_almost_eq(angles[1], 0.0, 0.001)
+	assert_gt(angles[2], 0.0)
+	assert_almost_eq(angles[0], -angles[2], 0.001)
