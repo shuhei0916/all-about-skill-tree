@@ -104,6 +104,17 @@ func test_投射物の数と貫通を持ち基礎値は1と0():
 	assert_eq(stats.get("pierce"), 0.0)
 
 
+func test_投射物の数と貫通は小数点以下を切り捨てる():
+	var stats := Stats.calculate([
+		{"type": "increased", "stat": "projectile_count", "value": 80},
+		{"type": "flat", "stat": "pierce", "value": 1},
+		{"type": "more", "stat": "pierce", "value": 50},
+	])
+
+	assert_eq(stats["projectile_count"], 1.0)
+	assert_eq(stats["pierce"], 1.0)
+
+
 func test_条件付き効果は状況が条件を満たすときだけ計算に含まれる():
 	var effects := [{"type": "increased", "stat": "attack", "value": 50, "condition": "enemy_blinded"}]
 
