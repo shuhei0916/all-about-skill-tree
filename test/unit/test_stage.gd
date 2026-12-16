@@ -222,6 +222,8 @@ func test_回避率は60パーセントを超えない():
 
 func test_HPは毎分のHP回復の分だけ回復し最大HPを超えない():
 	var stage := _stage([{"type": "flat", "stat": "hp_regen", "value": 60}])
+	# 最大HPまで回復しきるまで、ステージが終わらないようにする
+	stage.duration = 1000.0
 	stage.player_hp = 50.0
 
 	# 毎分60なので、毎秒1回復する
@@ -423,3 +425,9 @@ func test_会心率をoverrideで0にすると会心率をいくら上げても�
 		stage.step(0.1, Vector2.ZERO)
 
 	assert_almost_eq(target.max_hp - target.hp, 100.0, 0.001)
+
+
+func test_制限時間は1ステージ目が20秒で5秒ずつ伸び9ステージ目から60秒になる():
+	var expected := {1: 20.0, 2: 25.0, 5: 40.0, 8: 55.0, 9: 60.0, 19: 60.0, 30: 60.0}
+	for number in expected:
+		assert_eq(Stage.new([], 1, number).duration, expected[number], "ステージ %d" % number)

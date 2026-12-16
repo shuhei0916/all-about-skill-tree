@@ -27,16 +27,21 @@ const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
 const CONTACT_COOLDOWN := 1.0
 ## 敵が湧く間隔（秒）。ステージの始めから終わりにかけて短くなる。
 ## 逃げ回るだけの自動操縦でノードをランダムに振ると、5〜8ステージ以上もつ程度にしてある（2026-10-25 に調整）
+## 2026-12-16 に制限時間を20秒〜60秒にしたあとは、20本のツリーで中央値9・最小5ステージ目で力尽きる
 const SPAWN_INTERVAL_START := 3.0
 const SPAWN_INTERVAL_END := 1.2
 ## ステージが1つ進むごとに、敵のHPと攻撃力がこの割合だけ増える（1ステージ目が基準）
 const HP_GROWTH := 0.3
 const ATTACK_GROWTH := 0.25
+## 制限時間（秒）。Brotato のウェーブ時間に倣い、1ステージ目から1つ進むごとに伸びて上限で止まる
+const DURATION_START := 20.0
+const DURATION_GROWTH := 5.0
+const DURATION_MAX := 60.0
 
 ## 何ステージ目か。1から始まる
 var number: int
 var state := State.PLAYING
-var duration := 60.0
+var duration: float
 var time := 0.0
 ## false にすると敵が自動では湧かない（テスト用）
 var spawning := true
@@ -60,6 +65,7 @@ var _exp_fraction := 0.0
 
 func _init(player_effects: Array, seed: int, p_number := 1) -> void:
 	number = p_number
+	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_effects = player_effects
 	_on_hits = player_effects.filter(func(e: Dictionary): return e["type"] == "on_hit")
 	_rng.seed = seed
