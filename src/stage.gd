@@ -61,6 +61,8 @@ var _attack_gauge := 0.0
 var _spawn_timer := 0.0
 ## EXP獲得量の倍率を掛けたときの、まだ exp に足していない端数
 var _exp_fraction := 0.0
+## 表示用に記録した、弾が当たったときの位置・ダメージ・会心かどうか。take_hits で取り出す
+var _hits: Array[Dictionary] = []
 
 
 func _init(player_effects: Array, seed: int, p_number := 1) -> void:
@@ -204,9 +206,12 @@ func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEne
 func _hit(enemy: StageEnemy) -> void:
 	var stats := Stats.calculate(_effects, _context(enemy))
 	var damage: float = stats["attack"]
-	if _rng.randf() * 100.0 < stats["crit_chance"]:
+	var crit: bool = _rng.randf() * 100.0 < stats["crit_chance"]
+	if crit:
 		damage *= stats["crit_damage"] / 100.0
-	enemy.hp -= _damage(damage, enemy.defense)
+	var dealt := _damage(damage, enemy.defense)
+	enemy.hp -= dealt
+	_hits.append({"position": enemy.position, "damage": dealt, "crit": crit})
 	for on_hit in _on_hits:
 		if _rng.randf() * 100.0 < on_hit["chance"]:
 			_apply_status(enemy, on_hit["apply"], stats)
@@ -238,6 +243,14 @@ func _defeat(enemy: StageEnemy) -> void:
 	exp += whole
 	_exp_fraction -= whole
 	kills += 1
+
+
+## 前回取り出してから弾が当たった記録を返し、記録を空にする（ダメージの数値の表示用）。
+## 毒のような継続ダメージは、毎フレーム出ると数字で埋まるので記録しない。
+func take_hits() -> Array[Dictionary]:
+	var hits := _hits
+	_hits = []
+	return hits
 
 
 ## いまのプレイヤーの射程。この距離以内の敵を狙う

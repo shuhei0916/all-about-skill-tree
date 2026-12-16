@@ -431,3 +431,33 @@ func test_制限時間は1ステージ目が20秒で5秒ずつ伸び9ステー�
 	var expected := {1: 20.0, 2: 25.0, 5: 40.0, 8: 55.0, 9: 60.0, 19: 60.0, 30: 60.0}
 	for number in expected:
 		assert_eq(Stage.new([], 1, number).duration, expected[number], "ステージ %d" % number)
+
+
+func test_弾が当たると当たった位置とダメージと会心かどうかを記録し取り出すと空になる():
+	var stage := _stage([{"type": "flat", "stat": "crit_chance", "value": 200}])
+	var target := _target(stage, Vector2(100, 0))
+
+	for i in 15:
+		stage.step(0.1, Vector2.ZERO)
+
+	var hits: Array = stage.take_hits()
+	assert_eq(hits.size(), 1)
+	if hits.is_empty():
+		return
+	assert_eq(hits[0]["position"], target.position)
+	assert_almost_eq(hits[0]["damage"], 15.0, 0.001)
+	assert_true(hits[0]["crit"])
+	assert_true(stage.take_hits().is_empty())
+
+
+func test_毒のダメージは当たりとして記録しない():
+	var stage := _stage([NO_CRIT])
+	var target := _target(stage, Vector2(1000, 0))
+	target.statuses["poison"] = 10.0
+	target.poison_dps = 5.0
+
+	for i in 10:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_lt(target.hp, target.max_hp)
+	assert_true(stage.take_hits().is_empty())
