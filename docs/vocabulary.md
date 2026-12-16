@@ -4,6 +4,7 @@
 
 - 作成日: 2026-12-16
 - 「本作の現状」はコード（`src/stats.gd`・`src/stage.gd`）に基づく。2026-12-16 にステップ5〜8の分を反映
+- Brotato のステータスは wiki の一覧（主要・DLC・二次）をすべて載せている。本作で使わないものも「見送り」として残す
 - 他作品の固有名・数値は調査時点のもの。**【要確認】** は記憶に基づき、出典で裏が取れていないもの
 
 ## 本作の現状
@@ -82,6 +83,17 @@
 | 爆発・範囲 | Area of Effect | Explosion Damage / Size | — | 変形 | 着弾時に範囲ダメージを与える | 中 |
 | ノックバック | Knockback | Knockback | — | 採用 | 命中時に敵を押し戻す | 中 |
 | 対ボス・エリート | — | Damage against Bosses | — | 採用 | ボス・エリートの区別（ランの構造と一緒に） | 低 |
+| 貫通時のダメージ減衰 | — | % Piercing Damage（貫通するたびにダメージが減る割合を変える） | — | 採用 | 貫通の後のダメージ倍率 | 低 |
+
+### 攻撃の種類ごとのダメージ
+
+Brotato は武器ごとに、どのダメージのステータスで強くなるか（スケーリング）が決まっている。本作の攻撃は今のところ「弾」の1種類だけなので、ダメージの種類は区別していない。装備（武器）のドロップを入れるときに、攻撃の種類と一緒に入れる。
+
+| 語彙 | PoE2 | Brotato | その他 | 扱い | 必要な仕組み | 優先度 |
+|---|---|---|---|---|---|---|
+| 近接ダメージ | Melee Damage | Melee Damage（近接武器の基礎ダメージを増やす） | — | 変形 | 近接の攻撃（周りを薙ぎ払うなど）と、攻撃の種類の区別 | 中 |
+| 遠距離ダメージ | Projectile Damage | Ranged Damage（遠距離武器の基礎ダメージを増やす） | — | 変形 | 今の弾を「遠距離」とみなし、攻撃力と分ける | 中 |
+| 元素ダメージ | Elemental Damage（火・冷気・雷） | Elemental Damage（元素武器の基礎ダメージを増やす） | — | 変形 | 元素の攻撃。発火・冷却・ショックなどの状態異常とつなげる | 中 |
 
 ## 2. 防御
 
@@ -118,6 +130,8 @@ PoE2の状態異常（Ailment）は 出血・発火・冷却・凍結・ショ�
 | 冷却・凍結 | Chill / Freeze（凍結は行動不能） | — | — | 採用 | 敵の移動速度を下げる／止める | 高 |
 | ショック | Shock（受けるダメージ増加） | — | — | 採用 | 敵の被ダメージ倍率 | 中 |
 | 感電 | Electrocute | — | — | 見送り | 凍結と役割が近い | 低 |
+| 点穴 | 【要確認】 | — | 【要確認】 | 【要確認】 | 【要確認】出典と効果をユーザーに確認する | — |
+| 死滅 | 【要確認】 | — | 【要確認】 | 【要確認】 | 【要確認】出典と効果をユーザーに確認する | — |
 
 ## 5. リソース・経済
 
@@ -125,8 +139,17 @@ PoE2の状態異常（Ailment）は 出血・発火・冷却・凍結・ショ�
 |---|---|---|---|---|---|---|
 | EXP獲得量 | — | XP Gain | — | 採用済み | — | — |
 | ウェーブ終了時の収入 | — | Harvesting（毎ウェーブ5%ずつ伸びる） | — | 変形 | ステージクリア時にEXPを得る。伸びるのが面白い | 中 |
-| 運 | — | Luck（ドロップ・ショップのレア度） | — | 見送り | ドロップやショップができてから | 低 |
+| 運 | — | Luck（ドロップ・ショップのレア度） | — | 採用 | 装備のドロップの確率とレア度に掛ける。ドロップを入れるときに一緒に | 中 |
 | 敵の数 | — | % Enemies | — | 採用 | 湧き間隔に倍率を掛ける（危険と報酬の取引） | 中 |
+| 敵の移動速度 | — | % Enemy Speed | — | 採用 | 敵の移動速度に倍率を掛ける（主に代償として） | 低 |
+| 呪い | — | Curse（DLC。敵が呪われて強くなる代わりに素材が増える） | — | 変形 | 強い敵と多い報酬の取引。「敵の数」と同じ考え方 | 低 |
+| 進化 | — | Evolution（DLC。敵がメカ／ミュータントに進化する） | — | 見送り | 敵の種類が増えてから | 低 |
+| 回収範囲 | — | % Pickup Range | — | 採用 | EXP・ドロップを拾う形にしてから | 中 |
+| 拾ったときの回復 | — | % Materials Healing（素材を拾うと確率で1回復） | — | 採用 | EXP・ドロップを拾う形にしてから | 低 |
+| 回復アイテムの回復量 | — | Consumable Heal | — | 採用 | 回復アイテムのドロップを入れてから | 低 |
+| 素材2倍の確率 | — | % Double Material Chance | — | 見送り | 本作には素材（通貨）がない | 低 |
+| アイテムの価格・リロール | — | % Items Price / Free Rerolls / % Reroll Price | — | 見送り | 本作にはショップがない | 低 |
+| 木の数 | — | Trees（倒すと回復アイテムを落とす木） | — | 見送り | 地形のオブジェクトを入れてから | 低 |
 | マナ・スピリット | Mana / Spirit（スキルの維持に使う） | — | — | 見送り | スキルの軸ができてから | 低 |
 | チャージ | Endurance / Frenzy / Power Charges | — | — | 変形 | 「撃破で溜まり、一定数で効果」。トリガーの題材になる | 低 |
 
@@ -134,7 +157,7 @@ PoE2の状態異常（Ailment）は 出血・発火・冷却・凍結・ショ�
 
 | 語彙 | PoE2 | Brotato | その他 | 扱い | 必要な仕組み | 優先度 |
 |---|---|---|---|---|---|---|
-| タレット・地雷 | Totem / Trap / Mine 系 | Engineering（Structureの強さ） / Structure Attack Speed | — | 変形 | 自分以外の攻撃源。ビルドの軸がもう1本できる | 低 |
+| タレット・地雷 | Totem / Trap / Mine 系 | Engineering（Structureの強さ） / Structure Attack Speed / Structure Range | — | 変形 | 自分以外の攻撃源。ビルドの軸がもう1本できる | 低 |
 | 召喚 | Minion | — | — | 見送り | タレットの後で | 低 |
 
 ## 7. トリガー・条件
@@ -182,7 +205,7 @@ PoE2のキーストーンの一覧は、poe2wiki・game8・mobalytics などが�
 
 ## 出典
 
-- Brotato Wiki「Stats」: https://brotato.wiki.spellsandguns.com/Stats （2026-12-16 取得）
+- Brotato Wiki「Stats」: https://brotato.wiki.spellsandguns.com/Stats （2026-12-16 取得。同日に再取得し、主要16・DLC 2・二次22のステータスを漏れなく照合した）
 - Brotato Wiki「Upgrades」: https://brotato.wiki.spellsandguns.com/Upgrades
 - Path of Exile 2 Wiki「Elemental Ailments」: https://www.poe2wiki.net/wiki/Elemental_Ailments
 - Path of Exile 2 Wiki「List of keystone passive skills」: https://www.poe2wiki.net/wiki/List_of_keystone_passive_skills （自動取得できず、未確認）
