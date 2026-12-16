@@ -49,6 +49,9 @@ const BASE := {
 ## 整数で使うステータス。計算結果の小数点以下は切り捨てる
 const INTEGER_STATS: Array[String] = ["projectile_count", "pierce"]
 
+## ステータスの上限。計算の時点でこの値に収める
+const CAPS := {"dodge": 60.0}
+
 ## 百分率で表示するステータス
 const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage", "dodge", "exp_gain"]
 
@@ -122,4 +125,6 @@ static func calculate(effects: Array, context := {}) -> Dictionary:
 		if INTEGER_STATS.has(stat):
 			# 1.0 が 0.9999… になって切り捨てで減らないよう、わずかに足してから切り捨てる
 			result[stat] = floorf(result[stat] + 0.0001)
+		if CAPS.has(stat):
+			result[stat] = minf(result[stat], CAPS[stat])
 	return result

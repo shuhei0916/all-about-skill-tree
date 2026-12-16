@@ -115,6 +115,12 @@ func test_投射物の数と貫通は小数点以下を切り捨てる():
 	assert_eq(stats["pierce"], 1.0)
 
 
+func test_回避率は計算の時点で上限60に収まる():
+	var stats := Stats.calculate([{"type": "flat", "stat": "dodge", "value": 80}])
+
+	assert_eq(stats["dodge"], 60.0)
+
+
 func test_条件付き効果は状況が条件を満たすときだけ計算に含まれる():
 	var effects := [{"type": "increased", "stat": "attack", "value": 50, "condition": "enemy_blinded"}]
 
