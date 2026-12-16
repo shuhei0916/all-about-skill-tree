@@ -381,3 +381,31 @@ func test_投射物の数だけ狙った敵を中心に扇状に弾を撃つ():
 	assert_almost_eq(angles[1], 0.0, 0.001)
 	assert_gt(angles[2], 0.0)
 	assert_almost_eq(angles[0], -angles[2], 0.001)
+
+
+func test_弾は貫通の数だけ敵を貫く():
+	var stage := _stage([NO_CRIT, {"type": "flat", "stat": "pierce", "value": 1}])
+	var enemies := [Vector2(100, 0), Vector2(160, 0), Vector2(220, 0)].map(
+		func(offset: Vector2): return _target(stage, offset))
+
+	# 1秒で1発撃ち、さらに0.5秒で 300 進む
+	for i in 15:
+		stage.step(0.1, Vector2.ZERO)
+
+	var damages: Array = enemies.map(func(e: StageEnemy): return e.max_hp - e.hp)
+	assert_eq(damages, [10.0, 10.0, 0.0], "1体目を貫き、2体目で止まる")
+	assert_true(stage.projectiles.is_empty())
+
+
+func test_貫通した弾は同じ敵に二度当たらない():
+	var stage := _stage([NO_CRIT, {"type": "flat", "stat": "pierce", "value": 3}])
+	var enemy := _target(stage, Vector2(100, 0))
+	enemy.radius = 40.0
+
+	# 1秒で1発撃つ。弾は 0.05 秒ごとに 30 ずつ進み、的の中を何度も通る
+	for i in 10:
+		stage.step(0.1, Vector2.ZERO)
+	for i in 10:
+		stage.step(0.05, Vector2.ZERO)
+
+	assert_eq(enemy.max_hp - enemy.hp, 10.0)

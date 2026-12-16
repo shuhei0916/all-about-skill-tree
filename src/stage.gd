@@ -148,6 +148,7 @@ func _fire(direction: Vector2) -> void:
 		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
 		var projectile := StageProjectile.new(player_position, direction.rotated(angle) * PROJECTILE_SPEED)
 		projectile.max_distance = attack_range() * PROJECTILE_RANGE_RATIO
+		projectile.pierce_left = int(Stats.calculate(_effects)["pierce"])
 		projectiles.append(projectile)
 
 
@@ -156,19 +157,33 @@ func _move_projectiles(delta: float) -> void:
 		var from: Vector2 = projectile.position
 		projectile.position += projectile.velocity * delta
 		projectile.traveled += projectile.velocity.length() * delta
-		var hit := _first_enemy_on_segment(from, projectile.position)
-		if hit != null:
+		if _hit_enemies_on_path(projectile, from):
 			projectiles.erase(projectile)
-			_hit(hit)
 		elif projectile.traveled >= projectile.max_distance:
 			projectiles.erase(projectile)
 
 
-## from から to へ動いた弾が触れる敵のうち、from にいちばん近いもの。
-func _first_enemy_on_segment(from: Vector2, to: Vector2) -> StageEnemy:
+## 弾が from から今の位置まで動く間に触れた敵に、近い順に当てる。弾が止まったら true を返す。
+func _hit_enemies_on_path(projectile: StageProjectile, from: Vector2) -> bool:
+	while true:
+		var hit := _first_enemy_on_segment(from, projectile.position, projectile.hit_enemies)
+		if hit == null:
+			return false
+		projectile.hit_enemies.append(hit)
+		_hit(hit)
+		if projectile.pierce_left <= 0:
+			return true
+		projectile.pierce_left -= 1
+	return false
+
+
+## from から to へ動いた弾が触れる敵のうち、from にいちばん近いもの。exclude の敵は除く。
+func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEnemy] = []) -> StageEnemy:
 	var first: StageEnemy = null
 	var first_distance := INF
 	for enemy in enemies:
+		if exclude.has(enemy):
+			continue
 		var closest := Geometry2D.get_closest_point_to_segment(enemy.position, from, to)
 		if closest.distance_to(enemy.position) > enemy.radius + PROJECTILE_RADIUS:
 			continue

@@ -9,6 +9,10 @@ var velocity: Vector2
 var traveled := 0.0
 ## この距離まで飛ぶと消える
 var max_distance := INF
+## あと何体の敵を貫けるか。0 の状態で敵に当たると消える
+var pierce_left := 0
+## すでに当たった敵。貫通した後に同じ敵へ二度当たらないようにする
+var hit_enemies: Array[StageEnemy] = []
 
 
 func _init(p_position: Vector2, p_velocity: Vector2) -> void:
