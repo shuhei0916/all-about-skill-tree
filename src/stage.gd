@@ -54,6 +54,8 @@ var _on_hits: Array
 var _rng := RandomNumberGenerator.new()
 var _attack_gauge := 0.0
 var _spawn_timer := 0.0
+## EXP獲得量の倍率を掛けたときの、まだ exp に足していない端数
+var _exp_fraction := 0.0
 
 
 func _init(player_effects: Array, seed: int, p_number := 1) -> void:
@@ -202,7 +204,11 @@ func _apply_status(enemy: StageEnemy, status: String, stats: Dictionary) -> void
 
 func _defeat(enemy: StageEnemy) -> void:
 	enemies.erase(enemy)
-	exp += enemy.exp
+	# EXP獲得量の倍率を掛ける。整数にならない分は次の撃破に持ち越す
+	_exp_fraction += enemy.exp * Stats.calculate(_effects)["exp_gain"] / 100.0
+	var whole := floori(_exp_fraction + 0.0001)
+	exp += whole
+	_exp_fraction -= whole
 	kills += 1
 
 

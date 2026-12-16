@@ -139,6 +139,23 @@ func test_HPが0になった敵は消えEXPが入る():
 	assert_eq(stage.kills, 1)
 
 
+func test_倒した敵のEXPにEXP獲得量の倍率が掛かり端数は持ち越す():
+	var stage := _stage([NO_CRIT, {"type": "increased", "stat": "exp_gain", "value": 50}])
+	var first := _target(stage, Vector2(100, 0))
+	first.hp = 10.0
+	first.exp = 1
+
+	stage.step(1.0, Vector2.ZERO)
+	# 1 × 150% = 1.5。端数の 0.5 は持ち越す
+	assert_eq(stage.exp, 1)
+
+	var second := _target(stage, Vector2(100, 0))
+	second.hp = 10.0
+	second.exp = 1
+	stage.step(1.0, Vector2.ZERO)
+	assert_eq(stage.exp, 3)
+
+
 func test_on_hitの状態異常は攻撃した敵に付き条件付き効果はその敵の状態で判定する():
 	var effects := [
 		NO_CRIT,
