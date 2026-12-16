@@ -2,7 +2,9 @@ class_name Stats
 extends RefCounted
 ## キャラクターのステータスの定義と計算。
 
-const NAMES: Array[String] = ["hp", "attack", "defense", "speed", "crit_chance", "crit_damage"]
+const NAMES: Array[String] = [
+	"hp", "attack", "defense", "speed", "crit_chance", "crit_damage", "move_speed", "range",
+]
 
 const LABELS := {
 	"hp": "HP",
@@ -11,6 +13,8 @@ const LABELS := {
 	"speed": "素早さ",
 	"crit_chance": "会心率",
 	"crit_damage": "会心ダメージ",
+	"move_speed": "移動速度",
+	"range": "射程",
 }
 
 const BASE := {
@@ -20,6 +24,10 @@ const BASE := {
 	"speed": 10,
 	"crit_chance": 5,
 	"crit_damage": 150,
+	## ピクセル/秒
+	"move_speed": 200,
+	## ピクセル。弾はこの1.5倍まで飛ぶ
+	"range": 300,
 }
 
 ## 百分率で表示するステータス

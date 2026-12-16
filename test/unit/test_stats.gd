@@ -71,6 +71,13 @@ func test_会心率と会心ダメージを持つ():
 	assert_has(Stats.NAMES, "crit_damage")
 
 
+func test_移動速度と射程を持ち基礎値は200と300():
+	var stats := Stats.calculate([])
+
+	assert_eq(stats.get("move_speed"), 200.0)
+	assert_eq(stats.get("range"), 300.0)
+
+
 func test_条件付き効果は状況が条件を満たすときだけ計算に含まれる():
 	var effects := [{"type": "increased", "stat": "attack", "value": 50, "condition": "enemy_blinded"}]
 
