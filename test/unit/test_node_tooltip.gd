@@ -59,3 +59,32 @@ func test_ノードがなければ隠れる():
 	tooltip.show_node(null, allocation)
 
 	assert_false(tooltip.visible)
+
+
+const BOUNDS := Rect2(0, 0, 1000, 600)
+const SIZE := Vector2(200, 100)
+
+
+func test_カーソルの右下に出す():
+	var pos := NodeTooltip.place(Vector2(100, 100), SIZE, BOUNDS)
+
+	assert_eq(pos, Vector2(100, 100) + NodeTooltip.CURSOR_OFFSET)
+
+
+func test_右にはみ出すときはカーソルの左に出す():
+	var pos := NodeTooltip.place(Vector2(900, 100), SIZE, BOUNDS)
+
+	assert_eq(pos.x, 900 - NodeTooltip.CURSOR_OFFSET.x - SIZE.x)
+
+
+func test_下にはみ出すときはカーソルの上に出す():
+	var pos := NodeTooltip.place(Vector2(100, 550), SIZE, BOUNDS)
+
+	assert_eq(pos.y, 550 - NodeTooltip.CURSOR_OFFSET.y - SIZE.y)
+
+
+func test_どちらに出してもはみ出すときは画面の内側に収める():
+	# 高さが画面とほぼ同じなので、上下どちらに出してもはみ出す
+	var pos := NodeTooltip.place(Vector2(100, 300), Vector2(200, 580), BOUNDS)
+
+	assert_eq(pos.y, 0.0)

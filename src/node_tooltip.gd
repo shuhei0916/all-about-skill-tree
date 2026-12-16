@@ -5,6 +5,8 @@ extends PanelContainer
 
 const KIND_LABELS := {"small": "小ノード", "notable": "ノータブル", "keystone": "キーストーン"}
 const WIDTH := 280.0
+## カーソルからツールチップの角までのずれ
+const CURSOR_OFFSET := Vector2(16, 16)
 
 var text: String:
 	get:
@@ -39,6 +41,16 @@ func show_node(node: SkillNode, allocation: SkillAllocation) -> void:
 	# 文章の長さが変わったので、大きさを中身に合わせて縮め直す
 	reset_size()
 	show()
+
+
+## カーソルの右下に出す位置。右や下にはみ出すときはカーソルの反対側に出し、それでもはみ出すなら bounds に収める。
+static func place(cursor: Vector2, tooltip_size: Vector2, bounds: Rect2) -> Vector2:
+	var pos := cursor + CURSOR_OFFSET
+	if pos.x + tooltip_size.x > bounds.end.x:
+		pos.x = cursor.x - CURSOR_OFFSET.x - tooltip_size.x
+	if pos.y + tooltip_size.y > bounds.end.y:
+		pos.y = cursor.y - CURSOR_OFFSET.y - tooltip_size.y
+	return pos.clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
 
 
 func _describe(node: SkillNode, allocation: SkillAllocation) -> String:
