@@ -188,9 +188,11 @@ func _make_notable(node: SkillNode, rng: RandomNumberGenerator) -> void:
 		node.effects.append({"type": "increased", "stat": stat, "value": _roll(NOTABLE_INCREASED_RANGE, rng)})
 
 
-## increased を付けてよいステータス。基礎値が0のものは%で増やしても0のままなので除く
+## increased を付けてよいステータス。基礎値が0のものは%で増やしても0のままなので除く。
+## 整数で使うもの（投射物の数など）も、数%増やしても切り捨てで変わらないので除く
 func _increased_stats() -> Array:
-	return Stats.NAMES.filter(func(stat: String): return Stats.BASE[stat] != 0)
+	return Stats.NAMES.filter(
+		func(stat: String): return Stats.BASE[stat] != 0 and not Stats.INTEGER_STATS.has(stat))
 
 
 func _make_keystone(node: SkillNode, template: Dictionary) -> void:

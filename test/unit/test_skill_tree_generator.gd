@@ -176,6 +176,13 @@ func test_基礎値が0のステータスにはincreasedを付けない():
 				assert_ne(Stats.BASE[effect["stat"]], 0, "seed %d: %s" % [seed, effect])
 
 
+func test_整数で使うステータスにはincreasedを付けない():
+	for seed in 30:
+		for effect in _all_effects(generator.generate(seed)):
+			if effect["type"] == "increased":
+				assert_does_not_have(Stats.INTEGER_STATS, effect["stat"], "seed %d" % seed)
+
+
 func test_テーマのないnotableはincreasedを2つ以上持つ():
 	var checked := 0
 	for seed in 20:
