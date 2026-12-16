@@ -69,6 +69,16 @@ const STATUS_LABELS := {
 }
 
 
+## ステータスのアイコン（assets/icons/<ステータス名>.svg）
+static func icon_path(stat: String) -> String:
+	return "res://assets/icons/%s.svg" % stat
+
+
+## 値を基礎値と比べて、高ければ 1、同じなら 0、低ければ -1 を返す。表示に合わせて整数に丸めて比べる。
+static func compare_to_base(stat: String, value: float) -> int:
+	return signi(roundi(value) - roundi(BASE[stat]))
+
+
 ## ステータスの値を「100」「5%」「60%（上限）」のような表示用の文字列にする。
 static func format_value(stat: String, value: float) -> String:
 	var text := "%d%%" % roundi(value) if PERCENT_STATS.has(stat) else str(roundi(value))

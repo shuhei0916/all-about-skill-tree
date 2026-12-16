@@ -18,7 +18,7 @@ var _pause_menu: Control
 var _view: SkillTreeView
 var _seed_edit: LineEdit
 var _points_label: Label
-var _stats_label: Label
+var _stat_panel: StatPanel
 ## ステージの結果や操作説明など、右のパネルに出すメッセージ
 var _message_label: Label
 var _tooltip: NodeTooltip
@@ -101,8 +101,8 @@ func _build_ui() -> void:
 	panel.add_child(_points_label)
 	_start_button = _make_button("", _start_stage)
 	panel.add_child(_start_button)
-	_stats_label = _make_label("")
-	panel.add_child(_stats_label)
+	_stat_panel = StatPanel.new()
+	panel.add_child(_stat_panel)
 
 	panel.add_child(HSeparator.new())
 	_message_label = _make_label("")
@@ -269,14 +269,7 @@ func _refresh_status() -> void:
 		_level.level, _level.exp, _level.exp_to_next(), _allocation.points]
 	_start_button.text = "ステージ %d / %d へ" % [_stage_number, StageRoute.LENGTH]
 	_route_bar.current = _stage_number
-	var stats := _allocation.stats()
-	var base := Stats.calculate([])
-	var lines: Array[String] = []
-	for stat in Stats.NAMES:
-		var diff := roundi(stats[stat]) - roundi(base[stat])
-		var suffix := "  (%+d)" % diff if diff != 0 else ""
-		lines.append("%s: %s%s" % [Stats.LABELS[stat], Stats.format_value(stat, stats[stat]), suffix])
-	_stats_label.text = "\n".join(lines)
+	_stat_panel.show_stats(_allocation.stats())
 
 
 func _on_node_hovered(node: SkillNode) -> void:

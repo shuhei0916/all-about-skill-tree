@@ -215,3 +215,16 @@ func test_convertを変換先と1あたりの量で表示する():
 	var effect := {"type": "convert", "from": "dodge", "to": "defense", "ratio": 200}
 
 	assert_eq(Stats.describe([effect]), "回避率を防御力に変換する（1ポイントにつき防御力 +2）")
+
+
+func test_すべてのステータスにアイコンがある():
+	for stat in Stats.NAMES:
+		assert_true(ResourceLoader.exists(Stats.icon_path(stat)), "%s のアイコン %s がない" % [stat, Stats.icon_path(stat)])
+
+
+func test_ステータスの値を基礎値と比べる():
+	assert_eq(Stats.compare_to_base("attack", 12.0), 1)
+	assert_eq(Stats.compare_to_base("attack", 10.0), 0)
+	assert_eq(Stats.compare_to_base("attack", 8.0), -1)
+	# 表示は整数に丸めるので、丸めて同じなら同じとみなす
+	assert_eq(Stats.compare_to_base("attack", 10.2), 0)
