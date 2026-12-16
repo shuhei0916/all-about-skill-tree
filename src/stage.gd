@@ -1,7 +1,7 @@
 class_name Stage
 extends RefCounted
 ## 移動操作型の対CPU戦1ステージ分のロジック。描画からは切り離し、step で時間を進める。
-## ダメージ = 攻撃力 × (会心なら会心ダメージ%) × 100 / (100 + 相手の防御力)（Battle と同じ）
+## ダメージ = 攻撃力 × (会心なら会心ダメージ%) × 100 / (100 + 相手の防御力)
 
 enum State { PLAYING, CLEARED, FAILED }
 
@@ -14,8 +14,16 @@ const ATTACK_RANGE := 300.0
 const PROJECTILE_SPEED := 600.0
 const PROJECTILE_RADIUS := 4.0
 const PROJECTILE_RANGE_RATIO := 1.5
-## 攻撃ゲージがこの値まで溜まると1回攻撃する。素早さ10なら1秒に1回（Battle と同じ）
+## 攻撃ゲージがこの値まで溜まると1回攻撃する。素早さ10なら1秒に1回
 const ACTION_GAUGE := 100.0
+## HPがこの割合以下なら low_hp の条件が成立する
+const LOW_HP_RATIO := 0.5
+## 盲目: 敵の接触ダメージが一定確率で外れる
+const BLIND_MISS_CHANCE := 0.5
+## 毒: 付与時の攻撃力に対するこの割合のダメージを毎秒与える
+const POISON_DAMAGE_RATIO := 0.3
+## 状態異常の持続時間（秒）。重ねがけすると持続時間が戻る。
+const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
 ## 敵が湧く間隔（秒）。ステージの始めから終わりにかけて短くなる。
@@ -174,15 +182,15 @@ func _context(enemy: StageEnemy) -> Dictionary:
 	return {
 		"enemy_blinded": enemy.statuses.has("blind"),
 		"enemy_poisoned": enemy.statuses.has("poison"),
-		"low_hp": player_hp <= player_max_hp * Battle.LOW_HP_RATIO,
+		"low_hp": player_hp <= player_max_hp * LOW_HP_RATIO,
 	}
 
 
 ## 重ねがけすると持続時間が戻る。
 func _apply_status(enemy: StageEnemy, status: String, stats: Dictionary) -> void:
-	enemy.statuses[status] = Battle.STATUS_DURATION[status]
+	enemy.statuses[status] = STATUS_DURATION[status]
 	if status == "poison":
-		enemy.poison_dps = stats["attack"] * Battle.POISON_DAMAGE_RATIO
+		enemy.poison_dps = stats["attack"] * POISON_DAMAGE_RATIO
 
 
 func _defeat(enemy: StageEnemy) -> void:
@@ -218,7 +226,7 @@ func _enemies_act(delta: float) -> void:
 		enemy.contact_cooldown = maxf(enemy.contact_cooldown - delta, 0.0)
 		if enemy.contact_cooldown <= 0.0 and _touches_player(enemy):
 			enemy.contact_cooldown = CONTACT_COOLDOWN
-			if enemy.statuses.has("blind") and _rng.randf() < Battle.BLIND_MISS_CHANCE:
+			if enemy.statuses.has("blind") and _rng.randf() < BLIND_MISS_CHANCE:
 				continue
 			player_hp -= _damage(enemy.attack, Stats.calculate(_effects, _context(enemy))["defense"])
 			if player_hp <= 0.0:
