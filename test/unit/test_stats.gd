@@ -66,7 +66,7 @@ func test_moreは倍率で表示する():
 	assert_eq(Stats.describe([{"type": "more", "stat": "speed", "value": -25}]), "素早さ ×0.75")
 
 
-func test_会心率と会心ダメージを持つ():
+func test_クリティカル率とクリティカルダメージを持つ():
 	assert_has(Stats.NAMES, "crit_chance")
 	assert_has(Stats.NAMES, "crit_damage")
 
@@ -152,7 +152,7 @@ func test_on_hitはステータスの計算に影響しない():
 func test_条件付き効果は条件を先頭に付けて表示する():
 	var effect := {"type": "increased", "stat": "crit_chance", "value": 25, "condition": "enemy_blinded"}
 
-	assert_eq(Stats.describe([effect]), "敵が盲目のとき 会心率 +25%")
+	assert_eq(Stats.describe([effect]), "敵が盲目のとき クリティカル率 +25%")
 
 
 func test_on_hitは発動率と付与する状態異常を表示する():
@@ -160,7 +160,7 @@ func test_on_hitは発動率と付与する状態異常を表示する():
 
 
 func test_百分率のステータスのflatはポイントで表示する():
-	assert_eq(Stats.describe([{"type": "flat", "stat": "crit_chance", "value": 20}]), "会心率 +20ポイント")
+	assert_eq(Stats.describe([{"type": "flat", "stat": "crit_chance", "value": 20}]), "クリティカル率 +20ポイント")
 
 
 func test_overrideはほかの効果に関係なくステータスをその値にする():
@@ -208,7 +208,7 @@ func test_変換で足された値にもtoのincreasedとmoreが掛かる():
 
 
 func test_overrideを常にその値として表示する():
-	assert_eq(Stats.describe([{"type": "override", "stat": "crit_chance", "value": 0}]), "会心率は常に0%")
+	assert_eq(Stats.describe([{"type": "override", "stat": "crit_chance", "value": 0}]), "クリティカル率は常に0%")
 
 
 func test_convertを変換先と1あたりの量で表示する():

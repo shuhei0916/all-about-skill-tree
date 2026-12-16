@@ -1,6 +1,6 @@
 extends GutTest
 
-# 会心が出ないようにして、ダメージを決定的にする
+# クリティカルが出ないようにして、ダメージを決定的にする
 const NO_CRIT := {"type": "more", "stat": "crit_chance", "value": -100}
 
 
@@ -413,14 +413,14 @@ func test_貫通した弾は同じ敵に二度当たらない():
 	assert_eq(enemy.max_hp - enemy.hp, 10.0)
 
 
-func test_会心率をoverrideで0にすると会心率をいくら上げても会心が出ない():
+func test_クリティカル率をoverrideで0にするとクリティカル率をいくら上げてもクリティカルが出ない():
 	var stage := _stage([
 		{"type": "flat", "stat": "crit_chance", "value": 200},
 		{"type": "override", "stat": "crit_chance", "value": 0},
 	])
 	var target := _target(stage, Vector2(100, 0))
 
-	# 10回攻撃する。会心が1回でも出れば 10 を超えるダメージが入る
+	# 10回攻撃する。クリティカルが1回でも出れば 10 を超えるダメージが入る
 	for i in 105:
 		stage.step(0.1, Vector2.ZERO)
 
@@ -433,7 +433,7 @@ func test_制限時間は1ステージ目が20秒で5秒ずつ伸び9ステー�
 		assert_eq(Stage.new([], 1, number).duration, expected[number], "ステージ %d" % number)
 
 
-func test_弾が当たると当たった位置とダメージと会心かどうかを記録し取り出すと空になる():
+func test_弾が当たると当たった位置とダメージとクリティカルかどうかを記録し取り出すと空になる():
 	var stage := _stage([{"type": "flat", "stat": "crit_chance", "value": 200}])
 	var target := _target(stage, Vector2(100, 0))
 

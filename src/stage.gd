@@ -1,7 +1,7 @@
 class_name Stage
 extends RefCounted
 ## 移動操作型の対CPU戦1ステージ分のロジック。描画からは切り離し、step で時間を進める。
-## ダメージ = 攻撃力 × (会心なら会心ダメージ%) × 100 / (100 + 相手の防御力)
+## ダメージ = 攻撃力 × (クリティカルならクリティカルダメージ%) × 100 / (100 + 相手の防御力)
 
 enum State { PLAYING, CLEARED, FAILED }
 
@@ -61,7 +61,7 @@ var _attack_gauge := 0.0
 var _spawn_timer := 0.0
 ## EXP獲得量の倍率を掛けたときの、まだ exp に足していない端数
 var _exp_fraction := 0.0
-## 表示用に記録した、弾が当たったときの位置・ダメージ・会心かどうか。take_hits で取り出す
+## 表示用に記録した、弾が当たったときの位置・ダメージ・クリティカルかどうか。take_hits で取り出す
 var _hits: Array[Dictionary] = []
 
 

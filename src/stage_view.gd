@@ -222,7 +222,7 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 		draw_rect(Rect2(top_left, Vector2(radius * 2.0 * clampf(enemy.hp / enemy.max_hp, 0.0, 1.0), 4.0)), COLOR_ENEMY_HP)
 
 
-## 当たった位置から浮き上がり、消える直前に薄くなる。会心は黄色で大きく出す。
+## 当たった位置から浮き上がり、消える直前に薄くなる。クリティカルは黄色で大きく出す。
 func _draw_damage_numbers() -> void:
 	var font := ThemeDB.fallback_font
 	for number in _damage_numbers:

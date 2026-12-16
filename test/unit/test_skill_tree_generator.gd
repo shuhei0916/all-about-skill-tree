@@ -229,7 +229,7 @@ func test_キーストーン散弾は投射物の数を増やし攻撃力を下�
 	assert_lt(stats["attack"], Stats.BASE["attack"])
 
 
-func test_キーストーン確実な一撃は会心率を0にし攻撃力を上げる():
+func test_キーストーン確実な一撃はクリティカル率を0にし攻撃力を上げる():
 	var found := _find_keystone("確実な一撃")
 	assert_not_null(found, "どのシードにも確実な一撃が出ない")
 	if found == null:
