@@ -198,21 +198,28 @@ func test_テーマのないnotableはincreasedを2つ以上持つ():
 
 
 func test_keystoneは名前を持ちプラスのmoreとマイナスのmoreを両方持つ():
-	var tree := generator.generate(1)
+	for seed in 50:
+		for node in _nodes_of_kind(generator.generate(seed), "keystone"):
+			assert_ne(node.name, "")
+			# ルールを変えるキーストーン（override・convert）は、利得と代償がmoreの形をとらない
+			if node.effects.any(func(e): return e["type"] in ["override", "convert"]):
+				continue
+			var mores: Array = node.effects.filter(func(e): return e["type"] == "more").map(func(e): return e["value"])
+			assert_true(mores.any(func(v): return v > 0), "%s に利得がない" % node.name)
+			assert_true(mores.any(func(v): return v < 0), "%s に代償がない" % node.name)
 
-	for node in _nodes_of_kind(tree, "keystone"):
-		assert_ne(node.name, "")
-		var mores: Array = node.effects.filter(func(e): return e["type"] == "more").map(func(e): return e["value"])
-		assert_true(mores.any(func(v): return v > 0), "%s に利得がない" % node.name)
-		assert_true(mores.any(func(v): return v < 0), "%s に代償がない" % node.name)
+
+## どれかのシードで生成されたツリーから、その名前のキーストーンを探す
+func _find_keystone(name: String) -> SkillNode:
+	for seed in 50:
+		for node in _nodes_of_kind(generator.generate(seed), "keystone"):
+			if node.name == name:
+				return node
+	return null
 
 
 func test_キーストーン散弾は投射物の数を増やし攻撃力を下げる():
-	var found: SkillNode = null
-	for seed in 50:
-		for node in _nodes_of_kind(generator.generate(seed), "keystone"):
-			if node.name == "散弾":
-				found = node
+	var found := _find_keystone("散弾")
 	assert_not_null(found, "どのシードにも散弾が出ない")
 	if found == null:
 		return
@@ -220,6 +227,32 @@ func test_キーストーン散弾は投射物の数を増やし攻撃力を下�
 	var stats := Stats.calculate(found.effects)
 	assert_gt(stats["projectile_count"], Stats.BASE["projectile_count"])
 	assert_lt(stats["attack"], Stats.BASE["attack"])
+
+
+func test_キーストーン確実な一撃は会心率を0にし攻撃力を上げる():
+	var found := _find_keystone("確実な一撃")
+	assert_not_null(found, "どのシードにも確実な一撃が出ない")
+	if found == null:
+		return
+
+	var effects := found.effects.duplicate()
+	effects.append({"type": "flat", "stat": "crit_chance", "value": 30})
+	var stats := Stats.calculate(effects)
+	assert_eq(stats["crit_chance"], 0.0)
+	assert_gt(stats["attack"], Stats.BASE["attack"])
+
+
+func test_キーストーン鉄の反射は回避率を0にしその分防御力を上げる():
+	var found := _find_keystone("鉄の反射")
+	assert_not_null(found, "どのシードにも鉄の反射が出ない")
+	if found == null:
+		return
+
+	var effects := found.effects.duplicate()
+	effects.append({"type": "flat", "stat": "dodge", "value": 10})
+	var stats := Stats.calculate(effects)
+	assert_eq(stats["dodge"], 0.0)
+	assert_gt(stats["defense"], Stats.BASE["defense"])
 
 
 func _all_effects(tree: SkillTree) -> Array:

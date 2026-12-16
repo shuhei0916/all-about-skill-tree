@@ -57,6 +57,12 @@ const KEYSTONES := [
 	{"name": "ガラスの大砲", "effects": [
 		{"type": "more", "stat": "attack", "value": 80},
 		{"type": "more", "stat": "hp", "value": -50}]},
+	# ここから下は数値ではなくルールを変えるもの（PoE2の Resolute Technique・Iron Reflexes に倣う）
+	{"name": "確実な一撃", "effects": [
+		{"type": "override", "stat": "crit_chance", "value": 0},
+		{"type": "more", "stat": "attack", "value": 50}]},
+	{"name": "鉄の反射", "effects": [
+		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 200}]},
 ]
 
 
