@@ -88,6 +88,12 @@ static func describe(effects: Array) -> String:
 static func _describe_one(effect: Dictionary) -> String:
 	if effect["type"] == "on_hit":
 		return "攻撃時 %d%%で%sを付与" % [effect["chance"], STATUS_LABELS[effect["apply"]]]
+	if effect["type"] == "convert":
+		var unit := "ポイント" if PERCENT_STATS.has(effect["from"]) else ""
+		return "%sを%sに変換する（1%sにつき%s +%s）" % [LABELS[effect["from"]], LABELS[effect["to"]],
+			unit, LABELS[effect["to"]], _format_number(effect["ratio"] / 100.0)]
+	if effect["type"] == "override":
+		return "%sは常に%s" % [LABELS[effect["stat"]], format_value(effect["stat"], effect["value"])]
 	var label: String = LABELS[effect["stat"]]
 	var text := ""
 	match effect["type"]:
@@ -101,6 +107,13 @@ static func _describe_one(effect: Dictionary) -> String:
 	if effect.has("condition"):
 		text = "%s %s" % [CONDITION_LABELS[effect["condition"]], text]
 	return text
+
+
+## 2.0 は「2」、1.5 は「1.5」のように、余計な小数点を付けずに表す。
+static func _format_number(value: float) -> String:
+	if is_equal_approx(value, roundf(value)):
+		return str(roundi(value))
+	return str(snappedf(value, 0.01))
 
 
 ## 効果を集計して最終的なステータスを返す。

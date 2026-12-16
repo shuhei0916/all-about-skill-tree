@@ -205,3 +205,13 @@ func test_変換で足された値にもtoのincreasedとmoreが掛かる():
 	])
 
 	assert_almost_eq(stats["defense"], 60.0, 0.001)
+
+
+func test_overrideを常にその値として表示する():
+	assert_eq(Stats.describe([{"type": "override", "stat": "crit_chance", "value": 0}]), "会心率は常に0%")
+
+
+func test_convertを変換先と1あたりの量で表示する():
+	var effect := {"type": "convert", "from": "dodge", "to": "defense", "ratio": 200}
+
+	assert_eq(Stats.describe([effect]), "回避率を防御力に変換する（1ポイントにつき防御力 +2）")
