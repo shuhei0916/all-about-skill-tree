@@ -91,6 +91,12 @@ func test_移動速度と射程の効果を表示する():
 	assert_eq(Stats.describe([{"type": "flat", "stat": "range", "value": 50}]), "射程 +50")
 
 
+func test_回避率と毎分のHP回復とEXP獲得量の効果を表示する():
+	assert_eq(Stats.describe([{"type": "flat", "stat": "dodge", "value": 3}]), "回避率 +3ポイント")
+	assert_eq(Stats.describe([{"type": "flat", "stat": "hp_regen", "value": 10}]), "毎分のHP回復 +10")
+	assert_eq(Stats.describe([{"type": "increased", "stat": "exp_gain", "value": 10}]), "EXP獲得量 +10%")
+
+
 func test_条件付き効果は状況が条件を満たすときだけ計算に含まれる():
 	var effects := [{"type": "increased", "stat": "attack", "value": 50, "condition": "enemy_blinded"}]
 
