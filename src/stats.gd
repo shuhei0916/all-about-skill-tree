@@ -110,6 +110,7 @@ static func calculate(effects: Array, context := {}) -> Dictionary:
 	var flat := {}
 	var increased := {}
 	var more := {}
+	var overrides := {}
 	for stat in NAMES:
 		flat[stat] = float(BASE[stat])
 		increased[stat] = 1.0
@@ -127,9 +128,13 @@ static func calculate(effects: Array, context := {}) -> Dictionary:
 				increased[stat] += effect["value"] / 100.0
 			"more":
 				more[stat] *= 1.0 + effect["value"] / 100.0
+			"override":
+				overrides[stat] = float(effect["value"])
 	var result := {}
 	for stat in NAMES:
 		result[stat] = flat[stat] * increased[stat] * more[stat]
+		if overrides.has(stat):
+			result[stat] = overrides[stat]
 		if INTEGER_STATS.has(stat):
 			# 1.0 が 0.9999… になって切り捨てで減らないよう、わずかに足してから切り捨てる
 			result[stat] = floorf(result[stat] + 0.0001)

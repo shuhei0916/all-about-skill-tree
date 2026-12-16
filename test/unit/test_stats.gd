@@ -161,3 +161,14 @@ func test_on_hitは発動率と付与する状態異常を表示する():
 
 func test_百分率のステータスのflatはポイントで表示する():
 	assert_eq(Stats.describe([{"type": "flat", "stat": "crit_chance", "value": 20}]), "会心率 +20ポイント")
+
+
+func test_overrideはほかの効果に関係なくステータスをその値にする():
+	var stats := Stats.calculate([
+		{"type": "flat", "stat": "crit_chance", "value": 20},
+		{"type": "more", "stat": "crit_chance", "value": 100},
+		{"type": "override", "stat": "crit_chance", "value": 0},
+	])
+
+	assert_almost_eq(stats["crit_chance"], 0.0, 0.001)
+	assert_almost_eq(stats["attack"], float(Stats.BASE["attack"]), 0.001)
