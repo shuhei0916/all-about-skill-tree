@@ -18,7 +18,7 @@ func test_プレイヤーはアリーナの中央から始まり移動方向に�
 	stage.step(1.0, Vector2.RIGHT)
 
 	assert_eq(start, Stage.ARENA_SIZE / 2.0)
-	assert_almost_eq(stage.player_position.x, start.x + Stage.PLAYER_MOVE_SPEED, 0.001)
+	assert_almost_eq(stage.player_position.x, start.x + Stats.BASE["move_speed"], 0.001)
 	assert_almost_eq(stage.player_position.y, start.y, 0.001)
 
 
@@ -28,7 +28,16 @@ func test_斜め移動でも速さは変わらない():
 
 	stage.step(1.0, Vector2(1, 1))
 
-	assert_almost_eq(stage.player_position.distance_to(start), Stage.PLAYER_MOVE_SPEED, 0.001)
+	assert_almost_eq(stage.player_position.distance_to(start), Stats.BASE["move_speed"], 0.001)
+
+
+func test_プレイヤーは移動速度のステータスに応じた速さで動く():
+	var stage := _stage([{"type": "increased", "stat": "move_speed", "value": 50}])
+	var start := stage.player_position
+
+	stage.step(1.0, Vector2.RIGHT)
+
+	assert_almost_eq(stage.player_position.x, start.x + 300.0, 0.001)
 
 
 func test_プレイヤーはアリーナの外に出られない():

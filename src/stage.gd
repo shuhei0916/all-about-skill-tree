@@ -6,8 +6,6 @@ extends RefCounted
 enum State { PLAYING, CLEARED, FAILED }
 
 const ARENA_SIZE := Vector2(1200, 800)
-## プレイヤーの移動速度（ピクセル/秒）
-const PLAYER_MOVE_SPEED := 200.0
 const PLAYER_RADIUS := 16.0
 const ATTACK_RANGE := 300.0
 ## 弾の速さ（ピクセル/秒）と当たり判定の半径。弾は射程のこの倍率まで飛ぶと消える
@@ -82,7 +80,7 @@ func step(delta: float, move: Vector2) -> void:
 	if state != State.PLAYING:
 		return
 	time += delta
-	player_position += move.limit_length(1.0) * PLAYER_MOVE_SPEED * delta
+	player_position += move.limit_length(1.0) * Stats.calculate(_effects)["move_speed"] * delta
 	player_position = player_position.clamp(Vector2.ONE * PLAYER_RADIUS, ARENA_SIZE - Vector2.ONE * PLAYER_RADIUS)
 	_player_attack(delta)
 	_move_projectiles(delta)
