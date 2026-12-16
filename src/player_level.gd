@@ -21,3 +21,13 @@ func add_exp(amount: int) -> int:
 		level += 1
 		gained += 1
 	return gained
+
+
+## EXP を amount だけ足したときのレベルと、次のレベルまでの割合（0〜1）を返す。自分は変えない。
+## ステージ中に、まだ確定していないEXPを含めてバーを出すのに使う。
+func preview(amount: int) -> Dictionary:
+	var copy := PlayerLevel.new()
+	copy.level = level
+	copy.exp = exp
+	copy.add_exp(amount)
+	return {"level": copy.level, "ratio": float(copy.exp) / copy.exp_to_next()}
