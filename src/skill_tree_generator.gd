@@ -20,6 +20,8 @@ const FLAT_RANGE := {
 	"attack": [1, 5],
 	"defense": [1, 5],
 	"speed": [1, 3],
+	"move_speed": [10, 20],
+	"range": [20, 50],
 }
 const SMALL_INCREASED_RANGE := [4, 8]
 const NOTABLE_INCREASED_RANGE := [10, 20]

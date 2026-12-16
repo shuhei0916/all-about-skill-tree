@@ -156,6 +156,17 @@ func test_smallはflatかincreasedを1つ持つ():
 		assert_gt(node.effects[0]["value"], 0)
 
 
+func test_smallのflatには移動速度と射程も出る():
+	var flat_stats := {}
+	for seed in 20:
+		for node in _nodes_of_kind(generator.generate(seed), "small"):
+			if node.effects[0]["type"] == "flat":
+				flat_stats[node.effects[0]["stat"]] = true
+
+	assert_has(flat_stats, "move_speed")
+	assert_has(flat_stats, "range")
+
+
 func test_テーマのないnotableはincreasedを2つ以上持つ():
 	var checked := 0
 	for seed in 20:

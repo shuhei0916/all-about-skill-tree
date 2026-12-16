@@ -78,6 +78,11 @@ func test_移動速度と射程を持ち基礎値は200と300():
 	assert_eq(stats.get("range"), 300.0)
 
 
+func test_移動速度と射程の効果を表示する():
+	assert_eq(Stats.describe([{"type": "increased", "stat": "move_speed", "value": 10}]), "移動速度 +10%")
+	assert_eq(Stats.describe([{"type": "flat", "stat": "range", "value": 50}]), "射程 +50")
+
+
 func test_条件付き効果は状況が条件を満たすときだけ計算に含まれる():
 	var effects := [{"type": "increased", "stat": "attack", "value": 50, "condition": "enemy_blinded"}]
 
