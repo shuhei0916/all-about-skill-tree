@@ -2,14 +2,14 @@ class_name RouteBar
 extends Control
 ## 画面上部に、ラン（StageRoute）のステージのアイコンを並べて描く。guildrun のルート表示に倣う。
 ## 戦闘は交差した剣、最後のステージは王冠で表し、今のステージは色を変えて上に ▼ を付ける。
-## time_left が0以上なら、パネルの下に残り時間を出す（ステージ画面用）。
+## time_left が0以上なら、パネルの下に残り時間を大きな数字で出す（ステージ画面用）。
 
 const PANEL_HEIGHT := 44.0
 const ICON_SPACING := 46.0
 const ICON_SIZE := 10.0
 ## 左端に「3 / 10」を書く分の幅
 const LABEL_WIDTH := 64.0
-const TIMER_SIZE := Vector2(84, 26)
+const TIMER_FONT_SIZE := 44
 const COLOR_PANEL := Color("14151a")
 const COLOR_BORDER := Color("8a7a4a")
 const COLOR_CLEARED := Color("4a4e59")
@@ -32,11 +32,6 @@ var time_left := -1.0:
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size.y = PANEL_HEIGHT + 12.0
-
-
-## タイマーまで含めた高さ。ステージ画面はこの分だけアリーナを下げる
-static func full_height() -> float:
-	return PANEL_HEIGHT + TIMER_SIZE.y + 8.0
 
 
 func _draw() -> void:
@@ -101,16 +96,9 @@ func _draw_crown(center: Vector2, color: Color) -> void:
 	draw_colored_polygon(points, color)
 
 
-## パネルの下の中央に、六角形の枠で残り時間を出す。
+## パネルの下の中央に、残り時間を大きな数字で出す（Brotato の戦闘画面に倣う）。
 func _draw_timer(font: Font) -> void:
-	var center := Vector2(size.x / 2.0, PANEL_HEIGHT + TIMER_SIZE.y / 2.0 + 2.0)
-	var half := TIMER_SIZE / 2.0
-	var points := PackedVector2Array([
-		center + Vector2(-half.x, 0), center + Vector2(-half.x + 10, -half.y), center + Vector2(half.x - 10, -half.y),
-		center + Vector2(half.x, 0), center + Vector2(half.x - 10, half.y), center + Vector2(-half.x + 10, half.y)])
-	draw_colored_polygon(points, COLOR_PANEL)
-	points.append(points[0])
-	draw_polyline(points, COLOR_BORDER, 2.0)
-	var seconds := ceili(time_left)
-	var text := "%02d:%02d" % [seconds / 60, seconds % 60]
-	draw_string(font, center + Vector2(-half.x, 6), text, HORIZONTAL_ALIGNMENT_CENTER, TIMER_SIZE.x, 16, COLOR_TEXT)
+	var text := str(ceili(time_left))
+	var position := Vector2(0, PANEL_HEIGHT + TIMER_FONT_SIZE)
+	draw_string_outline(font, position, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, TIMER_FONT_SIZE, 8, COLOR_PANEL)
+	draw_string(font, position, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, TIMER_FONT_SIZE, Color.WHITE)

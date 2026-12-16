@@ -1,35 +1,61 @@
 class_name StageView
 extends Control
-## ステージを描画し、WASD／矢印キーの入力でプレイヤーを動かす。
-## アリーナは表示領域に収まるよう拡大縮小して中央に描く。
+## ステージを描画し、WASD／矢印キーの入力でプレイヤーを動かす。Brotato の戦闘画面を参考にする。
+## アリーナは画面の高さいっぱいに拡大縮小して中央に描き、その上に HUD（左上の HP・EXP バー、上部のルートと残り時間）を重ねる。
 
 signal finished(stage: Stage)
 
-const MARGIN := 24.0
-const COLOR_ARENA := Color("262932")
-const COLOR_ARENA_BORDER := Color("4a4f5c")
+const MARGIN := 8.0
+const COLOR_OUTSIDE := Color("121317")
+const COLOR_ARENA := Color("2b2d33")
+const COLOR_ARENA_BORDER := Color("0d0e11")
+const COLOR_ROCK := Color("383b43")
+const COLOR_GRASS := Color("3b4a3c")
+const COLOR_OUTLINE := Color("101114")
 const COLOR_PLAYER := Color("f2c14e")
-const COLOR_RANGE := Color(1, 1, 1, 0.06)
+const COLOR_RANGE := Color(1, 1, 1, 0.05)
 const COLOR_PROJECTILE := Color("fff2b3")
-const COLOR_ENEMY := Color("e05a5a")
+const COLOR_ENEMY := Color("9b6bd6")
 const COLOR_BLIND := Color("8a8fa0")
 const COLOR_POISON := Color("7bd36a")
-const COLOR_HP_BACK := Color("33373f")
-const COLOR_HP := Color("8fd694")
+const COLOR_ENEMY_HP_BACK := Color("33373f")
+const COLOR_ENEMY_HP := Color("e05a5a")
+const COLOR_HP := Color("d03a3a")
+const COLOR_EXP := Color("4cc552")
+const COLOR_BAR_BACK := Color("2a2b30")
 const COLOR_TEXT := Color.WHITE
+const COLOR_CRIT := Color("ffd23f")
+## 左上の HP・EXP バーの大きさ
+const BAR_SIZE := Vector2(260, 26)
+## ダメージの数値が浮いている秒数と、その間に上がる高さ
+const DAMAGE_NUMBER_LIFETIME := 0.7
+const DAMAGE_NUMBER_RISE := 36.0
+## 地面の模様の数。アリーナの座標で一度だけ決める
+const GROUND_DECORATIONS := 130
 
 var stage: Stage
+## ステージ中のEXPを足したレベルを出すための、ステージ開始時のレベル
+var level: PlayerLevel
 var _route_bar: RouteBar
+## 浮いているダメージの数値: {position（アリーナの座標）, text, crit, age}
+var _damage_numbers: Array[Dictionary] = []
+## 地面の模様: {position, kind, size, angle}
+var _ground: Array[Dictionary] = []
+## プレイヤーの目の向き（最後に動いた向き）
+var _facing := Vector2.RIGHT
 
 
 func _init() -> void:
 	_route_bar = RouteBar.new()
 	_route_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(_route_bar)
+	_ground = _make_ground()
 
 
-func start(p_stage: Stage) -> void:
+func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
 	stage = p_stage
+	level = p_level if p_level != null else PlayerLevel.new()
+	_damage_numbers.clear()
 	_route_bar.current = stage.number
 	_route_bar.time_left = stage.duration
 	queue_redraw()
@@ -38,11 +64,23 @@ func start(p_stage: Stage) -> void:
 func _physics_process(delta: float) -> void:
 	if stage == null or stage.state != Stage.State.PLAYING:
 		return
-	stage.step(delta, _input_direction())
+	var direction := _input_direction()
+	if direction != Vector2.ZERO:
+		_facing = direction.normalized()
+	stage.step(delta, direction)
 	_route_bar.time_left = stage.duration - stage.time
+	_update_damage_numbers(delta)
 	queue_redraw()
 	if stage.state != Stage.State.PLAYING:
 		finished.emit(stage)
+
+
+func _update_damage_numbers(delta: float) -> void:
+	for number in _damage_numbers:
+		number["age"] += delta
+	_damage_numbers = _damage_numbers.filter(func(n: Dictionary): return n["age"] < DAMAGE_NUMBER_LIFETIME)
+	for hit in stage.take_hits():
+		_damage_numbers.append({"position": hit["position"], "text": str(maxi(roundi(hit["damage"]), 1)), "crit": hit["crit"], "age": 0.0})
 
 
 ## 入力マップを増やさずに済むよう、キーを直接見る。
@@ -59,10 +97,9 @@ func _input_direction() -> Vector2:
 	return direction
 
 
-## アリーナを描ける領域。上はルートの表示の分を空ける
+## アリーナを描ける領域。HUD はアリーナの上に重ねるので、画面の端から少し空けるだけにする
 func _arena_area() -> Rect2:
-	var top := RouteBar.full_height() + 8.0
-	return Rect2(Vector2(MARGIN, top), size - Vector2(MARGIN * 2.0, top + MARGIN))
+	return Rect2(Vector2.ONE * MARGIN, size - Vector2.ONE * MARGIN * 2.0)
 
 
 func _view_scale() -> float:
@@ -76,27 +113,91 @@ func to_screen(arena_pos: Vector2) -> Vector2:
 	return area.position + (area.size - arena_on_screen) / 2.0 + arena_pos * _view_scale()
 
 
+## 毎回同じ模様になるよう、乱数のシードを固定して決める。
+func _make_ground() -> Array[Dictionary]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261216
+	var result: Array[Dictionary] = []
+	for i in GROUND_DECORATIONS:
+		result.append({
+			# 模様がアリーナの枠の外にはみ出さないよう、端から少し内側に置く
+			"position": Vector2(rng.randf_range(20.0, Stage.ARENA_SIZE.x - 20.0), rng.randf_range(20.0, Stage.ARENA_SIZE.y - 20.0)),
+			"kind": "rock" if rng.randf() < 0.55 else "grass",
+			"size": rng.randf_range(4.0, 9.0),
+			"angle": rng.randf_range(-0.4, 0.4),
+		})
+	return result
+
+
 func _draw() -> void:
 	if stage == null:
 		return
 	var view_scale := _view_scale()
+	draw_rect(Rect2(Vector2.ZERO, size), COLOR_OUTSIDE)
 	var arena := Rect2(to_screen(Vector2.ZERO), Stage.ARENA_SIZE * view_scale)
 	draw_rect(arena, COLOR_ARENA)
-	draw_rect(arena, COLOR_ARENA_BORDER, false, 2.0)
+	_draw_ground(view_scale)
+	draw_rect(arena, COLOR_ARENA_BORDER, false, 4.0)
 
 	var player := to_screen(stage.player_position)
-	draw_circle(player, stage.attack_range() * view_scale, COLOR_RANGE)
-	draw_circle(player, Stage.PLAYER_RADIUS * view_scale, COLOR_PLAYER)
-
+	_draw_range(player, stage.attack_range() * view_scale, arena)
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
+	_draw_player(player, view_scale)
 	for projectile in stage.projectiles:
 		var tip := to_screen(projectile.position)
 		# 進行方向に短い尾を引いて、飛んでいる向きが分かるようにする
 		var tail := tip - projectile.velocity.normalized() * 10.0 * view_scale
 		draw_line(tail, tip, COLOR_PROJECTILE, Stage.PROJECTILE_RADIUS * view_scale)
 		draw_circle(tip, Stage.PROJECTILE_RADIUS * view_scale, COLOR_PROJECTILE)
+	_draw_damage_numbers()
 	_draw_hud()
+
+
+func _draw_ground(view_scale: float) -> void:
+	for deco in _ground:
+		var center := to_screen(deco["position"])
+		var s: float = deco["size"] * view_scale
+		if deco["kind"] == "rock":
+			_draw_ellipse(center, Vector2(s, s * 0.65), COLOR_ROCK)
+		else:
+			for i in 3:
+				var angle: float = deco["angle"] + (i - 1) * 0.45
+				draw_line(center, center + Vector2.UP.rotated(angle) * s * 1.4, COLOR_GRASS, 2.0)
+
+
+func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 12:
+		var t := TAU * i / 12.0
+		points.append(center + Vector2(cos(t) * radius.x, sin(t) * radius.y))
+	draw_colored_polygon(points, color)
+
+
+## 射程の円は、アリーナの外にはみ出す部分を切り取って描く。
+func _draw_range(center: Vector2, radius: float, arena: Rect2) -> void:
+	var circle := PackedVector2Array()
+	for i in 64:
+		circle.append(center + Vector2.from_angle(TAU * i / 64.0) * radius)
+	var rect := PackedVector2Array([arena.position, Vector2(arena.end.x, arena.position.y), arena.end, Vector2(arena.position.x, arena.end.y)])
+	for polygon in Geometry2D.intersect_polygons(circle, rect):
+		draw_colored_polygon(polygon, COLOR_RANGE)
+
+
+func _draw_player(center: Vector2, view_scale: float) -> void:
+	var radius := Stage.PLAYER_RADIUS * view_scale
+	draw_circle(center, radius + 2.5, COLOR_OUTLINE)
+	draw_circle(center, radius, COLOR_PLAYER)
+	_draw_eyes(center, radius, _facing)
+
+
+## 白目と黒目。黒目は looking の向きに寄せる。
+func _draw_eyes(center: Vector2, radius: float, looking: Vector2) -> void:
+	var side := Vector2(-looking.y, looking.x)
+	for side_sign: float in [-1.0, 1.0]:
+		var eye: Vector2 = center + looking * radius * 0.35 + side * side_sign * radius * 0.35
+		draw_circle(eye, radius * 0.26, Color.WHITE)
+		draw_circle(eye + looking * radius * 0.1, radius * 0.13, COLOR_OUTLINE)
 
 
 func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
@@ -105,23 +206,53 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 	var color := COLOR_ENEMY
 	if enemy.statuses.has("blind"):
 		color = color.lerp(COLOR_BLIND, 0.6)
+	draw_circle(center, radius + 2.5, COLOR_OUTLINE)
 	draw_circle(center, radius, color)
+	_draw_eyes(center, radius, enemy.position.direction_to(stage.player_position))
 	if enemy.statuses.has("poison"):
-		draw_arc(center, radius + 2.0, 0.0, TAU, 24, COLOR_POISON, 2.0)
+		draw_arc(center, radius + 4.0, 0.0, TAU, 24, COLOR_POISON, 2.0)
 	if enemy.hp < enemy.max_hp:
-		_draw_bar(center + Vector2(-radius, -radius - 6.0), radius * 2.0, enemy.hp / enemy.max_hp)
+		var top_left := center + Vector2(-radius, -radius - 8.0)
+		draw_rect(Rect2(top_left, Vector2(radius * 2.0, 4.0)), COLOR_ENEMY_HP_BACK)
+		draw_rect(Rect2(top_left, Vector2(radius * 2.0 * clampf(enemy.hp / enemy.max_hp, 0.0, 1.0), 4.0)), COLOR_ENEMY_HP)
 
 
-func _draw_bar(top_left: Vector2, width: float, ratio: float) -> void:
-	draw_rect(Rect2(top_left, Vector2(width, 4.0)), COLOR_HP_BACK)
-	draw_rect(Rect2(top_left, Vector2(width * clampf(ratio, 0.0, 1.0), 4.0)), COLOR_HP)
+## 当たった位置から浮き上がり、消える直前に薄くなる。会心は黄色で大きく出す。
+func _draw_damage_numbers() -> void:
+	var font := ThemeDB.fallback_font
+	for number in _damage_numbers:
+		var t: float = number["age"] / DAMAGE_NUMBER_LIFETIME
+		var font_size := 22 if number["crit"] else 16
+		var color: Color = COLOR_CRIT if number["crit"] else COLOR_TEXT
+		color.a = clampf((1.0 - t) * 3.0, 0.0, 1.0)
+		var outline := COLOR_OUTLINE
+		outline.a = color.a
+		var position := to_screen(number["position"]) + Vector2(-20, -10.0 - DAMAGE_NUMBER_RISE * t)
+		draw_string_outline(font, position, number["text"], HORIZONTAL_ALIGNMENT_CENTER, 40, font_size, 4, outline)
+		draw_string(font, position, number["text"], HORIZONTAL_ALIGNMENT_CENTER, 40, font_size, color)
 
 
 func _draw_hud() -> void:
+	var top_left := Vector2(20, 16)
+	_draw_big_bar(top_left, stage.player_hp / stage.player_max_hp, COLOR_HP,
+		"%d / %d" % [ceili(stage.player_hp), roundi(stage.player_max_hp)], HORIZONTAL_ALIGNMENT_CENTER)
+	var preview := level.preview(stage.exp)
+	_draw_big_bar(top_left + Vector2(0, BAR_SIZE.y + 8), preview["ratio"], COLOR_EXP,
+		"LV.%d" % preview["level"], HORIZONTAL_ALIGNMENT_RIGHT)
 	var font := ThemeDB.fallback_font
-	var top_left := to_screen(Vector2.ZERO) + Vector2(12, 24)
-	var text := "撃破 %d    EXP %d" % [stage.kills, stage.exp]
-	draw_string(font, top_left, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
-	draw_string(font, top_left + Vector2(0, 26), "HP %d / %d" % [ceili(stage.player_hp), roundi(stage.player_max_hp)],
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
-	_draw_bar(top_left + Vector2(0, 34), 200.0, stage.player_hp / stage.player_max_hp)
+	var text_pos := top_left + Vector2(2, BAR_SIZE.y * 2 + 40)
+	var text := "撃破 %d" % stage.kills
+	draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, COLOR_OUTLINE)
+	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
+
+
+## 黒い枠の付いた太いバー。text はバーの上に重ねて出す。
+func _draw_big_bar(top_left: Vector2, ratio: float, color: Color, text: String, align: HorizontalAlignment) -> void:
+	var rect := Rect2(top_left, BAR_SIZE)
+	draw_rect(rect.grow(3.0), COLOR_OUTLINE)
+	draw_rect(rect, COLOR_BAR_BACK)
+	draw_rect(Rect2(top_left, Vector2(BAR_SIZE.x * clampf(ratio, 0.0, 1.0), BAR_SIZE.y)), color)
+	var font := ThemeDB.fallback_font
+	var text_pos := top_left + Vector2(8, BAR_SIZE.y / 2.0 + 6.0)
+	draw_string_outline(font, text_pos, text, align, BAR_SIZE.x - 16, 17, 4, COLOR_OUTLINE)
+	draw_string(font, text_pos, text, align, BAR_SIZE.x - 16, 17, COLOR_TEXT)

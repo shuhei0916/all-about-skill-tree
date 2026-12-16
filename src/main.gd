@@ -239,7 +239,7 @@ func _start_stage() -> void:
 	_tree_screen.hide()
 	_tooltip.hide()
 	_stage_view.show()
-	_stage_view.start(Stage.new(_allocation.unlocked_effects(), randi(), _stage_number))
+	_stage_view.start(Stage.new(_allocation.unlocked_effects(), randi(), _stage_number), _level)
 
 
 func _on_stage_finished(stage: Stage) -> void:
