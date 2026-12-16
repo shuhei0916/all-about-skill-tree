@@ -174,15 +174,20 @@ func _make_small(node: SkillNode, rng: RandomNumberGenerator) -> void:
 		var stat: String = _pick(FLAT_RANGE.keys(), rng)
 		node.effects.append({"type": "flat", "stat": stat, "value": _roll(FLAT_RANGE[stat], rng)})
 	else:
-		node.effects.append({"type": "increased", "stat": _pick(Stats.NAMES, rng), "value": _roll(SMALL_INCREASED_RANGE, rng)})
+		node.effects.append({"type": "increased", "stat": _pick(_increased_stats(), rng), "value": _roll(SMALL_INCREASED_RANGE, rng)})
 
 
 func _make_notable(node: SkillNode, rng: RandomNumberGenerator) -> void:
 	node.kind = "notable"
-	var stats := Stats.NAMES.duplicate()
+	var stats := _increased_stats()
 	_shuffle(stats, rng)
 	for stat in stats.slice(0, 2):
 		node.effects.append({"type": "increased", "stat": stat, "value": _roll(NOTABLE_INCREASED_RANGE, rng)})
+
+
+## increased を付けてよいステータス。基礎値が0のものは%で増やしても0のままなので除く
+func _increased_stats() -> Array:
+	return Stats.NAMES.filter(func(stat: String): return Stats.BASE[stat] != 0)
 
 
 func _make_keystone(node: SkillNode, template: Dictionary) -> void:
