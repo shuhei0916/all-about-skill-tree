@@ -98,3 +98,32 @@ func test_効果音の鳴らし先がなくても進む():
 	_advance(0.1)
 
 	assert_eq(stage.loot.size(), 1)
+
+
+func _press(keycode: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = true
+	view._unhandled_input(event)
+
+
+func test_F3でデバッグ表示を切り替える():
+	assert_false(view.debug_visible)
+
+	_press(KEY_F3)
+	assert_true(view.debug_visible)
+
+	_press(KEY_F3)
+	assert_false(view.debug_visible)
+
+
+func test_デバッグ表示の文章に湧き方と敵の内訳を出す():
+	stage.spawn_enemy(Vector2(100, 100))
+	stage.spawn_enemy(Vector2(100, 200), "charger")
+
+	var text := "\n".join(view.debug_lines())
+
+	assert_string_contains(text, "%.2f" % stage.spawn_rate(stage.time))
+	assert_string_contains(text, "追跡 1")
+	assert_string_contains(text, "突進 1")
