@@ -40,6 +40,8 @@ var _floating_message: FloatingMessage
 ## ツリー上の最後のカーソル位置（画面の座標）。ツールチップをこの近くに出す
 var _cursor := Vector2.ZERO
 var _save_dialog: FileDialog
+## 効果音。一時停止メニューのボタンでも鳴るよう、Main と同じく一時停止中も動く
+var _sound: SoundPlayer
 var _open_dialog: FileDialog
 
 
@@ -53,6 +55,9 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
+	_sound = SoundPlayer.new()
+	add_child(_sound)
+
 	var background := ColorRect.new()
 	background.color = Color("1b1d23")
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -101,7 +106,7 @@ func _build_ui() -> void:
 	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_view.node_unlocked.connect(_on_node_unlocked)
 	_view.node_hovered.connect(_on_node_hovered)
-	_view.unlock_failed.connect(func(_node: SkillNode, reason: String): _floating_message.popup(reason, _cursor))
+	_view.unlock_failed.connect(_on_unlock_failed)
 	_view.gui_input.connect(_on_view_gui_input.bind(_view))
 	_view.mouse_exited.connect(func(): _tooltip.hide())
 	left.add_child(_view)
@@ -133,6 +138,7 @@ func _build_ui() -> void:
 	_stage_view = StageView.new()
 	_stage_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_stage_view.finished.connect(_on_stage_finished)
+	_stage_view.sound = _sound
 	_stage_view.hide()
 	_stage_view.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_stage_view)
@@ -287,6 +293,7 @@ func _make_label(text: String) -> Label:
 func _make_button(text: String, on_pressed: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.pressed.connect(func(): _sound.play("click"))
 	button.pressed.connect(on_pressed)
 	return button
 
@@ -414,9 +421,15 @@ func _on_node_hovered(node: SkillNode) -> void:
 
 
 func _on_node_unlocked(node: SkillNode) -> void:
+	_sound.play("unlock")
 	_refresh_status()
 	# 取得済みになったので、出ている説明を更新する
 	_on_node_hovered(node)
+
+
+func _on_unlock_failed(_node: SkillNode, reason: String) -> void:
+	_sound.play("deny")
+	_floating_message.popup(reason, _cursor)
 
 
 func _on_item_hovered(item: Item) -> void:
@@ -435,6 +448,7 @@ func _on_stat_hovered(stat: String) -> void:
 
 
 func _on_equipment_changed() -> void:
+	_sound.play("equip")
 	_allocation.extra_sources = _equipment.sources()
 	_refresh_status()
 

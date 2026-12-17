@@ -77,3 +77,24 @@ func test_finishedを受けてその場でstopしてもエラーにならない(
 
 	assert_signal_emit_count(view, "finished", 1)
 	assert_null(view.stage)
+
+
+func test_ステージで起きた出来事の効果音を鳴らす():
+	var sound: SoundPlayer = add_child_autofree(SoundPlayer.new())
+	view.sound = sound
+	stage.drops.append(StageDrop.new(stage.player_position, Item.new()))
+
+	_advance(0.1)
+
+	var playing := sound.playing_streams()
+	assert_eq(playing.size(), 1)
+	if playing.size() == 1:
+		assert_eq(playing[0].data, Sfx.make("pickup").data)
+
+
+func test_効果音の鳴らし先がなくても進む():
+	stage.drops.append(StageDrop.new(stage.player_position, Item.new()))
+
+	_advance(0.1)
+
+	assert_eq(stage.loot.size(), 1)

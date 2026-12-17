@@ -43,6 +43,8 @@ const COLOR_FAILED := Color("ff6b6b")
 var stage: Stage
 ## ステージ中のEXPを足したレベルを出すための、ステージ開始時のレベル
 var level: PlayerLevel
+## ステージで起きた出来事の効果音を鳴らす先。null なら鳴らさない
+var sound: SoundPlayer
 var _route_bar: RouteBar
 ## 浮いているダメージの数値: {position（アリーナの座標）, text, crit, age}
 var _damage_numbers: Array[Dictionary] = []
@@ -86,6 +88,7 @@ func _physics_process(delta: float) -> void:
 		if direction != Vector2.ZERO:
 			_facing = direction.normalized()
 		stage.step(delta, direction)
+		_play_sounds()
 		_route_bar.time_left = stage.duration - stage.time
 		if stage.state != Stage.State.PLAYING:
 			_end_time = 0.0
@@ -98,6 +101,12 @@ func _physics_process(delta: float) -> void:
 			return
 	_update_damage_numbers(delta)
 	queue_redraw()
+
+
+func _play_sounds() -> void:
+	for event in stage.take_events():
+		if sound != null:
+			sound.play(event)
 
 
 ## 決着後の演出で出す見出し。決着していなければ ""。
