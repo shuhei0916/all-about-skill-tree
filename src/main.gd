@@ -35,6 +35,8 @@ var _stat_panel: StatPanel
 ## 見出しの下に出す一言（結果の詳細や、保存・読み込みの結果）
 var _message_label: Label
 var _tooltip: NodeTooltip
+## 取得できないノードをクリックしたときに、カーソルのそばに理由を出す
+var _floating_message: FloatingMessage
 ## ツリー上の最後のカーソル位置（画面の座標）。ツールチップをこの近くに出す
 var _cursor := Vector2.ZERO
 var _save_dialog: FileDialog
@@ -99,6 +101,7 @@ func _build_ui() -> void:
 	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_view.node_unlocked.connect(_on_node_unlocked)
 	_view.node_hovered.connect(_on_node_hovered)
+	_view.unlock_failed.connect(func(_node: SkillNode, reason: String): _floating_message.popup(reason, _cursor))
 	_view.gui_input.connect(_on_view_gui_input.bind(_view))
 	_view.mouse_exited.connect(func(): _tooltip.hide())
 	left.add_child(_view)
@@ -141,6 +144,9 @@ func _build_ui() -> void:
 	_tooltip = NodeTooltip.new()
 	_tree_screen.add_child(_tooltip)
 	_tooltip.top_level = true
+	_floating_message = FloatingMessage.new()
+	_tree_screen.add_child(_floating_message)
+	_floating_message.top_level = true
 
 
 ## 右の列: 「ステータス」の枠（レベル・スキルポイント・ステータスの表）と、右下の次のステージへ進むボタン。

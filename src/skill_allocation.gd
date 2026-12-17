@@ -28,6 +28,15 @@ func can_unlock(id: int) -> bool:
 		and is_unlocked(tree.get_node(id).parent_id)
 
 
+## id のノードを取得できない理由。取得できるときや取得済みのときは ""。
+func unlock_error(id: int) -> String:
+	if is_unlocked(id) or can_unlock(id):
+		return ""
+	if not is_unlocked(tree.get_node(id).parent_id):
+		return "隣のノードを先に取得してください"
+	return "スキルポイントが足りません"
+
+
 func unlock(id: int) -> bool:
 	if not can_unlock(id):
 		return false

@@ -118,8 +118,6 @@ func _describe(node: SkillNode, allocation: SkillAllocation) -> String:
 		return "\n".join(lines)
 	# 取得した場合にステータスがどう変わるかを見せる（条件付き効果は条件が成立していないときの値）
 	lines.append_array(_changes(allocation.stats(), allocation.stats_if_unlocked(node.id)))
-	if not allocation.can_unlock(node.id):
-		lines.append("（まだ取得できません）")
 	return "\n".join(lines)
 
 

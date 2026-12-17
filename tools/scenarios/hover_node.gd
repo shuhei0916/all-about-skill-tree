@@ -2,6 +2,7 @@ extends RefCounted
 ## ツリー画面で、ノードの画面上の位置にマウスを動かす（ツールチップの確認用）。
 ## 環境変数 KIND（small / notable / keystone、既定 keystone）の種類で、いちばん外側のノードを選ぶ。
 ## 環境変数 NAME を渡すと、その名前のノード（キーストーンやテーマのノータブル）を持つシードでツリーを作り直し、そのノードを選ぶ。
+## 環境変数 CLICK=1 なら、合わせたあとに左クリックする（取得できないときのメッセージの確認用）。
 ## 選んだノードと、ツールチップの表示状態を出力する。続けて shot: で撮れば見た目も確認できる。
 ##
 ## ヘッドレスではウィンドウの大きさが 0 になりマウスの座標が正しく変換されないので、screenshot.sh（描画あり）で動かす。
@@ -34,6 +35,16 @@ func run(scene: Node) -> void:
 		ev.global_position = ev.position
 		Input.parse_input_event(ev)
 		await scene.get_tree().process_frame
+	if OS.get_environment("CLICK") == "1":
+		for pressed in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = pressed
+			click.position = window_pos + Vector2(2, 0)
+			click.global_position = click.position
+			Input.parse_input_event(click)
+			await scene.get_tree().process_frame
+		print("[scenario] クリックした: メッセージ=%s「%s」" % [scene._floating_message.visible, scene._floating_message.text])
 	print("[scenario] %s（id %d）にカーソルを合わせた: %s" % [kind, target.id, pos])
 	print("[scenario] ツールチップ: 表示=%s 位置=%s\n%s" % [scene._tooltip.visible, scene._tooltip.position, scene._tooltip.text])
 

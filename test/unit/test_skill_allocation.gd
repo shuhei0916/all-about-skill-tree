@@ -118,3 +118,13 @@ func test_取得したノードとツリーの外の効果を出どころとし�
 		{"label": "散弾", "effects": b.effects},
 		{"label": "短弓", "effects": [{"type": "flat", "stat": "range", "value": 60}]},
 	])
+
+
+func test_取得できない理由を返す():
+	var allocation := SkillAllocation.new(tree, 1)
+
+	assert_eq(allocation.unlock_error(a.id), "", "取得できるなら理由はない")
+	assert_eq(allocation.unlock_error(b.id), "隣のノードを先に取得してください")
+	allocation.unlock(a.id)
+	assert_eq(allocation.unlock_error(a.id), "", "取得済みなら理由はない")
+	assert_eq(allocation.unlock_error(b.id), "スキルポイントが足りません")

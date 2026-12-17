@@ -52,7 +52,7 @@ func test_名前のあるノードは名前を表示する():
 
 	assert_string_contains(tooltip.text, "【散弾】")
 	assert_string_contains(tooltip.text, "投射物の数 1 → 3")
-	assert_string_contains(tooltip.text, "（まだ取得できません）")
+	assert_false(tooltip.text.contains("まだ取得できません"), "取得できないことはクリックしたときに知らせる")
 
 
 func test_取得済みのノードは取得済みと表示する():
