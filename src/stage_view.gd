@@ -25,6 +25,7 @@ const COLOR_EXP := Color("4cc552")
 const COLOR_BAR_BACK := Color("2a2b30")
 const COLOR_TEXT := Color.WHITE
 const COLOR_CRIT := Color("ffd23f")
+const COLOR_LABEL_BACK := Color(0, 0, 0, 0.75)
 ## 左上の HP・EXP バーの大きさ
 const BAR_SIZE := Vector2(260, 26)
 ## ダメージの数値が浮いている秒数と、その間に上がる高さ
@@ -146,6 +147,8 @@ func _draw() -> void:
 
 	var player := to_screen(stage.player_position)
 	_draw_range(player, stage.attack_range() * view_scale, arena)
+	for drop in stage.drops:
+		_draw_drop(drop, view_scale)
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
 	_draw_player(player, view_scale)
@@ -222,6 +225,29 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 		draw_rect(Rect2(top_left, Vector2(radius * 2.0 * clampf(enemy.hp / enemy.max_hp, 0.0, 1.0), 4.0)), COLOR_ENEMY_HP)
 
 
+## 落ちているアイテム。PoE のように、レアリティの色の名前を黒い札に乗せて上に出す。
+## レアは光の柱を立てて目立たせる。
+func _draw_drop(drop: StageDrop, view_scale: float) -> void:
+	var center := to_screen(drop.position)
+	var color: Color = Item.RARITY_COLORS[drop.item.rarity]
+	if drop.item.rarity == "rare":
+		var beam := color
+		beam.a = 0.25
+		draw_rect(Rect2(center + Vector2(-4, -90) * view_scale, Vector2(8, 90) * view_scale), beam)
+	var s := 7.0 * view_scale
+	var diamond := PackedVector2Array([center + Vector2(0, -s), center + Vector2(s, 0), center + Vector2(0, s), center + Vector2(-s, 0)])
+	draw_colored_polygon(diamond, color)
+	draw_polyline(diamond + PackedVector2Array([diamond[0]]), COLOR_OUTLINE, 2.0)
+	var font := ThemeDB.fallback_font
+	var font_size := 14
+	var text := drop.item.display_name()
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var label := Rect2(center + Vector2(-text_size.x / 2.0 - 4, -s - 8 - text_size.y), text_size + Vector2(8, 4))
+	draw_rect(label, COLOR_LABEL_BACK)
+	draw_rect(label, color, false, 1.0)
+	draw_string(font, label.position + Vector2(4, text_size.y - 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
 ## 当たった位置から浮き上がり、消える直前に薄くなる。クリティカルは黄色で大きく出す。
 func _draw_damage_numbers() -> void:
 	var font := ThemeDB.fallback_font
@@ -246,7 +272,7 @@ func _draw_hud() -> void:
 		"LV.%d" % preview["level"], HORIZONTAL_ALIGNMENT_RIGHT)
 	var font := ThemeDB.fallback_font
 	var text_pos := top_left + Vector2(2, BAR_SIZE.y * 2 + 40)
-	var text := "撃破 %d" % stage.kills
+	var text := "撃破 %d　アイテム %d" % [stage.kills, stage.loot.size()]
 	draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, COLOR_OUTLINE)
 	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
 

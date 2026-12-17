@@ -81,6 +81,8 @@ tools/dump_tree.sh "--do=call:_start_stage;key:ESCAPE" --depth=4  # 一時停止
 - `hover_node.gd`: ツリー画面で、環境変数 `KIND`（small / notable / keystone、既定 keystone）のいちばん外側のノードにマウスを合わせ、ツールチップの表示状態と文章を出力する。**screenshot.sh で動かす**（下の注意を参照）。環境変数 `NAME`（例: `確実な一撃`）を渡すと、その名前のノードを持つシードでツリーを作り直してから合わせる
 - `finish_stage.gd`: 環境変数 `STAGE`（既定 10＝最後のステージ）をクリアした直後の状態を作り、ツリー画面に戻ったあとの次のステージ・ルート・メッセージを出力する。ランの完走の確認に使う（ヘッドレスで動く）
 - `unlock_random.gd`: 環境変数 `COUNT`（既定 12）個のノードを、取得できるものからランダムに取得する（`SEED` で固定）。ステータス表示の確認に使う
+- `loot_stage.gd`: 環境変数 `STAGE`（既定 5）のステージを `COUNT` 個（既定 6）のアイテムを拾ってクリアした状態にし、インベントリを開いて中身を出力する。`EQUIP=1` で左上のアイテムをクリックして装備し、ステータスの変化を出力する。`HOVER=x,y` でそのマスのアイテムの説明を出す（スクショ用）。`SEED` で乱数を変える
+- `visual_drops.gd`: 見た目確認用。ステージ（`STAGE`、既定 5）を始め、プレイヤーの周りにノーマル・マジック・レアのアイテムを落とす
 
 ## スクリーンショット（描画の確認）
 
@@ -104,3 +106,4 @@ tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/tree.png;cal
 - 見えないデスクトップでは OS のカーソル位置が壊れた値になるので、`get_global_mouse_position()` に頼るコードはそこで正しく動かない。入力イベントの位置を使う。
 - ツール本体は `tools/dump_scene_tree.gd`。足りない機能はそちらに追加する。
 - `tools/run_hidden.ps1` は ASCII のみで書くこと（Windows PowerShell 5.1 は BOM なし UTF-8 を読み違える）。
+

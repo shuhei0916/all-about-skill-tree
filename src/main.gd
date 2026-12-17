@@ -2,6 +2,7 @@ extends Control
 ## ゲームの進行と画面の切り替え。ステージ（戦闘）から始まり、ステージの合間にツリー画面でノードを取得する。
 ## ツリー画面は Brotato のショップ画面に倣い、左上に結果の見出し、右にステータス、右下に次のステージへ進むボタンを置く。
 ## シードの入力・ツリーの保存と読み込みは開発用なので、一時停止メニュー（Esc）に置く。
+## ツリー画面の左側は、タブ（または T / I キー）でスキルツリーとインベントリを切り替える。
 
 const TREES_DIR := "user://trees"
 
@@ -12,12 +13,19 @@ var _level: PlayerLevel
 ## 次に挑むステージ
 var _stage_number := 1
 var _route_bar: RouteBar
+## ステージで拾ったアイテムと装備。ランをやり直すと空に戻る
+var _inventory := Inventory.new()
+var _equipment := Equipment.new()
 
 var _tree_screen: Control
 var _stage_view: StageView
 var _start_button: Button
 var _pause_menu: Control
 var _view: SkillTreeView
+var _inventory_page: Control
+var _inventory_view: InventoryView
+var _tree_tab: Button
+var _inventory_tab: Button
 var _seed_edit: LineEdit
 ## ツリー画面の左上の見出し（「ステージ 3 クリア！」など）と、その下の一言
 var _title_label: Label
@@ -73,16 +81,40 @@ func _build_ui() -> void:
 	_message_label.add_theme_color_override("font_color", Color("b8bcc8"))
 	header_lines.add_child(_message_label)
 
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	var tab_group := ButtonGroup.new()
+	_tree_tab = _make_button("スキルツリー（T）", func(): _show_page(false))
+	_inventory_tab = _make_button("", func(): _show_page(true))
+	for tab in [_tree_tab, _inventory_tab]:
+		tab.toggle_mode = true
+		tab.button_group = tab_group
+		tab.custom_minimum_size.x = 200
+		tabs.add_child(tab)
+	_tree_tab.button_pressed = true
+	left.add_child(tabs)
+
 	_view = SkillTreeView.new()
 	_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_view.node_unlocked.connect(_on_node_unlocked)
 	_view.node_hovered.connect(_on_node_hovered)
-	_view.gui_input.connect(_on_view_gui_input)
+	_view.gui_input.connect(_on_view_gui_input.bind(_view))
 	_view.mouse_exited.connect(func(): _tooltip.hide())
 	left.add_child(_view)
 
-	var hint := _make_label("ノードにカーソルを合わせると効果を表示　緑のノードをクリックで取得　Esc でメニュー")
+	_inventory_page = CenterContainer.new()
+	_inventory_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_inventory_page.hide()
+	left.add_child(_inventory_page)
+	_inventory_view = InventoryView.new()
+	_inventory_view.item_hovered.connect(_on_item_hovered)
+	_inventory_view.equipment_changed.connect(_on_equipment_changed)
+	_inventory_view.gui_input.connect(_on_view_gui_input.bind(_inventory_view))
+	_inventory_view.mouse_exited.connect(func(): _tooltip.hide())
+	_inventory_page.add_child(_inventory_view)
+
+	var hint := _make_label("ノードにカーソルを合わせると効果を表示　緑のノードをクリックで取得　T / I で切り替え　Esc でメニュー")
 	hint.add_theme_color_override("font_color", Color("6f7483"))
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -211,9 +243,23 @@ func _show_tree_screen() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode == KEY_ESCAPE:
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
+	elif _tree_screen.visible and not _pause_menu.visible and (event.keycode == KEY_I or event.keycode == KEY_T):
+		_show_page(event.keycode == KEY_I)
+		get_viewport().set_input_as_handled()
+
+
+## ツリー画面の左側を、インベントリ（inventory が true）かスキルツリーにする。
+func _show_page(inventory: bool) -> void:
+	_tooltip.hide()
+	_view.visible = not inventory
+	_inventory_page.visible = inventory
+	_inventory_tab.set_pressed_no_signal(inventory)
+	_tree_tab.set_pressed_no_signal(not inventory)
 
 
 func _toggle_pause() -> void:
@@ -263,6 +309,9 @@ func _reset() -> void:
 func _show_tree(tree: SkillTree) -> void:
 	_allocation = SkillAllocation.new(tree, 0)
 	_level = PlayerLevel.new()
+	_inventory = Inventory.new()
+	_equipment = Equipment.new()
+	_inventory_view.show_items(_inventory, _equipment)
 	_stage_number = 1
 	_view.set_tree(tree, _allocation)
 	_title_label.text = "スキルツリー"
@@ -299,7 +348,7 @@ func _start_stage() -> void:
 	_tree_screen.hide()
 	_tooltip.hide()
 	_stage_view.show()
-	_stage_view.start(Stage.new(_allocation.unlocked_effects(), randi(), _stage_number), _level)
+	_stage_view.start(Stage.new(_allocation.all_effects(), randi(), _stage_number), _level)
 
 
 func _on_stage_finished(stage: Stage) -> void:
@@ -317,13 +366,26 @@ func _on_stage_finished(stage: Stage) -> void:
 		_allocation.points += gained
 		_stage_number += 1
 		_title_label.text = "ステージ %d クリア！" % stage.number
-		_message_label.text = "%d体撃破　EXP +%d　レベル +%d" % [stage.kills, stage.exp, gained]
+		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　アイテム +%d" % [stage.kills, stage.exp, gained, stage.loot.size()]
+		var discarded := _store_loot(stage.loot)
+		if discarded > 0:
+			_message_label.text += "（インベントリに入りきらない%d個は捨てた）" % discarded
 		_refresh_status()
 	else:
 		var reached := stage.number
 		_reset()
 		_title_label.text = "ステージ %d で力尽きた" % reached
 		_message_label.text = "ステージ1からやり直します（ツリーの形はそのまま）"
+
+
+## 拾ったアイテムをインベントリに入れ、入りきらなかった数を返す。
+func _store_loot(loot: Array[Item]) -> int:
+	var discarded := 0
+	for item in loot:
+		if not _inventory.add(item):
+			discarded += 1
+	_inventory_view.queue_redraw()
+	return discarded
 
 
 func _refresh_status() -> void:
@@ -334,6 +396,7 @@ func _refresh_status() -> void:
 	_start_button.text = "GO（ステージ %d / %d）" % [_stage_number, StageRoute.LENGTH]
 	_route_bar.current = _stage_number
 	_stat_panel.show_stats(_allocation.stats())
+	_inventory_tab.text = "インベントリ（I）%d個" % _inventory.items.size()
 
 
 func _on_node_hovered(node: SkillNode) -> void:
@@ -347,10 +410,23 @@ func _on_node_unlocked(node: SkillNode) -> void:
 	_on_node_hovered(node)
 
 
-## ツリーのホバー判定（node_hovered）より先に呼ばれるので、ここでカーソル位置を覚えておく
-func _on_view_gui_input(event: InputEvent) -> void:
+func _on_item_hovered(item: Item) -> void:
+	if item == null:
+		_tooltip.hide()
+		return
+	_tooltip.show_item(item, _allocation, _equipment)
+	_move_tooltip()
+
+
+func _on_equipment_changed() -> void:
+	_allocation.extra_effects = _equipment.effects()
+	_refresh_status()
+
+
+## ツリーやインベントリのホバー判定より先に呼ばれるので、ここでカーソル位置を覚えておく
+func _on_view_gui_input(event: InputEvent, source: Control) -> void:
 	if event is InputEventMouseMotion:
-		_cursor = _view.get_global_transform_with_canvas() * event.position
+		_cursor = source.get_global_transform_with_canvas() * event.position
 		if _tooltip.visible:
 			_move_tooltip()
 
