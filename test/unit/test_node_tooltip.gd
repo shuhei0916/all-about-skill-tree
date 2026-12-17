@@ -181,3 +181,25 @@ func test_指輪は空いている指輪欄に入れたときの変化を表示�
 
 	# 1つ目の指輪はそのままで、2つ目の指輪欄に入る
 	assert_string_contains(tooltip.text, "攻撃力 12 → 15")
+
+
+func test_ステータスの内訳を表示する():
+	allocation.unlock(a.id)
+	allocation.extra_sources = [{"label": "鋭い短弓", "effects": [{"type": "flat", "stat": "attack", "value": 4}]}]
+
+	tooltip.show_stat("attack", allocation)
+
+	assert_true(tooltip.visible)
+	assert_string_contains(tooltip.text, "攻撃力 17")
+	assert_string_contains(tooltip.text, "基礎 10")
+	assert_string_contains(tooltip.text, "スキルツリー　+3")
+	assert_string_contains(tooltip.text, "鋭い短弓　+4")
+	assert_string_contains(tooltip.bbcode, Stats.icon_path("attack"))
+
+
+func test_ステータスが空なら隠れる():
+	tooltip.show_stat("attack", allocation)
+
+	tooltip.show_stat("", allocation)
+
+	assert_false(tooltip.visible)

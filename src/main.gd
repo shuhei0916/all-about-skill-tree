@@ -175,6 +175,10 @@ func _make_side_panel() -> Control:
 	lines.add_child(_points_label)
 	lines.add_child(HSeparator.new())
 	_stat_panel = StatPanel.new()
+	_stat_panel.stat_hovered.connect(_on_stat_hovered)
+	for stat in Stats.NAMES:
+		for control: Control in _stat_panel.row_controls(stat):
+			control.gui_input.connect(_on_view_gui_input.bind(control))
 	lines.add_child(_stat_panel)
 
 	_start_button = _make_button("", _start_stage)
@@ -310,7 +314,8 @@ func _show_tree(tree: SkillTree) -> void:
 	_allocation = SkillAllocation.new(tree, 0)
 	_level = PlayerLevel.new()
 	_inventory = Inventory.new()
-	_equipment = Equipment.new()
+	_equipment = Equipment.starter()
+	_allocation.extra_sources = _equipment.sources()
 	_inventory_view.show_items(_inventory, _equipment)
 	_stage_number = 1
 	_view.set_tree(tree, _allocation)
@@ -413,6 +418,13 @@ func _on_item_hovered(item: Item) -> void:
 		_tooltip.hide()
 		return
 	_tooltip.show_item(item, _allocation, _equipment)
+	_move_tooltip()
+
+
+func _on_stat_hovered(stat: String) -> void:
+	# 行に入った時点では gui_input がまだ来ていないので、カーソル位置をここで取る
+	_cursor = get_viewport().get_mouse_position()
+	_tooltip.show_stat(stat, _allocation)
 	_move_tooltip()
 
 

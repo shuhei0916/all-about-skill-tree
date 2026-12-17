@@ -74,6 +74,20 @@ func show_item(item: Item, allocation: SkillAllocation, equipment: Equipment) ->
 	_show_text("\n".join(lines))
 
 
+## stat の値と、それが何によって上がっているか（出どころごとの内訳）を表示する。stat が "" なら隠れる。
+func show_stat(stat: String, allocation: SkillAllocation) -> void:
+	if stat == "":
+		hide()
+		return
+	_style.border_color = BORDER_COLOR
+	var lines: Array[String] = [
+		"%s%s %s" % [_icon(stat), Stats.LABELS[stat], Stats.format_value(stat, allocation.stats()[stat])],
+		"――――――――",
+	]
+	lines.append_array(Stats.breakdown(stat, allocation.sources()))
+	_show_text("\n".join(lines))
+
+
 func _show_text(text: String) -> void:
 	_label.text = text
 	# 文章の長さが変わったので、大きさを中身に合わせて縮め直す

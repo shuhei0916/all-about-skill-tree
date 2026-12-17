@@ -2,6 +2,9 @@ class_name StatPanel
 extends GridContainer
 ## ステータスを「アイコン・名前・値」の行で並べる（Brotato のステータス画面に倣う）。
 ## 値は基礎値より高ければ緑、低ければ赤で出す。
+## 行にカーソルを合わせると stat_hovered でそのステータスを、外れると "" を知らせる（内訳を出すため）。
+
+signal stat_hovered(stat: String)
 
 const ICON_SIZE := 20
 const COLOR_UP := Color("7ee07e")
@@ -10,6 +13,8 @@ const COLOR_SAME := Color("e8e8e8")
 
 var _name_labels := {}
 var _value_labels := {}
+## ステータス -> その行のアイコン・名前・値
+var _rows := {}
 
 
 func _init() -> void:
@@ -32,6 +37,16 @@ func _init() -> void:
 		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		add_child(value_label)
 		_value_labels[stat] = value_label
+		_rows[stat] = [icon, name_label, value_label]
+		for control: Control in _rows[stat]:
+			control.mouse_filter = Control.MOUSE_FILTER_STOP
+			control.mouse_entered.connect(func(): stat_hovered.emit(stat))
+			control.mouse_exited.connect(func(): stat_hovered.emit(""))
+
+
+## stat の行のアイコン・名前・値
+func row_controls(stat: String) -> Array:
+	return _rows[stat]
 
 
 func show_stats(stats: Dictionary) -> void:

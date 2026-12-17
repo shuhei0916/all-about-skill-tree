@@ -11,6 +11,8 @@ extends RefCounted
 func run(scene: Node) -> void:
 	# ゲームは戦闘から始まるので、ツリー画面に切り替えておく
 	scene._show_tree_screen()
+	# 切り替えた直後はまだ並べ終わっていないので、1フレーム待ってから位置を取る
+	await scene.get_tree().process_frame
 	var kind := OS.get_environment("KIND") if OS.has_environment("KIND") else "keystone"
 	var view: SkillTreeView = scene._view
 	var target: SkillNode = null
