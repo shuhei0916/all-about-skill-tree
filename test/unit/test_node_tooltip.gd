@@ -25,9 +25,26 @@ func test_ノードの名前と効果と取得したときの変化を表示す�
 	tooltip.show_node(a, allocation)
 
 	assert_true(tooltip.visible)
-	assert_string_contains(tooltip.text, "【小ノード】")
 	assert_string_contains(tooltip.text, "攻撃力 +3")
 	assert_string_contains(tooltip.text, "攻撃力 10 → 13")
+
+
+func test_名前のないノードは種類名を出さない():
+	b.name = ""
+
+	tooltip.show_node(a, allocation)
+	assert_false(tooltip.text.contains("小ノード"))
+	assert_false(tooltip.text.contains("【"), "名前の行そのものを出さない")
+
+	tooltip.show_node(b, allocation)
+	assert_false(tooltip.text.contains("キーストーン"))
+
+
+func test_効果と変化の行にステータスのアイコンを付ける():
+	tooltip.show_node(a, allocation)
+
+	var icon := "[img=%d]%s[/img]" % [NodeTooltip.ICON_SIZE, Stats.icon_path("attack")]
+	assert_eq(tooltip.bbcode.count(icon), 2, "効果の行と変化の行")
 
 
 func test_名前のあるノードは名前を表示する():

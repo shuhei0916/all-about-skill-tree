@@ -74,6 +74,16 @@ static func icon_path(stat: String) -> String:
 	return "res://assets/icons/%s.svg" % stat
 
 
+## 効果がかかるステータス。変換は変換先、状態異常の付与は ""。
+static func effect_stat(effect: Dictionary) -> String:
+	match effect["type"]:
+		"convert":
+			return effect["to"]
+		"on_hit":
+			return ""
+	return effect["stat"]
+
+
 ## 値を基礎値と比べて、高ければ 1、同じなら 0、低ければ -1 を返す。表示に合わせて整数に丸めて比べる。
 static func compare_to_base(stat: String, value: float) -> int:
 	return signi(roundi(value) - roundi(BASE[stat]))

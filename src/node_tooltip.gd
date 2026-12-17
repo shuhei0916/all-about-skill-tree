@@ -3,17 +3,24 @@ extends PanelContainer
 ## スキルツリーのノードやアイテムにカーソルを合わせたときに、カーソルの近くに出す説明。
 ## ノード（アイテム）の名前・効果と、取得（装備）したときにステータスがどう変わるかを見せる。
 
-const KIND_LABELS := {"small": "小ノード", "notable": "ノータブル", "keystone": "キーストーン"}
 const WIDTH := 280.0
+## 行の頭に付けるステータスのアイコンの大きさ
+const ICON_SIZE := 16
 ## カーソルからツールチップの角までのずれ
 const CURSOR_OFFSET := Vector2(16, 16)
 const BORDER_COLOR := Color("5b6070")
 
+## 表示している文章（アイコンを除く）
 var text: String:
+	get:
+		return _label.get_parsed_text()
+
+## アイコンを含めた BBCode
+var bbcode: String:
 	get:
 		return _label.text
 
-var _label := Label.new()
+var _label := RichTextLabel.new()
 var _style := StyleBoxFlat.new()
 
 
@@ -26,6 +33,9 @@ func _init() -> void:
 	_style.set_corner_radius_all(4)
 	_style.set_content_margin_all(10)
 	add_theme_stylebox_override("panel", _style)
+	_label.bbcode_enabled = true
+	_label.fit_content = true
+	_label.scroll_active = false
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_label.custom_minimum_size.x = WIDTH
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -50,11 +60,10 @@ func show_item(item: Item, allocation: SkillAllocation, equipment: Equipment) ->
 		"【%s】" % item.display_name(),
 		"%s　%s　アイテムレベル %d" % [item.base_name, Item.RARITY_LABELS[item.rarity], item.item_level],
 	]
-	if not item.implicits.is_empty():
-		lines.append(Stats.describe(item.implicits))
+	lines.append_array(_effect_lines(item.implicits))
 	if not item.affixes.is_empty():
 		lines.append("――――――――")
-		lines.append(Stats.describe(item.affixes.map(func(a: Dictionary): return a["effect"])))
+		lines.append_array(_effect_lines(item.affixes.map(func(a: Dictionary): return a["effect"])))
 	if equipment.slot_of(item) != "":
 		lines.append("装備中")
 	else:
@@ -85,8 +94,11 @@ static func place(cursor: Vector2, tooltip_size: Vector2, bounds: Rect2) -> Vect
 func _describe(node: SkillNode, allocation: SkillAllocation) -> String:
 	if node.kind == "root":
 		return "スタート地点"
-	var title: String = node.name if node.name != "" else KIND_LABELS[node.kind]
-	var lines: Array[String] = ["【%s】" % title, Stats.describe(node.effects)]
+	# 名前のないノードは、種類名を出さずに効果から始める
+	var lines: Array[String] = []
+	if node.name != "":
+		lines.append("【%s】" % node.name)
+	lines.append_array(_effect_lines(node.effects))
 	if allocation.is_unlocked(node.id):
 		lines.append("取得済み")
 		return "\n".join(lines)
@@ -102,6 +114,21 @@ func _changes(before: Dictionary, after: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	for stat in Stats.NAMES:
 		if roundi(after[stat]) != roundi(before[stat]):
-			lines.append("  %s %s → %s" % [
+			lines.append("  %s%s %s → %s" % [_icon(stat),
 				Stats.LABELS[stat], Stats.format_value(stat, before[stat]), Stats.format_value(stat, after[stat])])
 	return lines
+
+
+## 効果を1行ずつ、効くステータスのアイコンを付けて表す。
+func _effect_lines(effects: Array) -> Array[String]:
+	var lines: Array[String] = []
+	for effect in effects:
+		lines.append(_icon(Stats.effect_stat(effect)) + Stats.describe([effect]))
+	return lines
+
+
+## ステータスのアイコンの BBCode。stat が "" なら空。
+func _icon(stat: String) -> String:
+	if stat == "":
+		return ""
+	return "[img=%d]%s[/img] " % [ICON_SIZE, Stats.icon_path(stat)]
