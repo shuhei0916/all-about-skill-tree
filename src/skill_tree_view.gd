@@ -30,8 +30,6 @@ const COLOR_LOCKED := Color("4a4f5c")
 const COLOR_EDGE_UNLOCKED := Color("f2c14e")
 const COLOR_EDGE_LOCKED := Color("33373f")
 const COLOR_HOVER := Color.WHITE
-const COLOR_KEYSTONE_RING := Color("b48ef0")
-const COLOR_NOTABLE_RING := Color("5b9cf0")
 
 var tree: SkillTree
 var allocation: SkillAllocation
@@ -83,7 +81,6 @@ func _draw() -> void:
 		if is_highlighted(node):
 			_draw_glow(node, center)
 		draw_circle(center, _radius_of(node), _color_of(node))
-		_draw_kind_marker(node, center)
 		if node == _hovered:
 			draw_arc(center, _radius_of(node) + 3.0, 0.0, TAU, 32, COLOR_HOVER, 2.0, true)
 
@@ -98,17 +95,6 @@ func _draw_glow(node: SkillNode, center: Vector2) -> void:
 	var color := COLOR_AVAILABLE_GLOW
 	color.a = lerpf(0.35, 0.9, pulse)
 	draw_arc(center, _radius_of(node) + GLOW_GAP + pulse * 2.0, 0.0, TAU, 40, color, GLOW_WIDTH, true)
-
-
-## notable と keystone は縁取りで目立たせる。keystone は二重の縁で特別感を出す。
-func _draw_kind_marker(node: SkillNode, center: Vector2) -> void:
-	var radius := _radius_of(node)
-	match node.kind:
-		"notable":
-			draw_arc(center, radius, 0.0, TAU, 32, COLOR_NOTABLE_RING, 2.0, true)
-		"keystone":
-			draw_arc(center, radius, 0.0, TAU, 40, COLOR_KEYSTONE_RING, 3.0, true)
-			draw_arc(center, radius - 6.0, 0.0, TAU, 32, COLOR_KEYSTONE_RING, 2.0, true)
 
 
 func _color_of(node: SkillNode) -> Color:
