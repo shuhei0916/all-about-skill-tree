@@ -8,6 +8,7 @@ Brotato ではショップの武器・アイテムとキャラクターの初期
 
 - ツリー画面: ノードにカーソルを合わせると効果が出る。緑のノードをクリックで取得
 - ステージ: WASD／矢印キーで移動、攻撃は自動。制限時間まで生き延びればクリア
+- 敵を倒すと、ときどき武器が落ちる。近づくと拾い、ツリー画面のインベントリ（I キー）でクリックすると装備する
 - 敵を倒してレベルを上げるとスキルポイントがもらえる。10ステージで1回のランが完走
 - Esc で一時停止
 
@@ -35,8 +36,10 @@ tools/screenshot.sh "--do=wait:10;shot:<絶対パス>.png" --depth=0   # 見え�
 |---|---|
 | `src/stats.gd` | ステータスの定義と計算（flat / increased / more / override / convert） |
 | `src/skill_tree_generator.gd` | シードからスキルツリーを生成する |
+| `src/item.gd` / `src/item_generator.gd` | アイテムと、その生成（PoE2 に倣ったベース・レアリティ・接辞） |
+| `src/inventory.gd` / `src/equipment.gd` | マス目のインベントリと装備欄 |
 | `src/stage.gd` | ステージ（戦闘）のロジック。描画から切り離してテストする |
-| `src/stage_view.gd` / `src/skill_tree_view.gd` | 戦闘画面とツリー画面の描画 |
+| `src/stage_view.gd` / `src/skill_tree_view.gd` / `src/inventory_view.gd` | 戦闘画面・ツリー画面・インベントリの描画 |
 | `src/main.gd` | 画面の組み立てと進行 |
 | `test/unit/` | GUT のテスト |
 | `tools/` | テスト実行・シーンツリーの出力・スクショのスクリプト |
