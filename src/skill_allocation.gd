@@ -4,8 +4,11 @@ extends RefCounted
 
 var tree: SkillTree
 var points: int
-## 装備のような、ツリーの外から足される効果
-var extra_effects: Array = []
+## 名前のないノードの出どころとしての名前
+const UNNAMED_SOURCE := "スキルツリー"
+
+## 装備のような、ツリーの外から足される効果の出どころ（{"label": 名前, "effects": 効果}）
+var extra_sources: Array = []
 var _unlocked := {}
 
 
@@ -49,7 +52,20 @@ func stats_if_unlocked(id: int) -> Dictionary:
 
 ## アンロック済みノードの効果と、ツリーの外の効果。ステージにはこれを渡す。
 func all_effects() -> Array:
-	return unlocked_effects() + extra_effects
+	var effects := unlocked_effects()
+	for source in extra_sources:
+		effects.append_array(source["effects"])
+	return effects
+
+
+## 効果の出どころ（{"label": 名前, "effects": 効果}）。取得したノード、ツリーの外の順。
+## 名前のないノードは UNNAMED_SOURCE とする。ステータスの内訳に使う。
+func sources() -> Array:
+	var result := []
+	for node in unlocked_nodes():
+		if not node.effects.is_empty():
+			result.append({"label": node.name if node.name != "" else UNNAMED_SOURCE, "effects": node.effects})
+	return result + extra_sources
 
 
 func unlocked_effects() -> Array:

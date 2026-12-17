@@ -417,7 +417,7 @@ func _on_item_hovered(item: Item) -> void:
 
 
 func _on_equipment_changed() -> void:
-	_allocation.extra_effects = _equipment.effects()
+	_allocation.extra_sources = _equipment.sources()
 	_refresh_status()
 
 

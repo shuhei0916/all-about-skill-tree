@@ -139,7 +139,7 @@ func test_装備中の武器と入れ替えたときの変化を表示する():
 	var old := _magic_bow()
 	inventory.add(old)
 	equipment.equip(old, inventory)
-	allocation.extra_effects = equipment.effects()
+	allocation.extra_sources = equipment.sources()
 	var wand := Item.new()
 	wand.base_name = "ワンド"
 
@@ -155,7 +155,7 @@ func test_装備中の武器には装備中と表示する():
 	var bow := _magic_bow()
 	inventory.add(bow)
 	equipment.equip(bow, inventory)
-	allocation.extra_effects = equipment.effects()
+	allocation.extra_sources = equipment.sources()
 
 	tooltip.show_item(bow, allocation, equipment)
 
@@ -172,7 +172,7 @@ func test_指輪は空いている指輪欄に入れたときの変化を表示�
 	ring.implicits = [{"type": "flat", "stat": "attack", "value": 2}]
 	inventory.add(ring)
 	equipment.equip(ring, inventory)
-	allocation.extra_effects = equipment.effects()
+	allocation.extra_sources = equipment.sources()
 	var new_ring := Item.new()
 	new_ring.slot = "ring"
 	new_ring.implicits = [{"type": "flat", "stat": "attack", "value": 3}]

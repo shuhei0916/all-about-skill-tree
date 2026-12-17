@@ -129,6 +129,77 @@ static func _describe_one(effect: Dictionary) -> String:
 	return text
 
 
+## stat の内訳を「基礎 10」「出どころの名前　+5、+10%」の行にする。sources は {"label", "effects"} の配列。
+## 同じ名前の出どころはまとめ、flat と increased は足し、more は掛け合わせて1つにする。
+## 変換・上書き・条件付きの効果は1つずつ出す。stat に効かない出どころは出さない。
+static func breakdown(stat: String, sources: Array) -> Array[String]:
+	var labels: Array[String] = []
+	var totals := {}
+	var others := {}
+	for source in sources:
+		var label: String = source["label"]
+		for effect in source["effects"]:
+			var piece := _breakdown_piece(stat, effect)
+			if piece == "" and not _is_plain(stat, effect):
+				continue
+			if not labels.has(label):
+				labels.append(label)
+				totals[label] = {"flat": 0.0, "increased": 0.0, "more": 1.0}
+				others[label] = []
+			if piece != "":
+				others[label].append(piece)
+			elif effect["type"] == "more":
+				totals[label]["more"] *= 1.0 + effect["value"] / 100.0
+			else:
+				totals[label][effect["type"]] += effect["value"]
+	var lines: Array[String] = ["基礎 %s" % format_value(stat, BASE[stat])]
+	for label in labels:
+		var pieces: Array[String] = []
+		var total: Dictionary = totals[label]
+		if total["flat"] != 0.0:
+			pieces.append("%s%s" % [_signed(total["flat"]), "ポイント" if PERCENT_STATS.has(stat) else ""])
+		if total["increased"] != 0.0:
+			pieces.append("%s%%" % _signed(total["increased"]))
+		if not is_equal_approx(total["more"], 1.0):
+			pieces.append("×%s" % _format_number(total["more"]))
+		pieces.append_array(others[label])
+		lines.append("%s　%s" % [label, "、".join(pieces)])
+	return lines
+
+
+## 条件のない flat / increased / more で stat に効くもの（内訳でまとめられる効果）
+static func _is_plain(stat: String, effect: Dictionary) -> bool:
+	return ["flat", "increased", "more"].has(effect["type"]) and effect["stat"] == stat \
+		and not effect.has("condition")
+
+
+## まとめられない効果の内訳での表し方。stat に効かないかまとめられる効果なら ""。
+static func _breakdown_piece(stat: String, effect: Dictionary) -> String:
+	match effect["type"]:
+		"on_hit":
+			return ""
+		"convert":
+			if effect["from"] == stat:
+				return "%sに変換されて0になる" % LABELS[effect["to"]]
+			if effect["to"] == stat:
+				var unit := "ポイント" if PERCENT_STATS.has(effect["from"]) else ""
+				return "%sから変換（1%sにつき +%s）" % [LABELS[effect["from"]], unit, _format_number(effect["ratio"] / 100.0)]
+			return ""
+	if effect["stat"] != stat:
+		return ""
+	if effect["type"] == "override":
+		return "常に%s" % format_value(stat, effect["value"])
+	if effect.has("condition"):
+		# 「敵が毒のとき 防御力 +20%」からステータス名を除く
+		return _describe_one(effect).replace("%s " % LABELS[stat], "")
+	return ""
+
+
+## 正の数には + を付ける
+static func _signed(value: float) -> String:
+	return ("+" if value > 0 else "") + _format_number(value)
+
+
 ## 2.0 は「2」、1.5 は「1.5」のように、余計な小数点を付けずに表す。
 static func _format_number(value: float) -> String:
 	if is_equal_approx(value, roundf(value)):

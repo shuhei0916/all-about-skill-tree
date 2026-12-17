@@ -228,3 +228,42 @@ func test_ステータスの値を基礎値と比べる():
 	assert_eq(Stats.compare_to_base("attack", 8.0), -1)
 	# 表示は整数に丸めるので、丸めて同じなら同じとみなす
 	assert_eq(Stats.compare_to_base("attack", 10.2), 0)
+
+
+func test_ステータスの内訳は基礎値と出どころごとの効果を並べる():
+	var sources := [
+		{"label": "スキルツリー", "effects": [{"type": "flat", "stat": "attack", "value": 3}]},
+		{"label": "散弾", "effects": [{"type": "more", "stat": "attack", "value": -30},
+			{"type": "flat", "stat": "range", "value": 50}]},
+		{"label": "スキルツリー", "effects": [{"type": "flat", "stat": "attack", "value": 2},
+			{"type": "increased", "stat": "attack", "value": 10}]},
+		{"label": "革の鎧", "effects": [{"type": "flat", "stat": "defense", "value": 8}]},
+	]
+
+	# 同じ名前の出どころ（名前のない小ノード）はまとめ、そのステータスに効かない出どころは出さない
+	assert_eq(Stats.breakdown("attack", sources), [
+		"基礎 10",
+		"スキルツリー　+5、+10%",
+		"散弾　×0.7",
+	])
+
+
+func test_ステータスの内訳には変換と上書きと条件付きの効果も出す():
+	var sources := [
+		{"label": "鉄壁", "effects": [{"type": "convert", "from": "dodge", "to": "defense", "ratio": 100}]},
+		{"label": "毒手", "effects": [{"type": "increased", "stat": "defense", "value": 20, "condition": "enemy_poisoned"}]},
+		{"label": "不動", "effects": [{"type": "override", "stat": "dodge", "value": 0}]},
+		{"label": "呪い", "effects": [{"type": "increased", "stat": "dodge", "value": -10}]},
+	]
+
+	assert_eq(Stats.breakdown("defense", sources), [
+		"基礎 10",
+		"鉄壁　回避率から変換（1ポイントにつき +1）",
+		"毒手　敵が毒のとき +20%",
+	])
+	assert_eq(Stats.breakdown("dodge", sources), [
+		"基礎 0%",
+		"鉄壁　防御力に変換されて0になる",
+		"不動　常に0%",
+		"呪い　-10%",
+	])

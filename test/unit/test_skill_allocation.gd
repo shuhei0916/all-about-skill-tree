@@ -94,10 +94,27 @@ func test_ノードを取得した場合のステータスを事前に計算で�
 func test_装備のようなツリーの外の効果もステータスに含める():
 	a.effects = [{"type": "increased", "stat": "attack", "value": 50}]
 	var allocation := SkillAllocation.new(tree, 5)
-	allocation.extra_effects = [{"type": "flat", "stat": "attack", "value": 4}]
+	allocation.extra_sources = [{"label": "短弓", "effects": [{"type": "flat", "stat": "attack", "value": 4}]}]
 
 	assert_eq(allocation.stats()["attack"], 14.0)
 	# (10 + 4) × 1.5
 	assert_eq(allocation.stats_if_unlocked(a.id)["attack"], 21.0)
 	# ステージに渡す効果にも含める
 	assert_true(allocation.all_effects().has({"type": "flat", "stat": "attack", "value": 4}))
+
+
+func test_取得したノードとツリーの外の効果を出どころとして返す():
+	a.effects = [{"type": "flat", "stat": "attack", "value": 3}]
+	b.name = "散弾"
+	b.effects = [{"type": "more", "stat": "projectile_count", "value": 200}]
+	var allocation := SkillAllocation.new(tree, 5)
+	allocation.extra_sources = [{"label": "短弓", "effects": [{"type": "flat", "stat": "range", "value": 60}]}]
+	allocation.unlock(a.id)
+	allocation.unlock(b.id)
+
+	# 効果のないルートは含めず、名前のない小ノードは「スキルツリー」とする
+	assert_eq(allocation.sources(), [
+		{"label": "スキルツリー", "effects": a.effects},
+		{"label": "散弾", "effects": b.effects},
+		{"label": "短弓", "effects": [{"type": "flat", "stat": "range", "value": 60}]},
+	])

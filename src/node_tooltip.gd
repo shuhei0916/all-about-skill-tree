@@ -53,7 +53,7 @@ func show_node(node: SkillNode, allocation: SkillAllocation) -> void:
 
 
 ## item の説明を表示する。枠はレアリティの色にする。
-## allocation の extra_effects には、equipment の効果が入っているものとする。
+## allocation の extra_sources には、equipment の出どころが入っているものとする。
 func show_item(item: Item, allocation: SkillAllocation, equipment: Equipment) -> void:
 	_style.border_color = Item.RARITY_COLORS[item.rarity]
 	var lines: Array[String] = [
