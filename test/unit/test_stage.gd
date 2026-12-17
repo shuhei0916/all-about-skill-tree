@@ -542,3 +542,64 @@ func test_クリアすると画面上の敵と弾を消し撃破数とEXPには�
 	assert_eq(stage.despawned, [enemy])
 	assert_eq(stage.kills, kills)
 	assert_eq(stage.exp, exp)
+
+
+func test_撃つと当たると倒すと出来事を記録し取り出すと空になる():
+	var stage := _stage([NO_CRIT])
+	var target := _target(stage, Vector2(100, 0))
+	target.hp = 1.0
+
+	for i in 15:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events(), ["shoot", "hit", "kill"])
+	assert_eq(stage.take_events(), [])
+
+
+func test_クリティカルで当たると会心の出来事を記録する():
+	var stage := _stage([{"type": "flat", "stat": "crit_chance", "value": 200}])
+	_target(stage, Vector2(100, 0))
+
+	for i in 15:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events(), ["shoot", "crit"])
+
+
+func test_投射物が複数でも1回の攻撃で撃つ出来事は1つ():
+	var stage := _stage([NO_CRIT, {"type": "flat", "stat": "projectile_count", "value": 2}])
+	_target(stage, Vector2(200, 0))
+
+	for i in 11:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events().count("shoot"), 1)
+
+
+func test_接触ダメージを受けると被弾の出来事を記録する():
+	var stage := _stage()
+	_target(stage, Vector2(20, 0)).attack = 8.0
+
+	stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events(), ["hurt"])
+
+
+func test_アイテムを拾うと拾得の出来事を記録する():
+	var stage := _stage()
+	stage.drops.append(StageDrop.new(stage.player_position, Item.new()))
+
+	stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events(), ["pickup"])
+
+
+func test_クリアと失敗の出来事を記録する():
+	var cleared := _stage()
+	cleared.step(cleared.duration, Vector2.ZERO)
+	var failed := _stage()
+	_target(failed, Vector2(20, 0)).attack = 1000.0
+	failed.step(0.1, Vector2.ZERO)
+
+	assert_eq(cleared.take_events(), ["clear"])
+	assert_eq(failed.take_events(), ["hurt", "fail"])

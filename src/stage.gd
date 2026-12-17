@@ -77,6 +77,8 @@ var _spawn_timer := 0.0
 var _exp_fraction := 0.0
 ## 表示用に記録した、弾が当たったときの位置・ダメージ・クリティカルかどうか。take_hits で取り出す
 var _hits: Array[Dictionary] = []
+## 効果音用に記録した出来事（shoot / hit / crit / kill / hurt / pickup / clear / fail）。take_events で取り出す
+var _events: Array[String] = []
 
 
 func _init(player_effects: Array, seed: int, p_number := 1) -> void:
@@ -119,6 +121,7 @@ func step(delta: float, move: Vector2) -> void:
 	if time >= duration - 0.0001:
 		time = duration
 		state = State.CLEARED
+		_events.append("clear")
 		_clear_field()
 		return
 	if spawning:
@@ -168,6 +171,7 @@ func _player_attack(delta: float) -> void:
 
 ## 狙った方向を中心に、投射物の数だけ扇状に弾を撃つ。
 func _fire(direction: Vector2) -> void:
+	_events.append("shoot")
 	var count := int(Stats.calculate(_effects)["projectile_count"])
 	for i in count:
 		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
@@ -229,6 +233,7 @@ func _hit(enemy: StageEnemy) -> void:
 	var dealt := _damage(damage, enemy.defense)
 	enemy.hp -= dealt
 	_hits.append({"position": enemy.position, "damage": dealt, "crit": crit})
+	_events.append("crit" if crit else "hit")
 	for on_hit in _on_hits:
 		if _rng.randf() * 100.0 < on_hit["chance"]:
 			_apply_status(enemy, on_hit["apply"], stats)
@@ -254,6 +259,7 @@ func _apply_status(enemy: StageEnemy, status: String, stats: Dictionary) -> void
 
 func _defeat(enemy: StageEnemy) -> void:
 	enemies.erase(enemy)
+	_events.append("kill")
 	# EXP獲得量の倍率を掛ける。整数にならない分は次の撃破に持ち越す
 	_exp_fraction += enemy.exp * Stats.calculate(_effects)["exp_gain"] / 100.0
 	var whole := floori(_exp_fraction + 0.0001)
@@ -270,6 +276,7 @@ func _pick_up() -> void:
 		if drop.position.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
 			drops.erase(drop)
 			loot.append(drop.item)
+			_events.append("pickup")
 
 
 ## クリアしたときの後片付け。Brotato と同じく、画面上の敵と弾を消し、拾い忘れたアイテムもすべて拾う。
@@ -288,6 +295,13 @@ func take_hits() -> Array[Dictionary]:
 	var hits := _hits
 	_hits = []
 	return hits
+
+
+## 前回取り出してから起きた出来事を起きた順に返し、記録を空にする（効果音用）。
+func take_events() -> Array[String]:
+	var events := _events
+	_events = []
+	return events
 
 
 ## いまのプレイヤーの射程。この距離以内の敵を狙う
@@ -328,9 +342,11 @@ func _enemies_act(delta: float) -> void:
 			if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < stats["dodge"]:
 				continue
 			player_hp -= _damage(enemy.attack, stats["defense"])
+			_events.append("hurt")
 			if player_hp <= 0.0:
 				player_hp = 0.0
 				state = State.FAILED
+				_events.append("fail")
 				return
 
 
