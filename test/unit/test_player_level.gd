@@ -34,10 +34,10 @@ func test_EXPを足したときのレベルと次のレベルまでの割合を�
 	var level := PlayerLevel.new()
 	level.add_exp(2)
 
-	# レベル1は5で上がる。2 + 6 = 8 → レベル2になり、残り3 / 7
+	# レベル1は5で上がる。2 + 6 = 8 → レベル2になり、残り3 / 6
 	var preview: Dictionary = level.preview(6)
 
 	assert_eq(preview["level"], 2)
-	assert_almost_eq(preview["ratio"], 3.0 / 7.0, 0.001)
+	assert_almost_eq(preview["ratio"], 3.0 / 6.0, 0.001)
 	assert_eq(level.level, 1)
 	assert_eq(level.exp, 2)

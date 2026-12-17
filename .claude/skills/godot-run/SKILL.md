@@ -98,6 +98,7 @@ tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/tree.png;cal
 
 - 引数は dump_tree.sh と同じで、`shot:<絶対パス.png>` ステップで画面を保存する（Read で画像を見られる）。1回の起動で何枚でも撮れる。
 - Windows では見えない別のデスクトップで起動する（`tools/run_hidden.ps1`）ので、ウィンドウは画面に出ず、フォーカスも奪わない。
+- 音は出ない（`--audio-driver Dummy` で起動する）。ヘッドレスの dump_tree.sh・run_tests.sh も同じく無音。
 - 解像度は環境変数 `RESOLUTION`（既定 1280x720）。環境変数 `TIMEOUT`（秒、既定 120）を過ぎたら強制終了する。
 - 出力（シーンツリーや `print`）はゲームの終了後にまとめて表示される。
 

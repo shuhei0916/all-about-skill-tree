@@ -19,7 +19,7 @@ cd "$PROJECT_DIR"
 
 if ! command -v cygpath >/dev/null 2>&1 || ! command -v powershell >/dev/null 2>&1; then
 	# Windows 以外: 普通に起動する（ウィンドウが一瞬開く）
-	"$GODOT_BIN" --resolution "$RESOLUTION" --script res://tools/dump_scene_tree.gd -- "$@"
+	"$GODOT_BIN" --audio-driver Dummy --resolution "$RESOLUTION" --script res://tools/dump_scene_tree.gd -- "$@"
 	exit $?
 fi
 
@@ -38,6 +38,9 @@ ARGS_FILE="$WORK_DIR/args.txt"
 	cygpath -w "$PROJECT_DIR"
 	echo "--log-file"
 	cygpath -w "$LOG_FILE"
+	# 動作確認では音を出さない（ユーザーの作業の邪魔になる）
+	echo "--audio-driver"
+	echo "Dummy"
 	echo "--resolution"
 	echo "$RESOLUTION"
 	echo "--script"

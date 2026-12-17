@@ -293,20 +293,14 @@ func test_同じシード同じ操作なら同じ結果になる():
 	assert_eq([a.player_hp, a.exp, a.kills, a.enemies.size()], [b.player_hp, b.exp, b.kills, b.enemies.size()])
 
 
-func test_ステージが進むほど敵が強くなる():
+# 敵が強くなると、こちらが強くなっても火力が伸びた実感がないので、ステージの難しさは敵の数で上げる
+func test_ステージが進んでも敵の強さと倒したときのEXPは変わらない():
 	var first := Stage.new([], 1, 1).spawn_enemy(Vector2.ZERO)
-	var third := Stage.new([], 1, 3).spawn_enemy(Vector2.ZERO)
+	var last := Stage.new([], 1, StageRoute.LENGTH).spawn_enemy(Vector2.ZERO)
 
-	assert_gt(third.max_hp, first.max_hp)
-	assert_eq(third.hp, third.max_hp)
-	assert_gt(third.attack, first.attack)
-
-
-func test_ステージが進むほど敵を倒したときのEXPが増える():
-	var first := Stage.new([], 1, 1).spawn_enemy(Vector2.ZERO)
-	var third := Stage.new([], 1, 3).spawn_enemy(Vector2.ZERO)
-
-	assert_gt(third.exp, first.exp)
+	assert_eq(last.max_hp, first.max_hp)
+	assert_eq(last.attack, first.attack)
+	assert_eq(last.exp, first.exp)
 
 
 func test_攻撃するといちばん近い敵に向かって弾を撃ち撃った時点ではダメージが入らない():

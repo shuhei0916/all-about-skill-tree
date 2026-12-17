@@ -168,7 +168,7 @@ func debug_lines() -> Array[String]:
 		"湧いた数 %d（予定 %.1f / ステージ全体 %.1f）" % [stage.spawned, stage.expected_spawns(stage.time), stage.expected_spawns(stage.duration)],
 		"画面上の敵 %d（%s）" % [stage.enemies.size(), "　".join(alive)],
 		"種類の重み %s" % "　".join(weights),
-		"敵の強さ HP ×%.2f　攻撃力 ×%.2f" % [1.0 + Stage.HP_GROWTH * (stage.number - 1), 1.0 + Stage.ATTACK_GROWTH * (stage.number - 1)],
+		"湧く数の倍率 ×%.2f（ステージ1が基準）" % Stage.count_multiplier(stage.number),
 	]
 
 

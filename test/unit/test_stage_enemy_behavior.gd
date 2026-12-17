@@ -268,6 +268,19 @@ func test_毎秒の湧く数はステージの終わりに向けて指数関数�
 	assert_almost_eq(middle / start, end / middle, 0.001, "同じ時間で同じ倍率だけ増える")
 
 
+func test_後のステージほど同じ時刻に湧く数が多い():
+	var first := Stage.new([], 1, 1)
+	var third := Stage.new([], 1, 3)
+	var last := Stage.new([], 1, StageRoute.LENGTH)
+	# 時間の長さの違いを除くため、同じ時刻の割合で比べる
+	for ratio in [0.0, 0.5, 1.0]:
+		var rate_first := first.spawn_rate(first.duration * ratio)
+		assert_almost_eq(third.spawn_rate(third.duration * ratio), rate_first * Stage.count_multiplier(3), 0.0001)
+		assert_almost_eq(last.spawn_rate(last.duration * ratio), rate_first * Stage.count_multiplier(StageRoute.LENGTH), 0.0001)
+	assert_gt(Stage.count_multiplier(3), Stage.count_multiplier(1))
+	assert_eq(Stage.count_multiplier(1), 1.0)
+
+
 func test_実際に湧いた数は予定の累計に沿う():
 	var stage := Stage.new([], 1)
 	var half := stage.duration / 2.0

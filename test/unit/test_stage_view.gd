@@ -127,3 +127,4 @@ func test_デバッグ表示の文章に湧き方と敵の内訳を出す():
 	assert_string_contains(text, "%.2f" % stage.spawn_rate(stage.time))
 	assert_string_contains(text, "追跡 1")
 	assert_string_contains(text, "突進 1")
+	assert_string_contains(text, "湧く数の倍率 ×%.2f" % Stage.count_multiplier(stage.number))

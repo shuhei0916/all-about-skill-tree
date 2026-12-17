@@ -32,7 +32,8 @@ const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
 const CONTACT_COOLDOWN := 1.0
 ## 毎秒湧く敵の数。ステージの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）
 ## 2026-12-18 に、逃げ回る自動操縦でノードをランダムに振る20本のツリーで、湧き方を変える前と同じ
-## 中央値5・最小3ステージ目で力尽きるように合わせた（1ステージ目は約11体、60秒のステージは約33体）
+## 中央値5・最小3ステージ目で力尽きるように合わせた（COUNT_GROWTH と PlayerLevel.exp_to_next も込み）。
+## 湧く数は1ステージ目が約11体、10ステージ目（60秒・倍率3.7）が約120体
 const SPAWN_RATE_START := 0.12
 const SPAWN_RATE_END := 1.5
 ## 敵どうしが重なったとき、重なりのうち1秒あたりに押し戻す割合（多少の重なりは残る）
@@ -55,9 +56,9 @@ const CHARGER_FROM := 4
 const SHOOTER_FROM := 6
 ## 湧いた数と画面上の敵の数を記録する間隔（秒）。デバッグ表示のグラフに使う
 const HISTORY_INTERVAL := 0.25
-## ステージが1つ進むごとに、敵のHPと攻撃力がこの割合だけ増える（1ステージ目が基準）
-const HP_GROWTH := 0.3
-const ATTACK_GROWTH := 0.25
+## ステージが1つ進むごとに、湧く数がこの割合だけ増える（1ステージ目が基準）。
+## 敵の強さはステージで変えない。敵が強くなると、こちらが強くなっても火力が伸びた実感がないため、難しさは数で上げる
+const COUNT_GROWTH := 0.3
 ## 制限時間（秒）。Brotato のウェーブ時間に倣い、1ステージ目から1つ進むごとに伸びて上限で止まる
 const DURATION_START := 20.0
 const DURATION_GROWTH := 5.0
@@ -129,11 +130,6 @@ func spawn_enemy(position: Vector2, kind := "chaser") -> StageEnemy:
 	var enemy := StageEnemy.new(position, kind)
 	if kind == "shooter":
 		enemy.cooldown = SHOOT_INTERVAL
-	enemy.max_hp *= 1.0 + HP_GROWTH * (number - 1)
-	enemy.hp = enemy.max_hp
-	enemy.attack *= 1.0 + ATTACK_GROWTH * (number - 1)
-	# 後のステージほど倒せる数が減るので、1体あたりのEXPを増やしてレベルアップの頻度を保つ
-	enemy.exp = number
 	enemies.append(enemy)
 	spawned += 1
 	return enemy
@@ -149,15 +145,20 @@ static func kind_weights(p_number: int) -> Dictionary:
 	return weights
 
 
+## ステージの番号ごとの、湧く数の倍率。1ステージ目が1
+static func count_multiplier(p_number: int) -> float:
+	return 1.0 + COUNT_GROWTH * (p_number - 1)
+
+
 ## 時刻 t の、毎秒湧く敵の数。
 func spawn_rate(t: float) -> float:
-	return SPAWN_RATE_START * pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration)
+	return count_multiplier(number) * SPAWN_RATE_START * pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration)
 
 
 ## 時刻 t までに湧く予定の敵の数（spawn_rate を0から t まで積分したもの）。
 func expected_spawns(t: float) -> float:
 	var growth := log(SPAWN_RATE_END / SPAWN_RATE_START)
-	return SPAWN_RATE_START * duration / growth * (pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration) - 1.0)
+	return count_multiplier(number) * SPAWN_RATE_START * duration / growth * (pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration) - 1.0)
 
 
 ## delta 秒だけ時間を進める。move はプレイヤーの移動方向。
