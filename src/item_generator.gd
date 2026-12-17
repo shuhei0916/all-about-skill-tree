@@ -1,0 +1,139 @@
+class_name ItemGenerator
+extends RefCounted
+## アイテムを乱数で作る。PoE2 に倣い、ベースとレアリティを決めてから接辞を付ける。
+## 接辞の段階（ティア）は、アイテムレベル以下のものから等しい確率で選ぶ。
+
+## 武器のベース。level はこのアイテムレベルから出る、size はインベントリで使うマス（横×縦）
+const BASES := [
+	{"id": "short_bow", "name": "短弓", "level": 1, "size": Vector2i(2, 3),
+		"implicits": [{"type": "flat", "stat": "range", "value": 60}]},
+	{"id": "wand", "name": "ワンド", "level": 1, "size": Vector2i(1, 3),
+		"implicits": [{"type": "increased", "stat": "speed", "value": 15}]},
+	{"id": "crossbow", "name": "クロスボウ", "level": 3, "size": Vector2i(2, 3),
+		"implicits": [{"type": "flat", "stat": "attack", "value": 6}, {"type": "flat", "stat": "pierce", "value": 1},
+			{"type": "more", "stat": "speed", "value": -25}]},
+	{"id": "throwing_knives", "name": "投げナイフ", "level": 4, "size": Vector2i(1, 2),
+		"implicits": [{"type": "flat", "stat": "projectile_count", "value": 1}, {"type": "more", "stat": "attack", "value": -30}]},
+	{"id": "long_bow", "name": "長弓", "level": 6, "size": Vector2i(2, 4),
+		"implicits": [{"type": "flat", "stat": "attack", "value": 3}, {"type": "flat", "stat": "range", "value": 120}]},
+]
+
+## 接辞。type が on_hit のものは apply の状態異常を、値の確率（%）で付与する。
+## プレフィックスの名前は形容詞、サフィックスの名前は「〜の」で、名前は「サフィックス＋プレフィックス＋ベース名」になる
+const AFFIXES := [
+	{"id": "attack_flat", "kind": "prefix", "type": "flat", "stat": "attack", "tiers": [
+		{"level": 1, "name": "鋭い", "min": 1, "max": 3},
+		{"level": 4, "name": "研ぎ澄まされた", "min": 4, "max": 6},
+		{"level": 7, "name": "残忍な", "min": 7, "max": 10}]},
+	{"id": "attack_increased", "kind": "prefix", "type": "increased", "stat": "attack", "tiers": [
+		{"level": 1, "name": "重い", "min": 10, "max": 19},
+		{"level": 4, "name": "強烈な", "min": 20, "max": 34},
+		{"level": 7, "name": "破壊的な", "min": 35, "max": 50}]},
+	{"id": "range_flat", "kind": "prefix", "type": "flat", "stat": "range", "tiers": [
+		{"level": 1, "name": "遠目の利く", "min": 20, "max": 40},
+		{"level": 5, "name": "鷹の目の", "min": 50, "max": 80}]},
+	{"id": "speed_increased", "kind": "suffix", "type": "increased", "stat": "speed", "tiers": [
+		{"level": 1, "name": "疾風の", "min": 5, "max": 9},
+		{"level": 4, "name": "迅雷の", "min": 10, "max": 15},
+		{"level": 7, "name": "神速の", "min": 16, "max": 22}]},
+	{"id": "crit_chance_flat", "kind": "suffix", "type": "flat", "stat": "crit_chance", "tiers": [
+		{"level": 1, "name": "急所の", "min": 1, "max": 2},
+		{"level": 5, "name": "慧眼の", "min": 3, "max": 4}]},
+	{"id": "crit_damage_flat", "kind": "suffix", "type": "flat", "stat": "crit_damage", "tiers": [
+		{"level": 2, "name": "痛打の", "min": 10, "max": 20},
+		{"level": 6, "name": "惨劇の", "min": 25, "max": 40}]},
+	{"id": "pierce_flat", "kind": "suffix", "type": "flat", "stat": "pierce", "tiers": [
+		{"level": 5, "name": "貫きの", "min": 1, "max": 1}]},
+	{"id": "poison_on_hit", "kind": "suffix", "type": "on_hit", "apply": "poison", "tiers": [
+		{"level": 3, "name": "毒蛇の", "min": 10, "max": 20}]},
+]
+
+## レアリティを指定しないときの出やすさ
+const RARITY_WEIGHTS := {"normal": 60, "magic": 30, "rare": 10}
+## レアリティごとの接辞の数と、プレフィックス・サフィックスそれぞれの上限
+const AFFIX_RULES := {
+	"normal": {"min": 0, "max": 0, "per_kind": 0},
+	"magic": {"min": 1, "max": 2, "per_kind": 1},
+	"rare": {"min": 3, "max": 4, "per_kind": 2},
+}
+## レアの名前の前半と後半
+const RARE_NAME_HEADS := ["嵐", "血", "影", "骨", "星", "霜", "災い", "夜明け", "灰", "雷鳴"]
+const RARE_NAME_TAILS := ["の牙", "の囁き", "の咆哮", "の棘", "の歌", "の爪", "の嘆き", "の刃"]
+
+
+## アイテムレベル item_level のアイテムを1つ作る。rarity を省くと RARITY_WEIGHTS で決める。
+static func generate(rng: RandomNumberGenerator, item_level: int, rarity := "") -> Item:
+	var item := Item.new()
+	item.item_level = item_level
+	item.rarity = rarity if rarity != "" else _pick_weighted(rng, RARITY_WEIGHTS)
+	var bases := BASES.filter(func(b: Dictionary): return b["level"] <= item_level)
+	var base: Dictionary = bases[rng.randi_range(0, bases.size() - 1)]
+	item.base_id = base["id"]
+	item.base_name = base["name"]
+	item.size = base["size"]
+	item.implicits = base["implicits"].duplicate(true)
+	_add_affixes(item, rng)
+	if item.rarity == "rare":
+		item.rare_name = RARE_NAME_HEADS[rng.randi_range(0, RARE_NAME_HEADS.size() - 1)] \
+			+ RARE_NAME_TAILS[rng.randi_range(0, RARE_NAME_TAILS.size() - 1)]
+	return item
+
+
+static func find_base(id: String) -> Dictionary:
+	for base in BASES:
+		if base["id"] == id:
+			return base
+	return {}
+
+
+static func find_affix(id: String) -> Dictionary:
+	for affix in AFFIXES:
+		if affix["id"] == id:
+			return affix
+	return {}
+
+
+## 接辞 id の、出始めのアイテムレベルが level の段階。
+static func find_tier(id: String, level: int) -> Dictionary:
+	for tier in find_affix(id)["tiers"]:
+		if tier["level"] == level:
+			return tier
+	return {}
+
+
+static func _add_affixes(item: Item, rng: RandomNumberGenerator) -> void:
+	var rule: Dictionary = AFFIX_RULES[item.rarity]
+	var target := rng.randi_range(rule["min"], rule["max"])
+	var counts := {"prefix": 0, "suffix": 0}
+	for i in target:
+		# まだ付けられる接辞（種類の上限に達しておらず、同じものが付いておらず、出る段階がある）
+		var candidates := AFFIXES.filter(func(a: Dictionary):
+			return counts[a["kind"]] < rule["per_kind"] \
+				and not item.affixes.any(func(x: Dictionary): return x["id"] == a["id"]) \
+				and not _tiers_for(a, item.item_level).is_empty())
+		if candidates.is_empty():
+			return
+		var affix: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+		var tiers := _tiers_for(affix, item.item_level)
+		var tier: Dictionary = tiers[rng.randi_range(0, tiers.size() - 1)]
+		var value := rng.randi_range(tier["min"], tier["max"])
+		var effect := {"type": "on_hit", "apply": affix["apply"], "chance": value} if affix["type"] == "on_hit" \
+			else {"type": affix["type"], "stat": affix["stat"], "value": value}
+		item.affixes.append({"id": affix["id"], "kind": affix["kind"], "name": tier["name"], "level": tier["level"], "effect": effect})
+		counts[affix["kind"]] += 1
+
+
+static func _tiers_for(affix: Dictionary, item_level: int) -> Array:
+	return affix["tiers"].filter(func(t: Dictionary): return t["level"] <= item_level)
+
+
+static func _pick_weighted(rng: RandomNumberGenerator, weights: Dictionary) -> String:
+	var total := 0
+	for key in weights:
+		total += weights[key]
+	var roll := rng.randi_range(0, total - 1)
+	for key in weights:
+		roll -= weights[key]
+		if roll < 0:
+			return key
+	return weights.keys()[0]
