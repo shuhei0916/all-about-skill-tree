@@ -192,3 +192,24 @@ func test_あるアイテムを装備した場合の効果を返す():
 	assert_eq(equipment.effects_if_equipped(other_bow), [{"type": "flat", "stat": "attack", "value": 9}])
 	# 装備中のものは今のまま
 	assert_eq(equipment.effects_if_equipped(bow), equipment.effects())
+
+
+func test_初期装備はノーマルの短弓と革の鎧で指輪欄は空き():
+	var starter := Equipment.starter()
+
+	assert_eq(starter.get_item("weapon").base_id, "short_bow")
+	assert_eq(starter.get_item("weapon").rarity, "normal")
+	assert_eq(starter.get_item("armor").base_id, "leather_armor")
+	assert_null(starter.get_item("ring1"))
+	assert_null(starter.get_item("ring2"))
+
+
+func test_装備中のアイテムの名前と効果を出どころとして返す():
+	var bow := _weapon(Vector2i(2, 3), 5)
+	bow.base_name = "短弓"
+	inventory.add(bow)
+	equipment.equip(bow, inventory)
+
+	assert_eq(equipment.sources(), [
+		{"label": "短弓", "effects": [{"type": "flat", "stat": "attack", "value": 5}]},
+	])

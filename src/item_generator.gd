@@ -97,6 +97,23 @@ const RARE_NAME_HEADS := ["嵐", "血", "影", "骨", "星", "霜", "災い", "�
 const RARE_NAME_TAILS := ["の牙", "の囁き", "の咆哮", "の棘", "の歌", "の爪", "の嘆き", "の刃"]
 
 
+## base_id のベースで、接辞のないノーマルのアイテムを作る（初期装備など）。
+static func create(base_id: String) -> Item:
+	var item := Item.new()
+	item.item_level = 1
+	item.rarity = "normal"
+	_apply_base(item, find_base(base_id))
+	return item
+
+
+static func _apply_base(item: Item, base: Dictionary) -> void:
+	item.base_id = base["id"]
+	item.slot = base["slot"]
+	item.base_name = base["name"]
+	item.size = base["size"]
+	item.implicits = base["implicits"].duplicate(true)
+
+
 ## アイテムレベル item_level のアイテムを1つ作る。rarity を省くと RARITY_WEIGHTS で決める。
 static func generate(rng: RandomNumberGenerator, item_level: int, rarity := "") -> Item:
 	var item := Item.new()
@@ -111,11 +128,7 @@ static func generate(rng: RandomNumberGenerator, item_level: int, rarity := "") 
 	var slot: String = slots[rng.randi_range(0, slots.size() - 1)]
 	bases = bases.filter(func(b: Dictionary): return b["slot"] == slot)
 	var base: Dictionary = bases[rng.randi_range(0, bases.size() - 1)]
-	item.base_id = base["id"]
-	item.slot = slot
-	item.base_name = base["name"]
-	item.size = base["size"]
-	item.implicits = base["implicits"].duplicate(true)
+	_apply_base(item, base)
 	_add_affixes(item, rng)
 	if item.rarity == "rare":
 		item.rare_name = RARE_NAME_HEADS[rng.randi_range(0, RARE_NAME_HEADS.size() - 1)] \

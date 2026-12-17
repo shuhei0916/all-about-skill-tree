@@ -4,9 +4,19 @@ extends RefCounted
 
 const SLOTS: Array[String] = ["weapon", "armor", "ring1", "ring2"]
 const SLOT_LABELS := {"weapon": "武器", "armor": "防具", "ring1": "指輪", "ring2": "指輪"}
+## ランの開始時に装備しているアイテムのベース
+const STARTER_BASES := {"weapon": "short_bow", "armor": "leather_armor"}
 
 ## スロット -> アイテム
 var _items := {}
+
+
+## 初期装備（ノーマルの短弓と革の鎧）を装備した状態。
+static func starter() -> Equipment:
+	var equipment := Equipment.new()
+	for slot in STARTER_BASES:
+		equipment._items[slot] = ItemGenerator.create(STARTER_BASES[slot])
+	return equipment
 
 
 func get_item(slot: String) -> Item:
@@ -83,6 +93,16 @@ func effects() -> Array:
 	for slot in SLOTS:
 		if get_item(slot) != null:
 			result.append_array(get_item(slot).effects())
+	return result
+
+
+## 装備中のアイテムごとの名前と効果。ステータスの内訳に使う。
+func sources() -> Array:
+	var result := []
+	for slot in SLOTS:
+		var item := get_item(slot)
+		if item != null:
+			result.append({"label": item.display_name(), "effects": item.effects()})
 	return result
 
 

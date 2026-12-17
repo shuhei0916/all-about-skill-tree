@@ -156,3 +156,19 @@ func test_接辞はそのスロットに付くものだけが付く():
 		for affix in item.affixes:
 			assert_true(ItemGenerator.find_affix(affix["id"])["slots"].has(item.slot),
 				"%s が %s に付いた" % [affix["id"], item.slot])
+
+
+func test_ベースを指定して接辞のないノーマルのアイテムを作れる():
+	var item := ItemGenerator.create("leather_armor")
+
+	assert_eq(item.base_id, "leather_armor")
+	assert_eq(item.base_name, "革の鎧")
+	assert_eq(item.slot, "armor")
+	assert_eq(item.rarity, "normal")
+	assert_eq(item.item_level, 1)
+	assert_eq(item.size, Vector2i(2, 3))
+	assert_eq(item.implicits, [{"type": "flat", "stat": "defense", "value": 8}])
+	assert_eq(item.affixes, [])
+	# ベースの定義を書き換えないよう、効果は複製する
+	item.implicits[0]["value"] = 99
+	assert_eq(ItemGenerator.find_base("leather_armor")["implicits"][0]["value"], 8)
