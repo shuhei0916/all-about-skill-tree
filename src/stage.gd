@@ -37,6 +37,10 @@ const ATTACK_GROWTH := 0.25
 const DURATION_START := 20.0
 const DURATION_GROWTH := 5.0
 const DURATION_MAX := 60.0
+## 敵を倒したときにアイテムが落ちる確率
+const DROP_CHANCE := 0.12
+## 落ちたアイテムを拾える、プレイヤーの縁からの距離
+const PICKUP_RADIUS := 24.0
 
 ## 何ステージ目か。1から始まる
 var number: int
@@ -53,10 +57,18 @@ var projectiles: Array[StageProjectile] = []
 ## このステージで得たEXPと倒した敵の数
 var exp := 0
 var kills := 0
+## 敵を倒したときにアイテムが落ちる確率（テストで変えられる）
+var drop_chance := DROP_CHANCE
+## 地面に落ちているアイテム
+var drops: Array[StageDrop] = []
+## このステージで拾ったアイテム
+var loot: Array[Item] = []
 
 var _effects: Array
 var _on_hits: Array
 var _rng := RandomNumberGenerator.new()
+## ドロップ用の乱数。戦闘の乱数とは分け、ドロップの有無で戦闘の結果が変わらないようにする
+var _loot_rng := RandomNumberGenerator.new()
 var _attack_gauge := 0.0
 var _spawn_timer := 0.0
 ## EXP獲得量の倍率を掛けたときの、まだ exp に足していない端数
@@ -71,6 +83,7 @@ func _init(player_effects: Array, seed: int, p_number := 1) -> void:
 	_effects = player_effects
 	_on_hits = player_effects.filter(func(e: Dictionary): return e["type"] == "on_hit")
 	_rng.seed = seed
+	_loot_rng.seed = seed + 1
 	player_max_hp = Stats.calculate(_effects)["hp"]
 	player_hp = player_max_hp
 
@@ -93,6 +106,7 @@ func step(delta: float, move: Vector2) -> void:
 	time += delta
 	player_position += move.limit_length(1.0) * Stats.calculate(_effects)["move_speed"] * delta
 	player_position = player_position.clamp(Vector2.ONE * PLAYER_RADIUS, ARENA_SIZE - Vector2.ONE * PLAYER_RADIUS)
+	_pick_up()
 	_regenerate(delta)
 	_player_attack(delta)
 	_move_projectiles(delta)
@@ -103,6 +117,7 @@ func step(delta: float, move: Vector2) -> void:
 	if time >= duration - 0.0001:
 		time = duration
 		state = State.CLEARED
+		_pick_up_all()
 		return
 	if spawning:
 		_spawn(delta)
@@ -243,6 +258,23 @@ func _defeat(enemy: StageEnemy) -> void:
 	exp += whole
 	_exp_fraction -= whole
 	kills += 1
+	if _loot_rng.randf() < drop_chance:
+		drops.append(StageDrop.new(enemy.position, ItemGenerator.generate(_loot_rng, number)))
+
+
+## プレイヤーの近くに落ちているアイテムを拾う。
+func _pick_up() -> void:
+	for drop in drops.duplicate():
+		if drop.position.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
+			drops.erase(drop)
+			loot.append(drop.item)
+
+
+## クリアしたときは、拾い忘れたアイテムもすべて拾う（Brotato の素材と同じ）。
+func _pick_up_all() -> void:
+	for drop in drops:
+		loot.append(drop.item)
+	drops.clear()
 
 
 ## 前回取り出してから弾が当たった記録を返し、記録を空にする（ダメージの数値の表示用）。

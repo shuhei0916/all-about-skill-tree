@@ -461,3 +461,63 @@ func test_毒のダメージは当たりとして記録しない():
 
 	assert_lt(target.hp, target.max_hp)
 	assert_true(stage.take_hits().is_empty())
+
+
+func test_敵を倒すとドロップ率の確率でアイテムが落ちアイテムレベルはステージの番号():
+	var stage := Stage.new([NO_CRIT], 1, 4)
+	stage.spawning = false
+	stage.drop_chance = 1.0
+	var enemy := _target(stage, Vector2(100, 0))
+	enemy.hp = 1.0
+
+	stage.step(1.0, Vector2.ZERO)
+
+	assert_eq(stage.drops.size(), 1)
+	assert_eq(stage.drops[0].position, enemy.position)
+	assert_eq(stage.drops[0].item.item_level, 4)
+
+
+func test_ドロップ率が0ならアイテムは落ちない():
+	var stage := _stage([NO_CRIT])
+	stage.drop_chance = 0.0
+	var enemy := _target(stage, Vector2(100, 0))
+	enemy.hp = 1.0
+
+	stage.step(1.0, Vector2.ZERO)
+
+	assert_eq(stage.kills, 1)
+	assert_eq(stage.drops.size(), 0)
+
+
+func test_ドロップ率は1から2割くらいで倒した数に応じて落ちる():
+	var stage := _stage()
+	for i in 1000:
+		var enemy := stage.spawn_enemy(Vector2.ZERO)
+		stage._defeat(enemy)
+	assert_between(stage.drops.size(), 50, 200)
+
+
+func test_落ちたアイテムに近づくと拾う():
+	var stage := _stage()
+	var item := Item.new()
+	stage.drops.append(StageDrop.new(stage.player_position + Vector2(200, 0), item))
+
+	stage.step(0.1, Vector2.ZERO)
+	assert_eq(stage.loot, [])
+
+	# 移動速度200なので、1秒で拾える距離まで近づく
+	stage.step(1.0, Vector2.RIGHT)
+	assert_eq(stage.loot, [item])
+	assert_eq(stage.drops.size(), 0)
+
+
+func test_クリアすると地面に残ったアイテムもすべて拾う():
+	var stage := _stage()
+	var item := Item.new()
+	stage.drops.append(StageDrop.new(Vector2.ZERO, item))
+
+	stage.step(stage.duration, Vector2.ZERO)
+
+	assert_eq(stage.state, Stage.State.CLEARED)
+	assert_eq(stage.loot, [item])
+	assert_eq(stage.drops.size(), 0)
