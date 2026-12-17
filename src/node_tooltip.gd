@@ -1,30 +1,31 @@
 class_name NodeTooltip
 extends PanelContainer
-## スキルツリーのノードにカーソルを合わせたときに、カーソルの近くに出す説明。
-## ノードの名前・効果と、取得したときにステータスがどう変わるかを見せる。
+## スキルツリーのノードやアイテムにカーソルを合わせたときに、カーソルの近くに出す説明。
+## ノード（アイテム）の名前・効果と、取得（装備）したときにステータスがどう変わるかを見せる。
 
 const KIND_LABELS := {"small": "小ノード", "notable": "ノータブル", "keystone": "キーストーン"}
 const WIDTH := 280.0
 ## カーソルからツールチップの角までのずれ
 const CURSOR_OFFSET := Vector2(16, 16)
+const BORDER_COLOR := Color("5b6070")
 
 var text: String:
 	get:
 		return _label.text
 
 var _label := Label.new()
+var _style := StyleBoxFlat.new()
 
 
 func _init() -> void:
 	# ツールチップがカーソルの下に来ても、ツリーのホバーやクリックを邪魔しない
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("101216")
-	style.border_color = Color("5b6070")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", style)
+	_style.bg_color = Color("101216")
+	_style.border_color = BORDER_COLOR
+	_style.set_border_width_all(1)
+	_style.set_corner_radius_all(4)
+	_style.set_content_margin_all(10)
+	add_theme_stylebox_override("panel", _style)
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_label.custom_minimum_size.x = WIDTH
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -37,7 +38,34 @@ func show_node(node: SkillNode, allocation: SkillAllocation) -> void:
 	if node == null:
 		hide()
 		return
-	_label.text = _describe(node, allocation)
+	_style.border_color = BORDER_COLOR
+	_show_text(_describe(node, allocation))
+
+
+## item の説明を表示する。枠はレアリティの色にする。
+## allocation の extra_effects には、equipment の効果が入っているものとする。
+func show_item(item: Item, allocation: SkillAllocation, equipment: Equipment) -> void:
+	_style.border_color = Item.RARITY_COLORS[item.rarity]
+	var lines: Array[String] = [
+		"【%s】" % item.display_name(),
+		"%s　%s　アイテムレベル %d" % [item.base_name, Item.RARITY_LABELS[item.rarity], item.item_level],
+	]
+	if not item.implicits.is_empty():
+		lines.append(Stats.describe(item.implicits))
+	if not item.affixes.is_empty():
+		lines.append("――――――――")
+		lines.append(Stats.describe(item.affixes.map(func(a: Dictionary): return a["effect"])))
+	if equipment.weapon == item:
+		lines.append("装備中")
+	else:
+		# 今の武器と入れ替えたときの変化
+		lines.append("装備すると:")
+		lines.append_array(_changes(allocation.stats(), Stats.calculate(allocation.unlocked_effects() + item.effects())))
+	_show_text("\n".join(lines))
+
+
+func _show_text(text: String) -> void:
+	_label.text = text
 	# 文章の長さが変わったので、大きさを中身に合わせて縮め直す
 	reset_size()
 	show()
@@ -62,12 +90,17 @@ func _describe(node: SkillNode, allocation: SkillAllocation) -> String:
 		lines.append("取得済み")
 		return "\n".join(lines)
 	# 取得した場合にステータスがどう変わるかを見せる（条件付き効果は条件が成立していないときの値）
-	var before := allocation.stats()
-	var after := allocation.stats_if_unlocked(node.id)
+	lines.append_array(_changes(allocation.stats(), allocation.stats_if_unlocked(node.id)))
+	if not allocation.can_unlock(node.id):
+		lines.append("（まだ取得できません）")
+	return "\n".join(lines)
+
+
+## 表示上の値が変わるステータスを「  攻撃力 10 → 13」の行にする。
+func _changes(before: Dictionary, after: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
 	for stat in Stats.NAMES:
 		if roundi(after[stat]) != roundi(before[stat]):
 			lines.append("  %s %s → %s" % [
 				Stats.LABELS[stat], Stats.format_value(stat, before[stat]), Stats.format_value(stat, after[stat])])
-	if not allocation.can_unlock(node.id):
-		lines.append("（まだ取得できません）")
-	return "\n".join(lines)
+	return lines

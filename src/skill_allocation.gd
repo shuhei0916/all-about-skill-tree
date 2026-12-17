@@ -4,6 +4,8 @@ extends RefCounted
 
 var tree: SkillTree
 var points: int
+## 装備のような、ツリーの外から足される効果
+var extra_effects: Array = []
 var _unlocked := {}
 
 
@@ -35,14 +37,19 @@ func unlocked_nodes() -> Array[SkillNode]:
 	return tree.nodes.filter(func(n: SkillNode): return is_unlocked(n.id))
 
 
-## アンロック済みノードの効果をすべて反映したステータスを返す。
+## アンロック済みノードと、ツリーの外の効果をすべて反映したステータスを返す。
 func stats() -> Dictionary:
-	return Stats.calculate(unlocked_effects())
+	return Stats.calculate(all_effects())
 
 
 ## 指定したノードも取得した場合のステータスを返す。実際には取得しない。
 func stats_if_unlocked(id: int) -> Dictionary:
-	return Stats.calculate(unlocked_effects() + tree.get_node(id).effects)
+	return Stats.calculate(all_effects() + tree.get_node(id).effects)
+
+
+## アンロック済みノードの効果と、ツリーの外の効果。ステージにはこれを渡す。
+func all_effects() -> Array:
+	return unlocked_effects() + extra_effects
 
 
 func unlocked_effects() -> Array:

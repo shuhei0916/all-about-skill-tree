@@ -89,3 +89,15 @@ func test_ノードを取得した場合のステータスを事前に計算で�
 
 	assert_almost_eq(preview["attack"], (Stats.BASE["attack"] + 3.0) * 2.0, 0.001)
 	assert_false(allocation.is_unlocked(b.id), "事前計算で取得してはいけない")
+
+
+func test_装備のようなツリーの外の効果もステータスに含める():
+	a.effects = [{"type": "increased", "stat": "attack", "value": 50}]
+	var allocation := SkillAllocation.new(tree, 5)
+	allocation.extra_effects = [{"type": "flat", "stat": "attack", "value": 4}]
+
+	assert_eq(allocation.stats()["attack"], 14.0)
+	# (10 + 4) × 1.5
+	assert_eq(allocation.stats_if_unlocked(a.id)["attack"], 21.0)
+	# ステージに渡す効果にも含める
+	assert_true(allocation.all_effects().has({"type": "flat", "stat": "attack", "value": 4}))

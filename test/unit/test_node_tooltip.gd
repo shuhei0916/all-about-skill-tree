@@ -88,3 +88,59 @@ func test_どちらに出してもはみ出すときは画面の内側に収め�
 	var pos := NodeTooltip.place(Vector2(100, 300), Vector2(200, 580), BOUNDS)
 
 	assert_eq(pos.y, 0.0)
+
+
+func _magic_bow() -> Item:
+	var item := Item.new()
+	item.base_name = "短弓"
+	item.rarity = "magic"
+	item.item_level = 3
+	item.implicits = [{"type": "flat", "stat": "range", "value": 60}]
+	item.affixes = [{"id": "attack_flat", "kind": "prefix", "name": "鋭い", "level": 1,
+		"effect": {"type": "flat", "stat": "attack", "value": 3}}]
+	return item
+
+
+func test_アイテムの名前と種類と効果と装備したときの変化を表示する():
+	var equipment := Equipment.new()
+
+	tooltip.show_item(_magic_bow(), allocation, equipment)
+
+	assert_true(tooltip.visible)
+	assert_string_contains(tooltip.text, "【鋭い短弓】")
+	assert_string_contains(tooltip.text, "短弓　マジック　アイテムレベル 3")
+	assert_string_contains(tooltip.text, "射程 +60")
+	assert_string_contains(tooltip.text, "攻撃力 +3")
+	assert_string_contains(tooltip.text, "装備すると")
+	assert_string_contains(tooltip.text, "攻撃力 10 → 13")
+	assert_string_contains(tooltip.text, "射程 300 → 360")
+
+
+func test_装備中の武器と入れ替えたときの変化を表示する():
+	var inventory := Inventory.new()
+	var equipment := Equipment.new()
+	var old := _magic_bow()
+	inventory.add(old)
+	equipment.equip(old, inventory)
+	allocation.extra_effects = equipment.effects()
+	var wand := Item.new()
+	wand.base_name = "ワンド"
+
+	tooltip.show_item(wand, allocation, equipment)
+
+	assert_string_contains(tooltip.text, "攻撃力 13 → 10")
+	assert_string_contains(tooltip.text, "射程 360 → 300")
+
+
+func test_装備中の武器には装備中と表示する():
+	var inventory := Inventory.new()
+	var equipment := Equipment.new()
+	var bow := _magic_bow()
+	inventory.add(bow)
+	equipment.equip(bow, inventory)
+	allocation.extra_effects = equipment.effects()
+
+	tooltip.show_item(bow, allocation, equipment)
+
+	assert_string_contains(tooltip.text, "装備中")
+	assert_false(tooltip.text.contains("装備すると"))
