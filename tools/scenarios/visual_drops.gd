@@ -1,5 +1,6 @@
 extends RefCounted
 ## 見た目確認用。ステージ（環境変数 STAGE、既定 5）を始め、プレイヤーの周りにノーマル・マジック・レアのアイテムを落とす。
+## END=1 なら、敵を何体か置いたうえで残り時間をほぼ0にし、クリアの演出（敵が消えて見出しが出る）を見せる。
 
 
 func run(scene: Node) -> void:
@@ -15,3 +16,7 @@ func run(scene: Node) -> void:
 		var item := ItemGenerator.generate(rng, number, ["normal", "magic", "rare"][i % 3])
 		stage.drops.append(StageDrop.new(stage.player_position + offsets[i], item))
 	stage.spawn_enemy(stage.player_position + Vector2(-300, 0))
+	if OS.get_environment("END") == "1":
+		for offset in [Vector2(250, 40), Vector2(-60, 260), Vector2(320, -200)]:
+			stage.spawn_enemy(stage.player_position + offset)
+		stage.time = stage.duration - 0.05

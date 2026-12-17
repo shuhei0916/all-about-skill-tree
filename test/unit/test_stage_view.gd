@@ -1,0 +1,68 @@
+extends GutTest
+
+var view: StageView
+var stage: Stage
+
+
+func before_each():
+	stage = Stage.new([], 1)
+	stage.spawning = false
+	view = autofree(StageView.new())
+	view.start(stage)
+	watch_signals(view)
+
+
+func _advance(seconds: float) -> void:
+	var t := 0.0
+	while t < seconds - 0.0001:
+		view._physics_process(0.1)
+		t += 0.1
+
+
+func test_クリアしても演出の間はfinishedを出さず演出が終わったら1回だけ出す():
+	stage.time = stage.duration - 0.05
+	_advance(0.1)
+	assert_eq(stage.state, Stage.State.CLEARED)
+	assert_signal_not_emitted(view, "finished")
+
+	_advance(StageView.END_DELAY - 0.3)
+	assert_signal_not_emitted(view, "finished")
+
+	_advance(0.5)
+	assert_signal_emit_count(view, "finished", 1)
+
+	_advance(1.0)
+	assert_signal_emit_count(view, "finished", 1)
+
+
+func test_力尽きたときも演出が終わってからfinishedを出す():
+	stage.player_hp = 1.0
+	var enemy := stage.spawn_enemy(stage.player_position)
+	_advance(0.1)
+	assert_eq(stage.state, Stage.State.FAILED)
+	assert_signal_not_emitted(view, "finished")
+
+	_advance(StageView.END_DELAY + 0.1)
+	assert_signal_emit_count(view, "finished", 1)
+
+
+func test_演出の間の見出しはクリアならステージクリア力尽きたなら力尽きた():
+	assert_eq(view.ending_text(), "")
+
+	stage.time = stage.duration - 0.05
+	_advance(0.1)
+
+	assert_eq(view.ending_text(), "ステージクリア！")
+
+
+func test_新しいステージを始めると演出の状態は戻る():
+	stage.time = stage.duration - 0.05
+	_advance(StageView.END_DELAY + 0.2)
+
+	var next := Stage.new([], 2, 2)
+	next.spawning = false
+	view.start(next)
+
+	assert_eq(view.ending_text(), "")
+	_advance(0.5)
+	assert_signal_emit_count(view, "finished", 1)

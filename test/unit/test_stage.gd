@@ -521,3 +521,24 @@ func test_クリアすると地面に残ったアイテムもすべて拾う():
 	assert_eq(stage.state, Stage.State.CLEARED)
 	assert_eq(stage.loot, [item])
 	assert_eq(stage.drops.size(), 0)
+
+
+func test_クリアすると画面上の敵と弾を消し撃破数とEXPには入れない():
+	var stage := _stage([NO_CRIT])
+	var enemy := _target(stage, Vector2(250, 0))
+	stage.step(stage.duration - 0.2, Vector2.ZERO)
+	# 飛んでいる途中の弾
+	stage.projectiles.append(StageProjectile.new(stage.player_position, Vector2.LEFT * Stage.PROJECTILE_SPEED))
+	stage.projectiles[-1].max_distance = 10000.0
+	var kills := stage.kills
+	var exp := stage.exp
+
+	stage.step(0.3, Vector2.ZERO)
+
+	assert_eq(stage.state, Stage.State.CLEARED)
+	assert_eq(stage.enemies.size(), 0)
+	assert_eq(stage.projectiles.size(), 0)
+	# 消えた敵は演出用に残す
+	assert_eq(stage.despawned, [enemy])
+	assert_eq(stage.kills, kills)
+	assert_eq(stage.exp, exp)

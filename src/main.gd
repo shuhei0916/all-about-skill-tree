@@ -352,9 +352,7 @@ func _start_stage() -> void:
 
 
 func _on_stage_finished(stage: Stage) -> void:
-	# 決着の瞬間が見えるよう、少し待ってからツリー画面に戻す
-	# 一時停止中は待ち時間も止める
-	await get_tree().create_timer(1.0, false).timeout
+	# 決着の演出（敵が消えて「ステージクリア！」が出る）は StageView が済ませてから finished を出す
 	_show_tree_screen()
 	if stage.state == Stage.State.CLEARED:
 		if StageRoute.is_last(stage.number):

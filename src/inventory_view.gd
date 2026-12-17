@@ -8,7 +8,8 @@ signal item_hovered(item: Item)
 ## 装備かインベントリの中身が変わった
 signal equipment_changed
 
-const CELL := 52.0
+## 1マスの大きさ。ツリー画面の左側（基準の横幅 1152 からステータス欄を除いた幅）に収まるようにする
+const CELL := 46.0
 ## 装備欄どうしの間
 const SLOT_GAP := 8.0
 ## 装備欄とマス目の間
@@ -219,8 +220,9 @@ func _draw() -> void:
 		_draw_item(item, item_rect(item), 0.35 if item == dragging_item() else 1.0)
 
 	if _dragging:
-		_draw_drop_target()
 		_draw_item(_held, Rect2(_cursor - _grab_offset, Vector2(_held.size) * CELL), 0.85)
+		# 掴んだアイテムに隠れないよう、置ける所の印は最後に重ねる
+		_draw_drop_target()
 
 
 ## ドラッグ中に、放したら入る所を緑（入らなければ赤）で示す。

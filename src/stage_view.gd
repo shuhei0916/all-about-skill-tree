@@ -1,6 +1,7 @@
 class_name StageView
 extends Control
 ## ステージを描画し、WASD／矢印キーの入力でプレイヤーを動かす。Brotato の戦闘画面を参考にする。
+## 決着したら（Brotato に倣い）敵を消して見出しを出し、END_DELAY 秒の演出のあとに finished を出す。演出の間も描画は続ける。
 ## アリーナは画面の高さいっぱいに拡大縮小して中央に描き、その上に HUD（左上の HP・EXP バー、上部のルートと残り時間）を重ねる。
 
 signal finished(stage: Stage)
@@ -33,6 +34,11 @@ const DAMAGE_NUMBER_LIFETIME := 0.7
 const DAMAGE_NUMBER_RISE := 36.0
 ## 地面の模様の数。アリーナの座標で一度だけ決める
 const GROUND_DECORATIONS := 130
+## 決着してから finished を出すまでの秒数と、そのうち消える敵の演出の秒数
+const END_DELAY := 1.5
+const DESPAWN_TIME := 0.4
+const COLOR_CLEAR := Color("ffe680")
+const COLOR_FAILED := Color("ff6b6b")
 
 var stage: Stage
 ## ステージ中のEXPを足したレベルを出すための、ステージ開始時のレベル
@@ -44,6 +50,9 @@ var _damage_numbers: Array[Dictionary] = []
 var _ground: Array[Dictionary] = []
 ## プレイヤーの目の向き（最後に動いた向き）
 var _facing := Vector2.RIGHT
+## 決着してからの秒数。まだ決着していなければ -1
+var _end_time := -1.0
+var _finished_emitted := false
 
 
 func _init() -> void:
@@ -57,6 +66,8 @@ func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
 	stage = p_stage
 	level = p_level if p_level != null else PlayerLevel.new()
 	_damage_numbers.clear()
+	_end_time = -1.0
+	_finished_emitted = false
 	_route_bar.current = stage.number
 	_route_bar.time_left = stage.duration
 	queue_redraw()
@@ -68,17 +79,30 @@ func stop() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if stage == null or stage.state != Stage.State.PLAYING:
+	if stage == null:
 		return
-	var direction := _input_direction()
-	if direction != Vector2.ZERO:
-		_facing = direction.normalized()
-	stage.step(delta, direction)
-	_route_bar.time_left = stage.duration - stage.time
+	if stage.state == Stage.State.PLAYING:
+		var direction := _input_direction()
+		if direction != Vector2.ZERO:
+			_facing = direction.normalized()
+		stage.step(delta, direction)
+		_route_bar.time_left = stage.duration - stage.time
+		if stage.state != Stage.State.PLAYING:
+			_end_time = 0.0
+	else:
+		_end_time += delta
+		if _end_time >= END_DELAY and not _finished_emitted:
+			_finished_emitted = true
+			finished.emit(stage)
 	_update_damage_numbers(delta)
 	queue_redraw()
-	if stage.state != Stage.State.PLAYING:
-		finished.emit(stage)
+
+
+## 決着後の演出で出す見出し。決着していなければ ""。
+func ending_text() -> String:
+	if stage == null or _end_time < 0.0:
+		return ""
+	return "ステージクリア！" if stage.state == Stage.State.CLEARED else "力尽きた…"
 
 
 func _update_damage_numbers(delta: float) -> void:
@@ -151,6 +175,7 @@ func _draw() -> void:
 		_draw_drop(drop, view_scale)
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
+	_draw_despawned(view_scale)
 	_draw_player(player, view_scale)
 	for projectile in stage.projectiles:
 		var tip := to_screen(projectile.position)
@@ -160,6 +185,7 @@ func _draw() -> void:
 		draw_circle(tip, Stage.PROJECTILE_RADIUS * view_scale, COLOR_PROJECTILE)
 	_draw_damage_numbers()
 	_draw_hud()
+	_draw_ending()
 
 
 func _draw_ground(view_scale: float) -> void:
@@ -246,6 +272,32 @@ func _draw_drop(drop: StageDrop, view_scale: float) -> void:
 	draw_rect(label, COLOR_LABEL_BACK)
 	draw_rect(label, color, false, 1.0)
 	draw_string(font, label.position + Vector2(4, text_size.y - 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+## クリアで消した敵。縮みながら薄くなり、白い輪が広がって消える。
+func _draw_despawned(view_scale: float) -> void:
+	if _end_time < 0.0 or _end_time >= DESPAWN_TIME:
+		return
+	var t := _end_time / DESPAWN_TIME
+	for enemy in stage.despawned:
+		var center := to_screen(enemy.position)
+		var radius := enemy.radius * view_scale
+		draw_circle(center, radius * (1.0 - t), Color(COLOR_ENEMY, 1.0 - t))
+		draw_arc(center, radius * (1.0 + t), 0.0, TAU, 24, Color(1, 1, 1, 0.8 * (1.0 - t)), 2.0)
+
+
+## 決着後の見出し。最初に少し大きく出てから落ち着く。
+func _draw_ending() -> void:
+	var text := ending_text()
+	if text == "":
+		return
+	var font := ThemeDB.fallback_font
+	var pop := 1.0 + 0.4 * maxf(0.0, 1.0 - _end_time / 0.2)
+	var font_size := roundi(64 * pop)
+	var color := COLOR_CLEAR if stage.state == Stage.State.CLEARED else COLOR_FAILED
+	var position := Vector2(0, size.y * 0.45 + font_size * 0.35)
+	draw_string_outline(font, position, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, 10, COLOR_OUTLINE)
+	draw_string(font, position, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, color)
 
 
 ## 当たった位置から浮き上がり、消える直前に薄くなる。クリティカルは黄色で大きく出す。

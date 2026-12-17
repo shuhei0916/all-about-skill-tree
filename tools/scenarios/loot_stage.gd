@@ -54,3 +54,25 @@ func run(scene: Node) -> void:
 		view._hovered = view.item_at(view.cell_center(cell))
 		view.queue_redraw()
 		scene._on_item_hovered(view._hovered)
+	if OS.get_environment("EQUIP_ALL") == "1":
+		# 装備できるものを、空いている装備欄にすべて装備する（スクショ用）
+		for item in scene._inventory.items.duplicate():
+			if scene._equipment.get_item(scene._equipment.default_slot(item)) == null:
+				scene._equipment.equip(item, scene._inventory)
+		scene._on_equipment_changed()
+		scene._inventory_view.queue_redraw()
+	if OS.has_environment("DRAG"):
+		# DRAG=x1,y1:x2,y2 で、マス (x1, y1) のアイテムを掴んでマス (x2, y2) まで動かしたところで止める（スクショ用）
+		var view: InventoryView = scene._inventory_view
+		await scene.get_tree().process_frame
+		var cells := OS.get_environment("DRAG").split(":")
+		var from := cells[0].split(",")
+		var to := cells[1].split(",")
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		press.position = view.cell_center(Vector2i(int(from[0]), int(from[1])))
+		view._gui_input(press)
+		var motion := InputEventMouseMotion.new()
+		motion.position = view.cell_center(Vector2i(int(to[0]), int(to[1])))
+		view._gui_input(motion)

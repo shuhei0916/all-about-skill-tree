@@ -63,6 +63,8 @@ var drop_chance := DROP_CHANCE
 var drops: Array[StageDrop] = []
 ## このステージで拾ったアイテム
 var loot: Array[Item] = []
+## クリアしたときに画面から消した敵（消える演出用）。倒したことにはしない
+var despawned: Array[StageEnemy] = []
 
 var _effects: Array
 var _on_hits: Array
@@ -117,7 +119,7 @@ func step(delta: float, move: Vector2) -> void:
 	if time >= duration - 0.0001:
 		time = duration
 		state = State.CLEARED
-		_pick_up_all()
+		_clear_field()
 		return
 	if spawning:
 		_spawn(delta)
@@ -270,8 +272,11 @@ func _pick_up() -> void:
 			loot.append(drop.item)
 
 
-## クリアしたときは、拾い忘れたアイテムもすべて拾う（Brotato の素材と同じ）。
-func _pick_up_all() -> void:
+## クリアしたときの後片付け。Brotato と同じく、画面上の敵と弾を消し、拾い忘れたアイテムもすべて拾う。
+func _clear_field() -> void:
+	despawned = enemies.duplicate()
+	enemies.clear()
+	projectiles.clear()
 	for drop in drops:
 		loot.append(drop.item)
 	drops.clear()
