@@ -17,19 +17,44 @@ const PROJECTILE_SPREAD := deg_to_rad(12.0)
 const ACTION_GAUGE := 100.0
 ## HPがこの割合以下なら low_hp の条件が成立する
 const LOW_HP_RATIO := 0.5
-## 盲目: 敵の接触ダメージが一定確率で外れる
+## 盲目: 敵はプレイヤーを見失ってうろつき、接触ダメージも一定確率で外れる。突進や射撃もしない
 const BLIND_MISS_CHANCE := 0.5
+## 盲目の敵がうろつく速さ（移動速度に対する割合）と、向きを変えるまでの秒数の範囲
+const BLIND_WANDER_SPEED := 0.6
+const BLIND_WANDER_TIME := Vector2(0.4, 1.0)
+## 毒: 毒の敵は弱って動きが鈍る（移動速度に対する割合）
+const POISON_SLOW := 0.6
 ## 毒: 付与時の攻撃力に対するこの割合のダメージを毎秒与える
 const POISON_DAMAGE_RATIO := 0.3
 ## 状態異常の持続時間（秒）。重ねがけすると持続時間が戻る。
 const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
-## 敵が湧く間隔（秒）。ステージの始めから終わりにかけて短くなる。
-## 逃げ回るだけの自動操縦でノードをランダムに振ると、5〜8ステージ以上もつ程度にしてある（2026-10-25 に調整）
-## 2026-12-16 に制限時間を20秒〜60秒にしたあとは、20本のツリーで中央値9・最小5ステージ目で力尽きる
-const SPAWN_INTERVAL_START := 3.0
-const SPAWN_INTERVAL_END := 1.2
+## 毎秒湧く敵の数。ステージの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）
+## 2026-12-18 に、逃げ回る自動操縦でノードをランダムに振る20本のツリーで、湧き方を変える前と同じ
+## 中央値5・最小3ステージ目で力尽きるように合わせた（1ステージ目は約11体、60秒のステージは約33体）
+const SPAWN_RATE_START := 0.12
+const SPAWN_RATE_END := 1.5
+## 敵どうしが重なったとき、重なりのうち1秒あたりに押し戻す割合（多少の重なりは残る）
+const SEPARATION_RATE := 10.0
+## 突進する敵: この距離まで近づくと溜め、溜めたあと一直線に突進し、しばらく突進しない
+const CHARGE_RANGE := 260.0
+const CHARGE_WINDUP := 0.6
+const CHARGE_SPEED := 480.0
+const CHARGE_DURATION := 0.45
+const CHARGE_COOLDOWN := 2.5
+## 弾を撃つ敵: プレイヤーとこの距離を保とうとし（前後 SHOOTER_BAND までは動かない）、一定間隔で撃つ
+const SHOOTER_DISTANCE := 280.0
+const SHOOTER_BAND := 40.0
+const SHOOT_INTERVAL := 2.2
+const ENEMY_PROJECTILE_SPEED := 260.0
+const ENEMY_PROJECTILE_RADIUS := 6.0
+const ENEMY_PROJECTILE_RANGE := 700.0
+## 突進する敵と弾を撃つ敵が出はじめるステージ
+const CHARGER_FROM := 4
+const SHOOTER_FROM := 6
+## 湧いた数と画面上の敵の数を記録する間隔（秒）。デバッグ表示のグラフに使う
+const HISTORY_INTERVAL := 0.25
 ## ステージが1つ進むごとに、敵のHPと攻撃力がこの割合だけ増える（1ステージ目が基準）
 const HP_GROWTH := 0.3
 const ATTACK_GROWTH := 0.25
@@ -54,6 +79,12 @@ var player_hp: float
 var player_max_hp: float
 var enemies: Array[StageEnemy] = []
 var projectiles: Array[StageProjectile] = []
+## 敵が撃った弾
+var enemy_projectiles: Array[StageProjectile] = []
+## このステージで湧いた敵の数
+var spawned := 0
+## 一定間隔で記録した {time, alive（画面上の敵の数）, spawned（それまでに湧いた数）}
+var history: Array[Dictionary] = []
 ## このステージで得たEXPと倒した敵の数
 var exp := 0
 var kills := 0
@@ -72,7 +103,9 @@ var _rng := RandomNumberGenerator.new()
 ## ドロップ用の乱数。戦闘の乱数とは分け、ドロップの有無で戦闘の結果が変わらないようにする
 var _loot_rng := RandomNumberGenerator.new()
 var _attack_gauge := 0.0
-var _spawn_timer := 0.0
+## 自動で湧かせた敵の数
+var _auto_spawned := 0
+var _next_history_time := HISTORY_INTERVAL
 ## EXP獲得量の倍率を掛けたときの、まだ exp に足していない端数
 var _exp_fraction := 0.0
 ## 表示用に記録した、弾が当たったときの位置・ダメージ・クリティカルかどうか。take_hits で取り出す
@@ -92,15 +125,39 @@ func _init(player_effects: Array, seed: int, p_number := 1) -> void:
 	player_hp = player_max_hp
 
 
-func spawn_enemy(position: Vector2) -> StageEnemy:
-	var enemy := StageEnemy.new(position)
+func spawn_enemy(position: Vector2, kind := "chaser") -> StageEnemy:
+	var enemy := StageEnemy.new(position, kind)
+	if kind == "shooter":
+		enemy.cooldown = SHOOT_INTERVAL
 	enemy.max_hp *= 1.0 + HP_GROWTH * (number - 1)
 	enemy.hp = enemy.max_hp
 	enemy.attack *= 1.0 + ATTACK_GROWTH * (number - 1)
 	# 後のステージほど倒せる数が減るので、1体あたりのEXPを増やしてレベルアップの頻度を保つ
 	enemy.exp = number
 	enemies.append(enemy)
+	spawned += 1
 	return enemy
+
+
+## ステージの番号ごとの、湧く敵の種類の重み。序盤は追いかけてくる敵だけで、中盤から突進と射撃の敵が加わり、だんだん増える
+static func kind_weights(p_number: int) -> Dictionary:
+	var weights := {"chaser": 1.0}
+	if p_number >= CHARGER_FROM:
+		weights["charger"] = 0.2 + 0.06 * (p_number - CHARGER_FROM)
+	if p_number >= SHOOTER_FROM:
+		weights["shooter"] = 0.2 + 0.06 * (p_number - SHOOTER_FROM)
+	return weights
+
+
+## 時刻 t の、毎秒湧く敵の数。
+func spawn_rate(t: float) -> float:
+	return SPAWN_RATE_START * pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration)
+
+
+## 時刻 t までに湧く予定の敵の数（spawn_rate を0から t まで積分したもの）。
+func expected_spawns(t: float) -> float:
+	var growth := log(SPAWN_RATE_END / SPAWN_RATE_START)
+	return SPAWN_RATE_START * duration / growth * (pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration) - 1.0)
 
 
 ## delta 秒だけ時間を進める。move はプレイヤーの移動方向。
@@ -117,6 +174,10 @@ func step(delta: float, move: Vector2) -> void:
 	_enemies_act(delta)
 	if state == State.FAILED:
 		return
+	_move_enemy_projectiles(delta)
+	if state == State.FAILED:
+		return
+	_record_history()
 	# 0.1 を足し続けたときの誤差で1回分ずれないよう、わずかな差は到達とみなす
 	if time >= duration - 0.0001:
 		time = duration
@@ -133,12 +194,30 @@ func _regenerate(delta: float) -> void:
 	player_hp = minf(player_hp + per_minute / 60.0 * delta, player_max_hp)
 
 
-func _spawn(delta: float) -> void:
-	_spawn_timer += delta
-	var interval := lerpf(SPAWN_INTERVAL_START, SPAWN_INTERVAL_END, clampf(time / duration, 0.0, 1.0))
-	if _spawn_timer >= interval:
-		_spawn_timer -= interval
-		spawn_enemy(_random_edge_position())
+## 予定の累計（四捨五入）に追いつくまで湧かせる。
+func _spawn(_delta: float) -> void:
+	while _auto_spawned < roundi(expected_spawns(time)):
+		_auto_spawned += 1
+		spawn_enemy(_random_edge_position(), _random_kind())
+
+
+func _random_kind() -> String:
+	var weights := kind_weights(number)
+	var total := 0.0
+	for w in weights.values():
+		total += w
+	var roll := _rng.randf() * total
+	for kind in weights:
+		roll -= weights[kind]
+		if roll < 0.0:
+			return kind
+	return "chaser"
+
+
+func _record_history() -> void:
+	while time >= _next_history_time - 0.0001:
+		history.append({"time": _next_history_time, "alive": enemies.size(), "spawned": spawned})
+		_next_history_time += HISTORY_INTERVAL
 
 
 ## アリーナの外周上のランダムな点。
@@ -242,10 +321,11 @@ func _hit(enemy: StageEnemy) -> void:
 
 
 ## 条件付き効果の判定に使う状況。敵の状態は、いま相手にしている敵で判定する。
+## 敵の弾のように、相手の敵がいないときは enemy を null にする。
 func _context(enemy: StageEnemy) -> Dictionary:
 	return {
-		"enemy_blinded": enemy.statuses.has("blind"),
-		"enemy_poisoned": enemy.statuses.has("poison"),
+		"enemy_blinded": enemy != null and enemy.statuses.has("blind"),
+		"enemy_poisoned": enemy != null and enemy.statuses.has("poison"),
 		"low_hp": player_hp <= player_max_hp * LOW_HP_RATIO,
 	}
 
@@ -284,6 +364,7 @@ func _clear_field() -> void:
 	despawned = enemies.duplicate()
 	enemies.clear()
 	projectiles.clear()
+	enemy_projectiles.clear()
 	for drop in drops:
 		loot.append(drop.item)
 	drops.clear()
@@ -332,22 +413,134 @@ func _enemies_act(delta: float) -> void:
 			enemy.statuses[status] -= delta
 			if enemy.statuses[status] <= 0.0:
 				enemy.statuses.erase(status)
-		enemy.position = enemy.position.move_toward(player_position, enemy.move_speed * delta)
+		_move_enemy(enemy, delta)
 		enemy.contact_cooldown = maxf(enemy.contact_cooldown - delta, 0.0)
-		if enemy.contact_cooldown <= 0.0 and _touches_player(enemy):
+		if enemy.attack > 0.0 and enemy.contact_cooldown <= 0.0 and _touches_player(enemy):
 			enemy.contact_cooldown = CONTACT_COOLDOWN
 			if enemy.statuses.has("blind") and _rng.randf() < BLIND_MISS_CHANCE:
 				continue
-			var stats := Stats.calculate(_effects, _context(enemy))
-			if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < stats["dodge"]:
-				continue
-			player_hp -= _damage(enemy.attack, stats["defense"])
-			_events.append("hurt")
-			if player_hp <= 0.0:
-				player_hp = 0.0
-				state = State.FAILED
-				_events.append("fail")
+			_hurt_player(enemy.attack, _context(enemy))
+			if state == State.FAILED:
 				return
+	_separate_enemies(delta)
+
+
+## 種類と状態異常に応じて敵を動かす。
+func _move_enemy(enemy: StageEnemy, delta: float) -> void:
+	var speed := enemy.move_speed * (POISON_SLOW if enemy.statuses.has("poison") else 1.0)
+	enemy.cooldown = maxf(enemy.cooldown - delta, 0.0)
+	if enemy.statuses.has("blind"):
+		# 見失ったので、溜めていた突進もやめる
+		enemy.action = ""
+		_wander(enemy, speed * BLIND_WANDER_SPEED, delta)
+		return
+	match enemy.kind:
+		"charger":
+			_act_charger(enemy, speed, delta)
+		"shooter":
+			_act_shooter(enemy, speed, delta)
+		_:
+			enemy.position = enemy.position.move_toward(player_position, speed * delta)
+
+
+## 盲目の敵は、ときどき向きを変えながらでたらめな方向に歩く。
+func _wander(enemy: StageEnemy, speed: float, delta: float) -> void:
+	enemy.wander_timer -= delta
+	if enemy.wander_timer <= 0.0:
+		enemy.wander_direction = Vector2.from_angle(_rng.randf() * TAU)
+		enemy.wander_timer = _rng.randf_range(BLIND_WANDER_TIME.x, BLIND_WANDER_TIME.y)
+	enemy.position = _clamp_to_arena(enemy.position + enemy.wander_direction * speed * delta, enemy.radius)
+
+
+func _act_charger(enemy: StageEnemy, speed: float, delta: float) -> void:
+	if enemy.action == "":
+		if enemy.cooldown <= 0.0 and enemy.position.distance_to(player_position) <= CHARGE_RANGE:
+			enemy.action = "windup"
+			enemy.action_timer = CHARGE_WINDUP
+			enemy.dash_direction = enemy.position.direction_to(player_position)
+			_events.append("charge")
+		else:
+			enemy.position = enemy.position.move_toward(player_position, speed * delta)
+		return
+	if enemy.action == "windup":
+		enemy.action_timer -= delta
+		if enemy.action_timer > 0.0001:
+			return
+		# 溜め終わったフレームから突進する
+		enemy.action = "dash"
+		enemy.action_timer = CHARGE_DURATION
+	enemy.position = _clamp_to_arena(enemy.position + enemy.dash_direction * CHARGE_SPEED * delta, enemy.radius)
+	enemy.action_timer -= delta
+	if enemy.action_timer <= 0.0001:
+		enemy.action = ""
+		enemy.cooldown = CHARGE_COOLDOWN
+
+
+func _act_shooter(enemy: StageEnemy, speed: float, delta: float) -> void:
+	var distance := enemy.position.distance_to(player_position)
+	if distance > SHOOTER_DISTANCE + SHOOTER_BAND:
+		enemy.position = enemy.position.move_toward(player_position, speed * delta)
+	elif distance < SHOOTER_DISTANCE - SHOOTER_BAND:
+		var away := player_position.direction_to(enemy.position)
+		if away == Vector2.ZERO:
+			away = Vector2.LEFT
+		enemy.position = _clamp_to_arena(enemy.position + away * speed * delta, enemy.radius)
+	if enemy.cooldown <= 0.0 and distance <= SHOOTER_DISTANCE + SHOOTER_BAND * 2.0:
+		enemy.cooldown = SHOOT_INTERVAL
+		var projectile := StageProjectile.new(enemy.position, enemy.position.direction_to(player_position) * ENEMY_PROJECTILE_SPEED)
+		projectile.max_distance = ENEMY_PROJECTILE_RANGE
+		projectile.damage = enemy.attack
+		enemy_projectiles.append(projectile)
+		_events.append("enemy_shoot")
+
+
+func _move_enemy_projectiles(delta: float) -> void:
+	for projectile in enemy_projectiles.duplicate():
+		projectile.position += projectile.velocity * delta
+		projectile.traveled += projectile.velocity.length() * delta
+		if projectile.position.distance_to(player_position) <= PLAYER_RADIUS + ENEMY_PROJECTILE_RADIUS:
+			enemy_projectiles.erase(projectile)
+			_hurt_player(projectile.damage, _context(null))
+			if state == State.FAILED:
+				return
+		elif projectile.traveled >= projectile.max_distance:
+			enemy_projectiles.erase(projectile)
+
+
+## 敵の攻撃をプレイヤーに当てる。回避率の確率で避ける。
+func _hurt_player(attack: float, context: Dictionary) -> void:
+	var stats := Stats.calculate(_effects, context)
+	if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < stats["dodge"]:
+		return
+	player_hp -= _damage(attack, stats["defense"])
+	_events.append("hurt")
+	if player_hp <= 0.0:
+		player_hp = 0.0
+		state = State.FAILED
+		_events.append("fail")
+
+
+## 重なった敵どうしを押し離す。一度に全部は戻さないので、群れると多少は重なる。
+func _separate_enemies(delta: float) -> void:
+	var ratio := minf(SEPARATION_RATE * delta, 1.0)
+	for i in enemies.size():
+		var a := enemies[i]
+		for j in range(i + 1, enemies.size()):
+			var b := enemies[j]
+			var offset := b.position - a.position
+			var reach := a.radius + b.radius
+			var distance := offset.length()
+			if distance >= reach:
+				continue
+			# まったく同じ位置なら、組み合わせごとに決まった向きに離す
+			var direction := offset / distance if distance > 0.001 else Vector2.from_angle(i * 2.4 + j)
+			var push := direction * (reach - distance) * ratio / 2.0
+			a.position = _clamp_to_arena(a.position - push, a.radius)
+			b.position = _clamp_to_arena(b.position + push, b.radius)
+
+
+func _clamp_to_arena(position: Vector2, radius: float) -> Vector2:
+	return position.clamp(Vector2.ONE * radius, ARENA_SIZE - Vector2.ONE * radius)
 
 
 func _touches_player(enemy: StageEnemy) -> bool:
