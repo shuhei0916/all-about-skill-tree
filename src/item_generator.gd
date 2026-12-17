@@ -3,49 +3,85 @@ extends RefCounted
 ## アイテムを乱数で作る。PoE2 に倣い、ベースとレアリティを決めてから接辞を付ける。
 ## 接辞の段階（ティア）は、アイテムレベル以下のものから等しい確率で選ぶ。
 
-## 武器のベース。level はこのアイテムレベルから出る、size はインベントリで使うマス（横×縦）
+## アイテムのベース。slot はどの装備欄に入るか（weapon / armor / ring）、level はこのアイテムレベルから出る、
+## size はインベントリで使うマス（横×縦）
 const BASES := [
-	{"id": "short_bow", "name": "短弓", "level": 1, "size": Vector2i(2, 3),
+	{"id": "short_bow", "name": "短弓", "slot": "weapon", "level": 1, "size": Vector2i(2, 3),
 		"implicits": [{"type": "flat", "stat": "range", "value": 60}]},
-	{"id": "wand", "name": "ワンド", "level": 1, "size": Vector2i(1, 3),
+	{"id": "wand", "name": "ワンド", "slot": "weapon", "level": 1, "size": Vector2i(1, 3),
 		"implicits": [{"type": "increased", "stat": "speed", "value": 15}]},
-	{"id": "crossbow", "name": "クロスボウ", "level": 3, "size": Vector2i(2, 3),
+	{"id": "crossbow", "name": "クロスボウ", "slot": "weapon", "level": 3, "size": Vector2i(2, 3),
 		"implicits": [{"type": "flat", "stat": "attack", "value": 6}, {"type": "flat", "stat": "pierce", "value": 1},
 			{"type": "more", "stat": "speed", "value": -25}]},
-	{"id": "throwing_knives", "name": "投げナイフ", "level": 4, "size": Vector2i(1, 2),
+	{"id": "throwing_knives", "name": "投げナイフ", "slot": "weapon", "level": 4, "size": Vector2i(1, 2),
 		"implicits": [{"type": "flat", "stat": "projectile_count", "value": 1}, {"type": "more", "stat": "attack", "value": -30}]},
-	{"id": "long_bow", "name": "長弓", "level": 6, "size": Vector2i(2, 4),
+	{"id": "long_bow", "name": "長弓", "slot": "weapon", "level": 6, "size": Vector2i(2, 4),
 		"implicits": [{"type": "flat", "stat": "attack", "value": 3}, {"type": "flat", "stat": "range", "value": 120}]},
+	{"id": "leather_armor", "name": "革の鎧", "slot": "armor", "level": 1, "size": Vector2i(2, 3),
+		"implicits": [{"type": "flat", "stat": "defense", "value": 8}]},
+	{"id": "robe", "name": "ローブ", "slot": "armor", "level": 2, "size": Vector2i(2, 3),
+		"implicits": [{"type": "flat", "stat": "dodge", "value": 8}]},
+	{"id": "chainmail", "name": "鎖帷子", "slot": "armor", "level": 4, "size": Vector2i(2, 3),
+		"implicits": [{"type": "flat", "stat": "defense", "value": 20}, {"type": "more", "stat": "move_speed", "value": -10}]},
+	{"id": "iron_ring", "name": "鉄の指輪", "slot": "ring", "level": 1, "size": Vector2i(1, 1),
+		"implicits": [{"type": "flat", "stat": "hp", "value": 10}]},
+	{"id": "ruby_ring", "name": "紅玉の指輪", "slot": "ring", "level": 1, "size": Vector2i(1, 1),
+		"implicits": [{"type": "flat", "stat": "attack", "value": 2}]},
+	{"id": "gold_ring", "name": "金の指輪", "slot": "ring", "level": 3, "size": Vector2i(1, 1),
+		"implicits": [{"type": "increased", "stat": "exp_gain", "value": 10}]},
 ]
 
-## 接辞。type が on_hit のものは apply の状態異常を、値の確率（%）で付与する。
+## 接辞。slots はその接辞が付く装備欄の種類。type が on_hit のものは apply の状態異常を、値の確率（%）で付与する。
 ## プレフィックスの名前は形容詞、サフィックスの名前は「〜の」で、名前は「サフィックス＋プレフィックス＋ベース名」になる
 const AFFIXES := [
-	{"id": "attack_flat", "kind": "prefix", "type": "flat", "stat": "attack", "tiers": [
+	{"id": "attack_flat", "kind": "prefix", "slots": ["weapon", "ring"], "type": "flat", "stat": "attack", "tiers": [
 		{"level": 1, "name": "鋭い", "min": 1, "max": 3},
 		{"level": 4, "name": "研ぎ澄まされた", "min": 4, "max": 6},
 		{"level": 7, "name": "残忍な", "min": 7, "max": 10}]},
-	{"id": "attack_increased", "kind": "prefix", "type": "increased", "stat": "attack", "tiers": [
+	{"id": "attack_increased", "kind": "prefix", "slots": ["weapon"], "type": "increased", "stat": "attack", "tiers": [
 		{"level": 1, "name": "重い", "min": 10, "max": 19},
 		{"level": 4, "name": "強烈な", "min": 20, "max": 34},
 		{"level": 7, "name": "破壊的な", "min": 35, "max": 50}]},
-	{"id": "range_flat", "kind": "prefix", "type": "flat", "stat": "range", "tiers": [
+	{"id": "range_flat", "kind": "prefix", "slots": ["weapon"], "type": "flat", "stat": "range", "tiers": [
 		{"level": 1, "name": "遠目の利く", "min": 20, "max": 40},
 		{"level": 5, "name": "鷹の目の", "min": 50, "max": 80}]},
-	{"id": "speed_increased", "kind": "suffix", "type": "increased", "stat": "speed", "tiers": [
+	{"id": "hp_flat", "kind": "prefix", "slots": ["armor", "ring"], "type": "flat", "stat": "hp", "tiers": [
+		{"level": 1, "name": "頑丈な", "min": 10, "max": 20},
+		{"level": 4, "name": "堅牢な", "min": 25, "max": 40},
+		{"level": 7, "name": "壮健な", "min": 45, "max": 60}]},
+	{"id": "defense_flat", "kind": "prefix", "slots": ["armor"], "type": "flat", "stat": "defense", "tiers": [
+		{"level": 1, "name": "硬い", "min": 5, "max": 10},
+		{"level": 4, "name": "堅固な", "min": 12, "max": 20},
+		{"level": 7, "name": "金剛の", "min": 22, "max": 32}]},
+	{"id": "defense_increased", "kind": "prefix", "slots": ["armor"], "type": "increased", "stat": "defense", "tiers": [
+		{"level": 1, "name": "補強された", "min": 10, "max": 20},
+		{"level": 5, "name": "鍛え上げられた", "min": 25, "max": 40}]},
+	{"id": "speed_increased", "kind": "suffix", "slots": ["weapon"], "type": "increased", "stat": "speed", "tiers": [
 		{"level": 1, "name": "疾風の", "min": 5, "max": 9},
 		{"level": 4, "name": "迅雷の", "min": 10, "max": 15},
 		{"level": 7, "name": "神速の", "min": 16, "max": 22}]},
-	{"id": "crit_chance_flat", "kind": "suffix", "type": "flat", "stat": "crit_chance", "tiers": [
+	{"id": "crit_chance_flat", "kind": "suffix", "slots": ["weapon", "ring"], "type": "flat", "stat": "crit_chance", "tiers": [
 		{"level": 1, "name": "急所の", "min": 1, "max": 2},
 		{"level": 5, "name": "慧眼の", "min": 3, "max": 4}]},
-	{"id": "crit_damage_flat", "kind": "suffix", "type": "flat", "stat": "crit_damage", "tiers": [
+	{"id": "crit_damage_flat", "kind": "suffix", "slots": ["weapon"], "type": "flat", "stat": "crit_damage", "tiers": [
 		{"level": 2, "name": "痛打の", "min": 10, "max": 20},
 		{"level": 6, "name": "惨劇の", "min": 25, "max": 40}]},
-	{"id": "pierce_flat", "kind": "suffix", "type": "flat", "stat": "pierce", "tiers": [
+	{"id": "pierce_flat", "kind": "suffix", "slots": ["weapon"], "type": "flat", "stat": "pierce", "tiers": [
 		{"level": 5, "name": "貫きの", "min": 1, "max": 1}]},
-	{"id": "poison_on_hit", "kind": "suffix", "type": "on_hit", "apply": "poison", "tiers": [
+	{"id": "poison_on_hit", "kind": "suffix", "slots": ["weapon"], "type": "on_hit", "apply": "poison", "tiers": [
 		{"level": 3, "name": "毒蛇の", "min": 10, "max": 20}]},
+	{"id": "dodge_flat", "kind": "suffix", "slots": ["armor", "ring"], "type": "flat", "stat": "dodge", "tiers": [
+		{"level": 1, "name": "猫の", "min": 2, "max": 4},
+		{"level": 5, "name": "影の", "min": 5, "max": 8}]},
+	{"id": "hp_regen_flat", "kind": "suffix", "slots": ["armor", "ring"], "type": "flat", "stat": "hp_regen", "tiers": [
+		{"level": 1, "name": "再生の", "min": 20, "max": 40},
+		{"level": 5, "name": "治癒の", "min": 50, "max": 80}]},
+	{"id": "move_speed_increased", "kind": "suffix", "slots": ["armor", "ring"], "type": "increased", "stat": "move_speed", "tiers": [
+		{"level": 1, "name": "旅人の", "min": 3, "max": 6},
+		{"level": 5, "name": "韋駄天の", "min": 8, "max": 12}]},
+	{"id": "exp_gain_increased", "kind": "suffix", "slots": ["ring"], "type": "increased", "stat": "exp_gain", "tiers": [
+		{"level": 1, "name": "学びの", "min": 5, "max": 10},
+		{"level": 5, "name": "賢者の", "min": 12, "max": 20}]},
 ]
 
 ## レアリティを指定しないときの出やすさ
@@ -66,9 +102,17 @@ static func generate(rng: RandomNumberGenerator, item_level: int, rarity := "") 
 	var item := Item.new()
 	item.item_level = item_level
 	item.rarity = rarity if rarity != "" else _pick_weighted(rng, RARITY_WEIGHTS)
+	# 先に装備欄の種類を等しい確率で選んでから、そのベースを選ぶ（ベースの数で出やすさが偏らないように）
 	var bases := BASES.filter(func(b: Dictionary): return b["level"] <= item_level)
+	var slots: Array = []
+	for b in bases:
+		if not slots.has(b["slot"]):
+			slots.append(b["slot"])
+	var slot: String = slots[rng.randi_range(0, slots.size() - 1)]
+	bases = bases.filter(func(b: Dictionary): return b["slot"] == slot)
 	var base: Dictionary = bases[rng.randi_range(0, bases.size() - 1)]
 	item.base_id = base["id"]
+	item.slot = slot
 	item.base_name = base["name"]
 	item.size = base["size"]
 	item.implicits = base["implicits"].duplicate(true)
@@ -106,9 +150,10 @@ static func _add_affixes(item: Item, rng: RandomNumberGenerator) -> void:
 	var target := rng.randi_range(rule["min"], rule["max"])
 	var counts := {"prefix": 0, "suffix": 0}
 	for i in target:
-		# まだ付けられる接辞（種類の上限に達しておらず、同じものが付いておらず、出る段階がある）
+		# まだ付けられる接辞（そのスロットに付き、種類の上限に達しておらず、同じものが付いておらず、出る段階がある）
 		var candidates := AFFIXES.filter(func(a: Dictionary):
-			return counts[a["kind"]] < rule["per_kind"] \
+			return a["slots"].has(item.slot) \
+				and counts[a["kind"]] < rule["per_kind"] \
 				and not item.affixes.any(func(x: Dictionary): return x["id"] == a["id"]) \
 				and not _tiers_for(a, item.item_level).is_empty())
 		if candidates.is_empty():

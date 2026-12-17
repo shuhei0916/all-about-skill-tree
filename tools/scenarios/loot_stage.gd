@@ -31,8 +31,14 @@ func run(scene: Node) -> void:
 		event.pressed = true
 		event.position = view.cell_center(Vector2i(0, 0))
 		view._gui_input(event)
+		var release := event.duplicate()
+		release.pressed = false
+		view._gui_input(release)
 		var after: Dictionary = scene._allocation.stats()
-		print("[scenario] 装備: %s" % scene._equipment.weapon.display_name())
+		for slot in Equipment.SLOTS:
+			var equipped: Item = scene._equipment.get_item(slot)
+			if equipped != null:
+				print("[scenario] 装備（%s）: %s" % [slot, equipped.display_name()])
 		for stat in Stats.NAMES:
 			if roundi(before[stat]) != roundi(after[stat]):
 				print("[scenario]   %s %s → %s" % [Stats.LABELS[stat], before[stat], after[stat]])

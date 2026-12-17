@@ -12,18 +12,38 @@ func before_each():
 	view.show_items(inventory, equipment)
 
 
-func _item(size: Vector2i) -> Item:
+func _item(size: Vector2i, slot := "weapon") -> Item:
 	var item := Item.new()
 	item.size = size
+	item.slot = slot
 	return item
 
 
-func _click(position: Vector2) -> void:
+func _button(position: Vector2, pressed: bool) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = true
+	event.pressed = pressed
 	event.position = position
 	view._gui_input(event)
+
+
+func _move(position: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = position
+	view._gui_input(event)
+
+
+func _click(position: Vector2) -> void:
+	_button(position, true)
+	_button(position, false)
+
+
+## from で押して to まで動かして離す。
+func _drag(from: Vector2, to: Vector2) -> void:
+	_button(from, true)
+	_move(from.lerp(to, 0.5))
+	_move(to)
+	_button(to, false)
 
 
 func test_マスの位置からインベントリのアイテムを引ける():
@@ -34,12 +54,29 @@ func test_マスの位置からインベントリのアイテムを引ける():
 	assert_null(view.item_at(view.cell_center(Vector2i(5, 3))))
 
 
-func test_装備欄の位置から装備中の武器を引ける():
+func test_装備欄の位置から装備中のアイテムを引ける():
 	var bow := _item(Vector2i(2, 3))
+	var ring := _item(Vector2i.ONE, "ring")
 	inventory.add(bow)
+	inventory.add(ring)
 	equipment.equip(bow, inventory)
+	equipment.equip(ring, inventory, "ring2")
 
-	assert_eq(view.item_at(view.weapon_slot_rect().get_center()), bow)
+	assert_eq(view.item_at(view.slot_rect("weapon").get_center()), bow)
+	assert_eq(view.item_at(view.slot_rect("ring2").get_center()), ring)
+	assert_null(view.item_at(view.slot_rect("ring1").get_center()))
+	assert_eq(view.slot_at(view.slot_rect("armor").get_center()), "armor")
+
+
+func test_装備欄どうしは重ならずマス目とも重ならない():
+	var rects: Array[Rect2] = []
+	for slot in Equipment.SLOTS:
+		rects.append(view.slot_rect(slot))
+	rects.append(Rect2(view.cell_center(Vector2i.ZERO) - Vector2.ONE * InventoryView.CELL / 2.0,
+		Vector2(inventory.columns, inventory.rows) * InventoryView.CELL))
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			assert_false(rects[i].intersects(rects[j]), "%d と %d が重なる" % [i, j])
 
 
 func test_インベントリのアイテムをクリックすると装備する():
@@ -49,7 +86,7 @@ func test_インベントリのアイテムをクリックすると装備する(
 
 	_click(view.cell_center(Vector2i(0, 0)))
 
-	assert_eq(equipment.weapon, bow)
+	assert_eq(equipment.get_item("weapon"), bow)
 	assert_signal_emitted(view, "equipment_changed")
 
 
@@ -59,9 +96,9 @@ func test_装備欄をクリックすると外す():
 	equipment.equip(bow, inventory)
 	watch_signals(view)
 
-	_click(view.weapon_slot_rect().get_center())
+	_click(view.slot_rect("weapon").get_center())
 
-	assert_null(equipment.weapon)
+	assert_null(equipment.get_item("weapon"))
 	assert_true(inventory.items.has(bow))
 	assert_signal_emitted(view, "equipment_changed")
 
@@ -72,3 +109,88 @@ func test_何もない所をクリックしても何も起きない():
 	_click(view.cell_center(Vector2i(6, 2)))
 
 	assert_signal_not_emitted(view, "equipment_changed")
+
+
+func test_ドラッグしてマス目の中の別の所へ動かせる():
+	var bow := _item(Vector2i(2, 3))
+	inventory.add(bow)
+
+	# 左上のマスを掴んで、左上が (5, 1) に来るように動かす
+	_drag(view.cell_center(Vector2i(0, 0)), view.cell_center(Vector2i(5, 1)))
+
+	assert_eq(inventory.position_of(bow), Vector2i(5, 1))
+	assert_null(equipment.get_item("weapon"))
+
+
+func test_掴んだ位置を保ったまま動かす():
+	var bow := _item(Vector2i(2, 3))
+	inventory.add(bow)
+
+	# 右下のマス (1, 2) を掴んで (6, 4) で離すと、左上は (5, 2)
+	_drag(view.cell_center(Vector2i(1, 2)), view.cell_center(Vector2i(6, 4)))
+
+	assert_eq(inventory.position_of(bow), Vector2i(5, 2))
+
+
+func test_置けない所へドラッグしても元のまま():
+	var bow := _item(Vector2i(2, 3))
+	var other := _item(Vector2i(1, 1))
+	inventory.add(bow)
+	inventory.place(other, Vector2i(6, 1))
+
+	_drag(view.cell_center(Vector2i(0, 0)), view.cell_center(Vector2i(5, 1)))
+	assert_eq(inventory.position_of(bow), Vector2i(0, 0))
+
+	# マス目からはみ出す所も同じ
+	_drag(view.cell_center(Vector2i(0, 0)), view.cell_center(Vector2i(11, 4)))
+	assert_eq(inventory.position_of(bow), Vector2i(0, 0))
+
+
+func test_装備欄へドラッグすると装備する():
+	var ring := _item(Vector2i.ONE, "ring")
+	inventory.add(ring)
+	watch_signals(view)
+
+	_drag(view.cell_center(Vector2i(0, 0)), view.slot_rect("ring2").get_center())
+
+	assert_eq(equipment.get_item("ring2"), ring)
+	assert_signal_emitted(view, "equipment_changed")
+
+
+func test_合わない装備欄へドラッグしても装備しない():
+	var ring := _item(Vector2i.ONE, "ring")
+	inventory.add(ring)
+
+	_drag(view.cell_center(Vector2i(0, 0)), view.slot_rect("weapon").get_center())
+
+	assert_null(equipment.get_item("weapon"))
+	assert_eq(inventory.position_of(ring), Vector2i(0, 0))
+
+
+func test_装備欄からマス目へドラッグすると外してそこに置く():
+	var bow := _item(Vector2i(2, 3))
+	inventory.add(bow)
+	equipment.equip(bow, inventory)
+	watch_signals(view)
+
+	# 装備欄では中央に描くので、中央を掴むと左上までのずれは (1, 1.5) マス分。
+	# (3, 0) を左上にするには、(3, 1) のマスの中央から半マス右で離す
+	var grab: Vector2 = view.slot_rect("weapon").get_center()
+	var drop: Vector2 = view.cell_center(Vector2i(3, 1)) + Vector2(InventoryView.CELL / 2.0, 0)
+	_drag(grab, drop)
+
+	assert_null(equipment.get_item("weapon"))
+	assert_eq(inventory.position_of(bow), Vector2i(3, 0))
+	assert_signal_emitted(view, "equipment_changed")
+
+
+func test_ドラッグ中は掴んだアイテムを覚えていて離すと放す():
+	var bow := _item(Vector2i(2, 3))
+	inventory.add(bow)
+
+	_button(view.cell_center(Vector2i(0, 0)), true)
+	_move(view.cell_center(Vector2i(3, 0)))
+	assert_eq(view.dragging_item(), bow)
+
+	_button(view.cell_center(Vector2i(3, 0)), false)
+	assert_null(view.dragging_item())

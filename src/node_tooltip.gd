@@ -55,12 +55,13 @@ func show_item(item: Item, allocation: SkillAllocation, equipment: Equipment) ->
 	if not item.affixes.is_empty():
 		lines.append("――――――――")
 		lines.append(Stats.describe(item.affixes.map(func(a: Dictionary): return a["effect"])))
-	if equipment.weapon == item:
+	if equipment.slot_of(item) != "":
 		lines.append("装備中")
 	else:
-		# 今の武器と入れ替えたときの変化
+		# 入るスロットのアイテムと入れ替えたときの変化（指輪は空いている指輪欄に入る）
 		lines.append("装備すると:")
-		lines.append_array(_changes(allocation.stats(), Stats.calculate(allocation.unlocked_effects() + item.effects())))
+		lines.append_array(_changes(allocation.stats(),
+			Stats.calculate(allocation.unlocked_effects() + equipment.effects_if_equipped(item))))
 	_show_text("\n".join(lines))
 
 

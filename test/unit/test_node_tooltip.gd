@@ -144,3 +144,23 @@ func test_装備中の武器には装備中と表示する():
 
 	assert_string_contains(tooltip.text, "装備中")
 	assert_false(tooltip.text.contains("装備すると"))
+
+
+func test_指輪は空いている指輪欄に入れたときの変化を表示する():
+	var inventory := Inventory.new()
+	var equipment := Equipment.new()
+	var ring := Item.new()
+	ring.slot = "ring"
+	ring.base_name = "紅玉の指輪"
+	ring.implicits = [{"type": "flat", "stat": "attack", "value": 2}]
+	inventory.add(ring)
+	equipment.equip(ring, inventory)
+	allocation.extra_effects = equipment.effects()
+	var new_ring := Item.new()
+	new_ring.slot = "ring"
+	new_ring.implicits = [{"type": "flat", "stat": "attack", "value": 3}]
+
+	tooltip.show_item(new_ring, allocation, equipment)
+
+	# 1つ目の指輪はそのままで、2つ目の指輪欄に入る
+	assert_string_contains(tooltip.text, "攻撃力 12 → 15")

@@ -137,3 +137,22 @@ func test_生成したアイテムの効果はスキルツリーと同じ語彙�
 			{"id": 1, "parent": 0, "kind": "small", "effects": item.effects()},
 		]})
 		assert_not_null(tree, "\n".join(serializer.errors))
+
+
+func test_アイテムのスロットはベースで決まり防具と指輪も出る():
+	var slots := {}
+	for seed in 200:
+		var item := ItemGenerator.generate(_rng(seed), 10)
+		assert_eq(item.slot, ItemGenerator.find_base(item.base_id)["slot"])
+		slots[item.slot] = true
+	assert_eq(slots.keys().size(), 3)
+	assert_true(slots.has("armor"))
+	assert_true(slots.has("ring"))
+
+
+func test_接辞はそのスロットに付くものだけが付く():
+	for seed in 300:
+		var item := ItemGenerator.generate(_rng(seed), 10, "rare")
+		for affix in item.affixes:
+			assert_true(ItemGenerator.find_affix(affix["id"])["slots"].has(item.slot),
+				"%s が %s に付いた" % [affix["id"], item.slot])

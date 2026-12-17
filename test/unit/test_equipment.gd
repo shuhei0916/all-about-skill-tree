@@ -9,21 +9,84 @@ func before_each():
 	equipment = Equipment.new()
 
 
-func _weapon(size: Vector2i, attack := 1) -> Item:
+func _item(slot: String, size: Vector2i, attack := 1) -> Item:
 	var item := Item.new()
+	item.slot = slot
 	item.size = size
 	item.implicits = [{"type": "flat", "stat": "attack", "value": attack}]
 	return item
 
 
-func test_インベントリの武器を装備するとインベントリから消えて装備欄に入る():
+func _weapon(size: Vector2i, attack := 1) -> Item:
+	return _item("weapon", size, attack)
+
+
+func _ring(attack := 1) -> Item:
+	return _item("ring", Vector2i.ONE, attack)
+
+
+func test_インベントリの武器を装備するとインベントリから消えて武器欄に入る():
 	var bow := _weapon(Vector2i(2, 3))
 	inventory.add(bow)
 
 	assert_true(equipment.equip(bow, inventory))
 
-	assert_eq(equipment.weapon, bow)
+	assert_eq(equipment.get_item("weapon"), bow)
+	assert_eq(equipment.slot_of(bow), "weapon")
 	assert_false(inventory.items.has(bow))
+
+
+func test_防具は防具欄に入る():
+	var armor := _item("armor", Vector2i(2, 3))
+	inventory.add(armor)
+
+	equipment.equip(armor, inventory)
+
+	assert_eq(equipment.get_item("armor"), armor)
+	assert_null(equipment.get_item("weapon"))
+
+
+func test_指輪は空いている指輪欄に入り両方埋まっていれば1つ目と入れ替える():
+	var a := _ring()
+	var b := _ring()
+	var c := _ring()
+	for ring in [a, b, c]:
+		inventory.add(ring)
+
+	equipment.equip(a, inventory)
+	equipment.equip(b, inventory)
+	assert_eq(equipment.get_item("ring1"), a)
+	assert_eq(equipment.get_item("ring2"), b)
+
+	equipment.equip(c, inventory)
+	assert_eq(equipment.get_item("ring1"), c)
+	assert_true(inventory.items.has(a))
+
+
+func test_スロットを指定して装備でき合わないスロットには入らない():
+	var a := _ring()
+	inventory.add(a)
+
+	assert_false(equipment.equip(a, inventory, "weapon"))
+	assert_true(inventory.items.has(a))
+
+	assert_true(equipment.equip(a, inventory, "ring2"))
+	assert_eq(equipment.get_item("ring2"), a)
+	assert_null(equipment.get_item("ring1"))
+
+
+func test_指輪1の指輪を指輪2に動かすと入れ替わる():
+	var a := _ring()
+	var b := _ring()
+	inventory.add(a)
+	inventory.add(b)
+	equipment.equip(a, inventory, "ring1")
+	equipment.equip(b, inventory, "ring2")
+
+	assert_true(equipment.equip(a, inventory, "ring2"))
+
+	assert_eq(equipment.get_item("ring1"), b)
+	assert_eq(equipment.get_item("ring2"), a)
 
 
 func test_装備していれば入れ替え外した武器は装備した武器のあった所に戻る():
@@ -35,7 +98,7 @@ func test_装備していれば入れ替え外した武器は装備した武器�
 
 	assert_true(equipment.equip(new, inventory))
 
-	assert_eq(equipment.weapon, new)
+	assert_eq(equipment.get_item("weapon"), new)
 	assert_eq(inventory.position_of(old), Vector2i(2, 0))
 
 
@@ -61,7 +124,7 @@ func test_外した武器がインベントリに入らなければ入れ替え�
 
 	assert_false(equipment.equip(new, inventory))
 
-	assert_eq(equipment.weapon, old)
+	assert_eq(equipment.get_item("weapon"), old)
 	assert_eq(inventory.position_of(new), Vector2i(0, 0))
 
 
@@ -70,10 +133,22 @@ func test_外すとインベントリに戻る():
 	inventory.add(bow)
 	equipment.equip(bow, inventory)
 
-	assert_true(equipment.unequip(inventory))
+	assert_true(equipment.unequip("weapon", inventory))
 
-	assert_null(equipment.weapon)
+	assert_null(equipment.get_item("weapon"))
 	assert_true(inventory.items.has(bow))
+
+
+func test_外す先のマスを指定できて置けなければ外さない():
+	var bow := _weapon(Vector2i(2, 3))
+	inventory.add(bow)
+	equipment.equip(bow, inventory)
+
+	assert_false(equipment.unequip("weapon", inventory, Vector2i(3, 0)))
+	assert_eq(equipment.get_item("weapon"), bow)
+
+	assert_true(equipment.unequip("weapon", inventory, Vector2i(2, 0)))
+	assert_eq(inventory.position_of(bow), Vector2i(2, 0))
 
 
 func test_インベントリに入りきらなければ外せない():
@@ -82,16 +157,38 @@ func test_インベントリに入りきらなければ外せない():
 	equipment.equip(bow, inventory)
 	inventory.add(_weapon(Vector2i(4, 3)))
 
-	assert_false(equipment.unequip(inventory))
+	assert_false(equipment.unequip("weapon", inventory))
 
-	assert_eq(equipment.weapon, bow)
+	assert_eq(equipment.get_item("weapon"), bow)
 
 
-func test_装備している武器の効果を返す():
+func test_すべてのスロットの効果を返す():
 	assert_eq(equipment.effects(), [])
 
 	var bow := _weapon(Vector2i(2, 3), 5)
+	var ring := _ring(2)
 	inventory.add(bow)
+	inventory.add(ring)
+	equipment.equip(bow, inventory)
+	equipment.equip(ring, inventory)
+
+	assert_eq(equipment.effects(), [
+		{"type": "flat", "stat": "attack", "value": 5},
+		{"type": "flat", "stat": "attack", "value": 2},
+	])
+
+
+func test_あるアイテムを装備した場合の効果を返す():
+	var bow := _weapon(Vector2i(2, 3), 5)
+	var ring := _ring(2)
+	var other_bow := _weapon(Vector2i(2, 3), 9)
+	inventory.add(bow)
+	inventory.add(ring)
 	equipment.equip(bow, inventory)
 
-	assert_eq(equipment.effects(), [{"type": "flat", "stat": "attack", "value": 5}])
+	# 指輪は空いている指輪欄に入る
+	assert_eq(equipment.effects_if_equipped(ring).size(), 2)
+	# 武器は今の武器と入れ替わる
+	assert_eq(equipment.effects_if_equipped(other_bow), [{"type": "flat", "stat": "attack", "value": 9}])
+	# 装備中のものは今のまま
+	assert_eq(equipment.effects_if_equipped(bow), equipment.effects())

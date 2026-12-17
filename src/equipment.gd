@@ -1,30 +1,99 @@
 class_name Equipment
 extends RefCounted
-## 装備欄。今は武器だけ。装備した武器の効果は、スキルツリーの効果に足してステージに渡す。
+## 装備欄: 武器・防具・指輪×2。装備したアイテムの効果は、スキルツリーの効果に足してステージに渡す。
 
-var weapon: Item
+const SLOTS: Array[String] = ["weapon", "armor", "ring1", "ring2"]
+const SLOT_LABELS := {"weapon": "武器", "armor": "防具", "ring1": "指輪", "ring2": "指輪"}
+
+## スロット -> アイテム
+var _items := {}
 
 
-## インベントリの item を装備する。すでに装備していれば外して、item のあった所（入らなければ空いている所）に戻す。
-## 外した武器がインベントリに入らなければ、何も変えずに false を返す。
-func equip(item: Item, inventory: Inventory) -> bool:
-	var old := weapon
+func get_item(slot: String) -> Item:
+	return _items.get(slot)
+
+
+## item を装備しているスロット。装備していなければ ""。
+func slot_of(item: Item) -> String:
+	for slot in SLOTS:
+		if _items.get(slot) == item:
+			return slot
+	return ""
+
+
+## item が入れるスロット。指輪は指輪欄のどちらにも入る。
+static func slots_for(item: Item) -> Array[String]:
+	if item.slot == "ring":
+		return ["ring1", "ring2"]
+	return [item.slot]
+
+
+## スロットを指定せずに装備したときに入るスロット。空いている所を優先し、埋まっていれば最初のスロット。
+func default_slot(item: Item) -> String:
+	var slots := slots_for(item)
+	for slot in slots:
+		if get_item(slot) == null:
+			return slot
+	return slots[0]
+
+
+## item を slot（省くと default_slot）に装備する。item はインベントリにあるか、別のスロットに装備中のもの。
+## slot にアイテムがあれば外して、item のあった所に戻す（インベントリなら同じマス、入らなければ空いている所）。
+## 戻せないときや合わないスロットのときは、何も変えずに false を返す。
+func equip(item: Item, inventory: Inventory, slot := "") -> bool:
+	if slot == "":
+		slot = default_slot(item)
+	if not slots_for(item).has(slot):
+		return false
+	var old := get_item(slot)
+	if old == item:
+		return true
+	var from := slot_of(item)
+	if from != "":
+		# 装備欄どうしの入れ替え（指輪1 ⇔ 指輪2）
+		if old != null and not slots_for(old).has(from):
+			return false
+		_items[from] = old
+		_items[slot] = item
+		return true
 	var cell := inventory.position_of(item)
 	inventory.remove(item)
 	if old != null and not inventory.place(old, cell) and not inventory.add(old):
 		inventory.place(item, cell)
 		return false
-	weapon = item
+	_items[slot] = item
 	return true
 
 
-## 外してインベントリの空いている所に戻す。入らなければ外さずに false。
-func unequip(inventory: Inventory) -> bool:
-	if weapon == null or not inventory.add(weapon):
+## slot のアイテムを外してインベントリに戻す。cell を指定すればそこへ、省けば空いている所へ。
+## 入らなければ外さずに false。
+func unequip(slot: String, inventory: Inventory, cell := Vector2i(-1, -1)) -> bool:
+	var item := get_item(slot)
+	if item == null:
 		return false
-	weapon = null
+	var stored := inventory.place(item, cell) if cell != Vector2i(-1, -1) else inventory.add(item)
+	if not stored:
+		return false
+	_items[slot] = null
 	return true
 
 
 func effects() -> Array:
-	return weapon.effects() if weapon != null else []
+	var result := []
+	for slot in SLOTS:
+		if get_item(slot) != null:
+			result.append_array(get_item(slot).effects())
+	return result
+
+
+## item を default_slot に装備した場合の効果（そのスロットのアイテムと入れ替えたもの）。装備中なら今のまま。
+func effects_if_equipped(item: Item) -> Array:
+	if slot_of(item) != "":
+		return effects()
+	var target := default_slot(item)
+	var result := []
+	for slot in SLOTS:
+		var equipped := item if slot == target else get_item(slot)
+		if equipped != null:
+			result.append_array(equipped.effects())
+	return result

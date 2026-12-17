@@ -10,6 +10,8 @@ const RARITY_COLORS := {"normal": Color("c8c8c8"), "magic": Color("8888ff"), "ra
 var base_id := ""
 var base_name := ""
 var rarity := "normal"
+## 入る装備欄の種類: weapon / armor / ring
+var slot := "weapon"
 ## 何ステージ目で落ちたか。出る接辞の段階はこれで決まる
 var item_level := 1
 ## インベントリで使うマスの数（横×縦）

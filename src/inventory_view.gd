@@ -1,18 +1,22 @@
 class_name InventoryView
 extends Control
-## 装備欄（武器）とインベントリのマス目を描く。PoE のインベントリ画面に倣う。
-## インベントリのアイテムをクリックすると装備し、装備欄の武器をクリックすると外す。
+## 装備欄（武器・防具・指輪×2）とインベントリのマス目を描く。PoE のインベントリ画面に倣う。
+## アイテムはドラッグ＆ドロップで、マス目の中で動かす・装備欄に入れる・装備欄から外すことができる。
+## 動かさずに離したとき（クリック）は、インベントリのアイテムなら装備し、装備中のアイテムなら外す。
 
 signal item_hovered(item: Item)
+## 装備かインベントリの中身が変わった
 signal equipment_changed
 
 const CELL := 52.0
-## 装備欄の大きさ（マス）。PoE の武器欄と同じ 2×4
-const WEAPON_SLOT_CELLS := Vector2i(2, 4)
+## 装備欄どうしの間
+const SLOT_GAP := 8.0
 ## 装備欄とマス目の間
 const GAP := 28.0
-## 「武器」「インベントリ」の見出しの高さ
+## 「装備」「インベントリ」の見出しの高さ
 const HEADER := 30.0
+## これより動かしたらクリックではなくドラッグとみなす（ピクセル）
+const DRAG_THRESHOLD := 6.0
 const COLOR_CELL := Color("1d1f26")
 const COLOR_CELL_LINE := Color("2c2f38")
 const COLOR_SLOT := Color("23252d")
@@ -20,29 +24,55 @@ const COLOR_ITEM_BACK := Color("2a2633")
 const COLOR_GLYPH := Color("d9d2c3")
 const COLOR_HOVER := Color(1, 1, 1, 0.08)
 const COLOR_TEXT := Color("b8bcc8")
+const COLOR_SLOT_LABEL := Color("4a4e5a")
+const COLOR_DROP_OK := Color(0.3, 0.9, 0.4, 0.25)
+const COLOR_DROP_NG := Color(0.9, 0.3, 0.3, 0.25)
 
 var inventory: Inventory
 var equipment: Equipment
 var _hovered: Item
+## 押している間のアイテムと、押した位置・アイテムの左上から押した位置までのずれ
+var _held: Item
+var _press_position := Vector2.ZERO
+var _grab_offset := Vector2.ZERO
+var _dragging := false
+var _cursor := Vector2.ZERO
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(_grid_origin().x + 12 * CELL, HEADER + 5 * CELL)
+	_update_minimum_size(12, 5)
 
 
 func show_items(p_inventory: Inventory, p_equipment: Equipment) -> void:
 	inventory = p_inventory
 	equipment = p_equipment
-	custom_minimum_size = Vector2(_grid_origin().x + inventory.columns * CELL, HEADER + inventory.rows * CELL)
+	_held = null
+	_dragging = false
+	_update_minimum_size(inventory.columns, inventory.rows)
 	queue_redraw()
 
 
-func weapon_slot_rect() -> Rect2:
-	return Rect2(Vector2(0, HEADER), Vector2(WEAPON_SLOT_CELLS) * CELL)
+func _update_minimum_size(columns: int, rows: int) -> void:
+	custom_minimum_size = Vector2(_grid_origin().x + columns * CELL, HEADER + maxf(rows * CELL, 4 * CELL + SLOT_GAP))
+
+
+## 装備欄の位置。左に武器（2×4）、その右に防具（2×3）、防具の下に指輪を2つ並べる。
+func slot_rect(slot: String) -> Rect2:
+	var right_x := 2 * CELL + SLOT_GAP
+	match slot:
+		"weapon":
+			return Rect2(Vector2(0, HEADER), Vector2(2, 4) * CELL)
+		"armor":
+			return Rect2(Vector2(right_x, HEADER), Vector2(2 * CELL + SLOT_GAP, 3 * CELL))
+		"ring1":
+			return Rect2(Vector2(right_x, HEADER + 3 * CELL + SLOT_GAP), Vector2.ONE * CELL)
+		"ring2":
+			return Rect2(Vector2(right_x + CELL + SLOT_GAP, HEADER + 3 * CELL + SLOT_GAP), Vector2.ONE * CELL)
+	return Rect2()
 
 
 func _grid_origin() -> Vector2:
-	return Vector2(WEAPON_SLOT_CELLS.x * CELL + GAP, HEADER)
+	return Vector2(4 * CELL + 2 * SLOT_GAP + GAP, HEADER)
 
 
 func cell_center(cell: Vector2i) -> Vector2:
@@ -54,93 +84,207 @@ func _cell_at(position: Vector2) -> Vector2i:
 	return Vector2i(floori(local.x), floori(local.y))
 
 
-## position（このコントロールの座標）にあるアイテム。装備欄なら装備中の武器。なければ null。
+func _on_grid(position: Vector2) -> bool:
+	return Rect2(_grid_origin(), Vector2(inventory.columns, inventory.rows) * CELL).has_point(position)
+
+
+## position にある装備欄。なければ ""。
+func slot_at(position: Vector2) -> String:
+	for slot in Equipment.SLOTS:
+		if slot_rect(slot).has_point(position):
+			return slot
+	return ""
+
+
+## position（このコントロールの座標）にあるアイテム。装備欄なら装備中のアイテム。なければ null。
 func item_at(position: Vector2) -> Item:
 	if inventory == null:
 		return null
-	if weapon_slot_rect().has_point(position):
-		return equipment.weapon
+	var slot := slot_at(position)
+	if slot != "":
+		return equipment.get_item(slot)
 	return inventory.item_at(_cell_at(position))
+
+
+## アイテムが描かれている範囲。装備欄では欄の中央に描く。
+func item_rect(item: Item) -> Rect2:
+	var item_size := Vector2(item.size) * CELL
+	var slot := equipment.slot_of(item)
+	if slot != "":
+		return Rect2(slot_rect(slot).get_center() - item_size / 2.0, item_size)
+	return Rect2(_grid_origin() + Vector2(inventory.position_of(item)) * CELL, item_size)
+
+
+## ドラッグ中のアイテム。ドラッグしていなければ null。
+func dragging_item() -> Item:
+	return _held if _dragging else null
 
 
 func _gui_input(event: InputEvent) -> void:
 	if inventory == null:
 		return
 	if event is InputEventMouseMotion:
-		var hovered := item_at(event.position)
-		if hovered != _hovered:
-			_hovered = hovered
-			item_hovered.emit(hovered)
-			queue_redraw()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var clicked := item_at(event.position)
-		if clicked == null:
-			return
-		var changed := equipment.unequip(inventory) if clicked == equipment.weapon else equipment.equip(clicked, inventory)
-		if changed:
-			equipment_changed.emit()
+		_cursor = event.position
+		if _held != null and not _dragging and event.position.distance_to(_press_position) > DRAG_THRESHOLD:
+			_dragging = true
+			_set_hovered(null)
+		if not _dragging:
+			_set_hovered(item_at(event.position))
+		queue_redraw()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_cursor = event.position
+		if event.pressed:
+			_held = item_at(event.position)
+			if _held != null:
+				_press_position = event.position
+				_grab_offset = event.position - item_rect(_held).position
+				_dragging = false
+		elif _held != null:
+			var changed := _drop(event.position) if _dragging else _click(_held)
+			_held = null
+			_dragging = false
+			if changed:
+				equipment_changed.emit()
 			# 同じ位置にある（入れ替わった）アイテムの説明を出し直す
-			_hovered = item_at(event.position)
-			item_hovered.emit(_hovered)
+			_hovered = null
+			_set_hovered(item_at(event.position))
 			queue_redraw()
+
+
+func _set_hovered(item: Item) -> void:
+	if item != _hovered:
+		_hovered = item
+		item_hovered.emit(item)
+		queue_redraw()
+
+
+## クリック: インベントリのアイテムなら装備し、装備中なら外す。
+func _click(item: Item) -> bool:
+	var slot := equipment.slot_of(item)
+	if slot != "":
+		return equipment.unequip(slot, inventory)
+	return equipment.equip(item, inventory)
+
+
+## ドラッグしていたアイテムを position で放す。何か変わったら true。
+func _drop(position: Vector2) -> bool:
+	var slot := slot_at(position)
+	if slot != "":
+		if equipment.slot_of(_held) == slot:
+			return false
+		return equipment.equip(_held, inventory, slot)
+	if not _on_grid(position):
+		return false
+	var cell := _drop_cell(position)
+	var from := equipment.slot_of(_held)
+	if from != "":
+		return equipment.unequip(from, inventory, cell)
+	var before := inventory.position_of(_held)
+	return inventory.place(_held, cell) and cell != before
+
+
+## 掴んでいるアイテムを position で放したときに、左上が来るマス（いちばん近いマス）。
+func _drop_cell(position: Vector2) -> Vector2i:
+	var top_left := (position - _grab_offset - _grid_origin()) / CELL
+	return Vector2i(roundi(top_left.x), roundi(top_left.y))
 
 
 func _draw() -> void:
 	if inventory == null:
 		return
 	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(0, HEADER - 10), "武器", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
-	draw_string(font, _grid_origin() + Vector2(0, -10), "インベントリ（クリックで装備）", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
+	draw_string(font, Vector2(0, HEADER - 10), "装備", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
+	draw_string(font, _grid_origin() + Vector2(0, -10), "インベントリ（ドラッグで移動・クリックで装備）",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
 
-	var slot := weapon_slot_rect()
-	draw_rect(slot, COLOR_SLOT)
-	draw_rect(slot, COLOR_CELL_LINE, false, 2.0)
-	if equipment.weapon != null:
-		# 装備欄の中央に、アイテムの大きさで描く
-		var item_size := Vector2(equipment.weapon.size) * CELL
-		_draw_item(equipment.weapon, Rect2(slot.get_center() - item_size / 2.0, item_size))
+	for slot in Equipment.SLOTS:
+		var rect := slot_rect(slot)
+		draw_rect(rect, COLOR_SLOT)
+		draw_rect(rect, COLOR_CELL_LINE, false, 2.0)
+		if equipment.get_item(slot) == null:
+			draw_string(font, rect.get_center() + Vector2(-rect.size.x / 2.0, 6), Equipment.SLOT_LABELS[slot],
+				HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 16, COLOR_SLOT_LABEL)
 
 	for x in inventory.columns:
 		for y in inventory.rows:
 			var cell := Rect2(_grid_origin() + Vector2(x, y) * CELL, Vector2.ONE * CELL)
 			draw_rect(cell, COLOR_CELL)
 			draw_rect(cell, COLOR_CELL_LINE, false, 1.0)
+
+	for slot in Equipment.SLOTS:
+		var item := equipment.get_item(slot)
+		if item != null:
+			_draw_item(item, item_rect(item), 0.35 if item == dragging_item() else 1.0)
 	for item in inventory.items:
-		_draw_item(item, Rect2(_grid_origin() + Vector2(inventory.position_of(item)) * CELL, Vector2(item.size) * CELL))
+		_draw_item(item, item_rect(item), 0.35 if item == dragging_item() else 1.0)
+
+	if _dragging:
+		_draw_drop_target()
+		_draw_item(_held, Rect2(_cursor - _grab_offset, Vector2(_held.size) * CELL), 0.85)
 
 
-func _draw_item(item: Item, rect: Rect2) -> void:
+## ドラッグ中に、放したら入る所を緑（入らなければ赤）で示す。
+func _draw_drop_target() -> void:
+	var slot := slot_at(_cursor)
+	if slot != "":
+		var ok := Equipment.slots_for(_held).has(slot)
+		draw_rect(slot_rect(slot), COLOR_DROP_OK if ok else COLOR_DROP_NG)
+	elif _on_grid(_cursor):
+		var cell := _drop_cell(_cursor)
+		var ok := inventory.can_place(_held, cell, _held)
+		var area := Rect2(_grid_origin() + Vector2(cell) * CELL, Vector2(_held.size) * CELL)
+		area = area.intersection(Rect2(_grid_origin(), Vector2(inventory.columns, inventory.rows) * CELL))
+		draw_rect(area, COLOR_DROP_OK if ok else COLOR_DROP_NG)
+
+
+func _draw_item(item: Item, rect: Rect2, alpha := 1.0) -> void:
 	var inner := rect.grow(-2.0)
-	draw_rect(inner, COLOR_ITEM_BACK)
+	draw_rect(inner, Color(COLOR_ITEM_BACK, alpha))
 	if item == _hovered:
 		draw_rect(inner, COLOR_HOVER)
-	draw_rect(inner, Item.RARITY_COLORS[item.rarity], false, 2.0)
-	_draw_glyph(item.base_id, inner.grow(-8.0))
+	draw_rect(inner, Color(Item.RARITY_COLORS[item.rarity], alpha), false, 2.0)
+	_draw_glyph(item.base_id, inner.grow(-minf(8.0, inner.size.x * 0.18)), alpha)
 
 
 ## ベースごとの簡単な絵。
-func _draw_glyph(base_id: String, rect: Rect2) -> void:
+func _draw_glyph(base_id: String, rect: Rect2, alpha: float) -> void:
 	var c := rect.get_center()
 	var w := rect.size.x
 	var h := rect.size.y
+	var glyph := Color(COLOR_GLYPH, alpha)
 	match base_id:
 		"short_bow", "long_bow":
 			# 弓: 左に張り出した弧と、まっすぐな弦
 			var top := Vector2(c.x + w * 0.15, rect.position.y)
 			var bottom := Vector2(c.x + w * 0.15, rect.end.y)
-			draw_arc(Vector2(top.x + h * 0.1, c.y), h * 0.55, PI * 0.62, PI * 1.38, 24, COLOR_GLYPH, 4.0)
-			draw_line(top, bottom, COLOR_GLYPH, 1.5)
+			draw_arc(Vector2(top.x + h * 0.1, c.y), h * 0.55, PI * 0.62, PI * 1.38, 24, glyph, 4.0)
+			draw_line(top, bottom, glyph, 1.5)
 		"wand":
-			draw_line(Vector2(c.x, rect.end.y), Vector2(c.x, rect.position.y + 10), COLOR_GLYPH, 5.0)
-			draw_circle(Vector2(c.x, rect.position.y + 8), 7.0, Color("9fd3ff"))
+			draw_line(Vector2(c.x, rect.end.y), Vector2(c.x, rect.position.y + 10), glyph, 5.0)
+			draw_circle(Vector2(c.x, rect.position.y + 8), 7.0, Color(Color("9fd3ff"), alpha))
 		"crossbow":
-			draw_line(Vector2(c.x, rect.position.y), Vector2(c.x, rect.end.y), COLOR_GLYPH, 5.0)
-			draw_arc(Vector2(c.x, rect.position.y + h * 0.45), w * 0.45, PI * 1.1, PI * 1.9, 16, COLOR_GLYPH, 4.0)
+			draw_line(Vector2(c.x, rect.position.y), Vector2(c.x, rect.end.y), glyph, 5.0)
+			draw_arc(Vector2(c.x, rect.position.y + h * 0.45), w * 0.45, PI * 1.1, PI * 1.9, 16, glyph, 4.0)
 		"throwing_knives":
 			for i in 2:
 				var x := c.x + (i - 0.5) * w * 0.4
 				draw_colored_polygon(PackedVector2Array([
-					Vector2(x, rect.position.y), Vector2(x + 6, c.y), Vector2(x - 6, c.y)]), COLOR_GLYPH)
-				draw_line(Vector2(x, c.y), Vector2(x, rect.end.y), Color("8a6a4a"), 4.0)
+					Vector2(x, rect.position.y), Vector2(x + 6, c.y), Vector2(x - 6, c.y)]), glyph)
+				draw_line(Vector2(x, c.y), Vector2(x, rect.end.y), Color(Color("8a6a4a"), alpha), 4.0)
+		"leather_armor", "robe", "chainmail":
+			# 鎧: 肩のある胴の形
+			var color: Color = {"leather_armor": Color("a0764a"), "robe": Color("6a7fc0"), "chainmail": Color("9aa3ad")}[base_id]
+			var top := rect.position.y + h * 0.1
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(rect.position.x, top + h * 0.12), Vector2(c.x - w * 0.18, top), Vector2(c.x + w * 0.18, top),
+				Vector2(rect.end.x, top + h * 0.12), Vector2(rect.end.x - w * 0.15, top + h * 0.35),
+				Vector2(rect.end.x - w * 0.12, rect.end.y), Vector2(rect.position.x + w * 0.12, rect.end.y),
+				Vector2(rect.position.x + w * 0.15, top + h * 0.35)]), Color(color, alpha))
+		"iron_ring", "ruby_ring", "gold_ring":
+			var band: Color = {"iron_ring": Color("9aa3ad"), "ruby_ring": Color("d9b45a"), "gold_ring": Color("f2c14e")}[base_id]
+			var radius := minf(w, h) * 0.38
+			draw_arc(c + Vector2(0, radius * 0.2), radius, 0.0, TAU, 24, Color(band, alpha), 4.0)
+			if base_id == "ruby_ring":
+				draw_circle(c + Vector2(0, -radius * 0.8), radius * 0.35, Color(Color("e0405a"), alpha))
 		_:
-			draw_rect(rect.grow(-rect.size.x * 0.3), COLOR_GLYPH)
+			draw_rect(rect.grow(-rect.size.x * 0.3), glyph)
