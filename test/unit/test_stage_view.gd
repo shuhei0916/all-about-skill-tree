@@ -66,3 +66,14 @@ func test_新しいステージを始めると演出の状態は戻る():
 	assert_eq(view.ending_text(), "")
 	_advance(0.5)
 	assert_signal_emit_count(view, "finished", 1)
+
+
+func test_finishedを受けてその場でstopしてもエラーにならない():
+	# main は finished を受けるとすぐツリー画面に戻し、stop で stage を外す
+	view.finished.connect(func(_stage): view.stop())
+	stage.time = stage.duration - 0.05
+
+	_advance(StageView.END_DELAY + 0.5)
+
+	assert_signal_emit_count(view, "finished", 1)
+	assert_null(view.stage)

@@ -93,7 +93,9 @@ func _physics_process(delta: float) -> void:
 		_end_time += delta
 		if _end_time >= END_DELAY and not _finished_emitted:
 			_finished_emitted = true
+			# 受け取った側がその場で stop（stage を null に）することがあるので、ここで終える
 			finished.emit(stage)
+			return
 	_update_damage_numbers(delta)
 	queue_redraw()
 
