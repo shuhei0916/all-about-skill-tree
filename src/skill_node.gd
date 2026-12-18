@@ -8,6 +8,8 @@ var depth: int
 var kind: String
 ## キーストーンなど、固有の名前を持つノードの名前
 var name := ""
+## 系統（Archetype.NAMES のどれか）。ルートと、系統のない古いツリーのノードは ""
+var archetype := ""
 var position := Vector2.ZERO
 ## 効果の配列。各要素は {"type": "flat"|"increased"|"more", "stat": ステータス名, "value": 整数}
 var effects: Array[Dictionary] = []

@@ -282,3 +282,28 @@ func test_convertは未知のステータスや同じステータスへの変換
 	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "convert", "from": "hp", "to": "mana", "ratio": 100}])], "mana")
 	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "convert", "from": "hp", "to": "hp", "ratio": 100}])], "hp")
 	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "convert", "from": "dodge", "to": "hp", "ratio": 0}])], "ratio")
+
+
+func test_系統を保存して読み込める():
+	var tree := _make_tree()
+	tree.get_node(1).archetype = "warrior"
+	tree.get_node(2).archetype = "assassin"
+
+	var data := serializer.to_dict(tree)
+	var loaded := serializer.from_dict(data)
+
+	assert_eq(data["nodes"][1]["archetype"], "warrior")
+	assert_false(data["nodes"][0].has("archetype"), "系統のないノードには書かない")
+	assert_eq(loaded.get_node(1).archetype, "warrior")
+	assert_eq(loaded.get_node(2).archetype, "assassin")
+	assert_eq(loaded.get_node(0).archetype, "")
+
+
+func test_未知の系統はエラーになる():
+	var entry := _entry(1, 0)
+	entry["archetype"] = "mage"
+
+	var tree := serializer.from_dict({"version": 2, "nodes": [_root_entry(), entry]})
+
+	assert_null(tree)
+	assert_string_contains(" ".join(serializer.errors), "archetype")

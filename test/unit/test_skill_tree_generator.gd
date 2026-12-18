@@ -272,3 +272,119 @@ func test_敵の状態異常を条件とする効果があれば付与する手�
 			var status = condition_to_status.get(effect.get("condition"))
 			if status != null:
 				assert_has(applied, status, "seed %d: %s を付与する手段がない" % [seed, status])
+
+
+func _branch_of(tree: SkillTree, node: SkillNode) -> SkillNode:
+	while node.depth > 1:
+		node = tree.get_node(node.parent_id)
+	return node
+
+
+func test_ルート以外のノードはすべて系統を持ちルートは持たない():
+	var tree := generator.generate(1)
+
+	for node in tree.nodes:
+		if node.kind == "root":
+			assert_eq(node.archetype, "")
+		else:
+			assert_has(Archetype.NAMES, node.archetype, "node %d" % node.id)
+
+
+func test_ルート直下の枝には3つの系統がひとかたまりずつ並ぶ():
+	for seed in 20:
+		var tree := generator.generate(seed)
+		var branches := tree.children_of(tree.root().id)
+		var order: Array = branches.map(func(n: SkillNode): return n.archetype)
+
+		# 円周を一周したとき、系統が切り替わるのはちょうど3回（それぞれひとかたまり）
+		var changes := 0
+		for i in order.size():
+			if order[i] != order[(i + 1) % order.size()]:
+				changes += 1
+		assert_eq(changes, 3, "seed %d: %s" % [seed, order])
+
+
+func test_子ノードはたいてい親の系統を受け継ぎときどき変わる():
+	var inherited := 0
+	var total := 0
+	for seed in 40:
+		var tree := generator.generate(seed)
+		for node in tree.nodes:
+			if node.depth < 2:
+				continue
+			total += 1
+			if node.archetype == tree.get_node(node.parent_id).archetype:
+				inherited += 1
+	var ratio := float(inherited) / total
+
+	assert_almost_eq(ratio, 1.0 - SkillTreeGenerator.MUTATION_CHANCE, 0.05)
+	assert_lt(inherited, total, "突然変異も起きる")
+
+
+func test_小ノードのステータスはたいていその系統のステータス():
+	var matched := 0
+	var total := 0
+	for seed in 40:
+		for node in generator.generate(seed).nodes:
+			if node.kind != "small":
+				continue
+			total += 1
+			if Archetype.STAT_WEIGHTS[node.archetype].has(node.effects[0]["stat"]):
+				matched += 1
+
+	assert_gt(float(matched) / total, 0.8)
+
+
+func test_名前のないノータブルのステータスはその系統のステータス():
+	for seed in 20:
+		for node in generator.generate(seed).nodes:
+			if node.kind != "notable" or node.name != "":
+				continue
+			for effect in node.effects:
+				assert_true(Archetype.STAT_WEIGHTS[node.archetype].has(effect["stat"]),
+					"seed %d: %s の %s" % [seed, node.archetype, effect["stat"]])
+
+
+func test_キーストーンはたいていその枝の系統のもの():
+	var by_name := {}
+	for template in SkillTreeGenerator.KEYSTONES:
+		by_name[template["name"]] = template["archetype"]
+	var matched := 0
+	var total := 0
+	for seed in 40:
+		for node in generator.generate(seed).nodes:
+			if node.kind == "keystone":
+				total += 1
+				if by_name[node.name] == node.archetype:
+					matched += 1
+
+	assert_gt(float(matched) / total, 0.9)
+
+
+func test_テーマの付与する側は活かす側と同じ枝のより浅いところに置かれる():
+	var same_branch := 0
+	var total := 0
+	for seed in 40:
+		var tree := generator.generate(seed)
+		for theme in SkillTreeGenerator.THEMES:
+			if theme["enabler"].is_empty():
+				continue
+			var enabler := _find_named(tree, theme["enabler"]["name"])
+			if enabler == null:
+				continue
+			for payoff in theme["payoffs"]:
+				var node := _find_named(tree, payoff["name"])
+				assert_lte(enabler.depth, node.depth, "seed %d: %s" % [seed, payoff["name"]])
+				total += 1
+				if _branch_of(tree, enabler) == _branch_of(tree, node):
+					same_branch += 1
+
+	assert_gt(total, 0)
+	assert_gt(float(same_branch) / total, 0.8)
+
+
+func _find_named(tree: SkillTree, node_name: String) -> SkillNode:
+	for node in tree.nodes:
+		if node.name == node_name:
+			return node
+	return null

@@ -8,6 +8,10 @@ var max_depth := 5
 var min_branches := 3
 var max_branches := 6
 var max_children := 2
+## 子ノードが親と違う系統に変わる確率（親子1組ごと）
+const MUTATION_CHANCE := 0.1
+## 小ノードがその系統のステータスを伸ばす確率。残りはどのステータスにもなりうる
+const ARCHETYPE_STAT_CHANCE := 0.9
 ## 1つのツリーに置くキーストーンの数 [最小, 最大]
 var keystone_count := [1, 2]
 ## 枝の途中・末端のノードがnotableになる確率
@@ -47,35 +51,35 @@ const NOTABLE_FLAT_RANGE := {
 
 ## キーストーンの候補。大きな利得と、それに見合う代償を持つ。
 const KEYSTONES := [
-	{"name": "狂戦士の誓い", "effects": [
+	{"name": "狂戦士の誓い", "archetype": "warrior", "effects": [
 		{"type": "flat", "stat": "attack", "value": 8},
 		{"type": "flat", "stat": "defense", "value": -8}]},
-	{"name": "不動の構え", "effects": [
+	{"name": "不動の構え", "archetype": "warrior", "effects": [
 		{"type": "flat", "stat": "defense", "value": 15},
 		{"type": "flat", "stat": "speed", "value": -3}]},
-	{"name": "研ぎ澄まされた刃", "effects": [
+	{"name": "研ぎ澄まされた刃", "archetype": "assassin", "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": 15},
 		{"type": "flat", "stat": "hp", "value": -30}]},
-	{"name": "疾風", "effects": [
+	{"name": "疾風", "archetype": "assassin", "effects": [
 		{"type": "flat", "stat": "speed", "value": 5},
 		{"type": "flat", "stat": "attack", "value": -3}]},
-	{"name": "巨人の血", "effects": [
+	{"name": "巨人の血", "archetype": "warrior", "effects": [
 		{"type": "flat", "stat": "hp", "value": 80},
 		{"type": "flat", "stat": "speed", "value": -3}]},
-	{"name": "一撃必殺", "effects": [
+	{"name": "一撃必殺", "archetype": "assassin", "effects": [
 		{"type": "flat", "stat": "crit_damage", "value": 100},
 		{"type": "flat", "stat": "crit_chance", "value": -3}]},
-	{"name": "散弾", "effects": [
+	{"name": "散弾", "archetype": "ranger", "effects": [
 		{"type": "flat", "stat": "projectile_count", "value": 2},
 		{"type": "flat", "stat": "attack", "value": -4}]},
-	{"name": "ガラスの大砲", "effects": [
+	{"name": "ガラスの大砲", "archetype": "warrior", "effects": [
 		{"type": "flat", "stat": "attack", "value": 10},
 		{"type": "flat", "stat": "hp", "value": -50}]},
 	# ここから下は数値ではなくルールを変えるもの（PoE2の Resolute Technique・Iron Reflexes に倣う）
-	{"name": "確実な一撃", "effects": [
+	{"name": "確実な一撃", "archetype": "warrior", "effects": [
 		{"type": "override", "stat": "crit_chance", "value": 0},
 		{"type": "flat", "stat": "attack", "value": 6}]},
-	{"name": "鉄の反射", "effects": [
+	{"name": "鉄の反射", "archetype": "ranger", "effects": [
 		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 200}]},
 ]
 
@@ -83,7 +87,7 @@ const KEYSTONES := [
 ## テーマ。付与する側（enabler）と、その状態を活かす側（payoffs）のノータブルをセットで置く。
 ## 値は [最小, 最大] の範囲から決める。
 const THEMES := [
-	{"enabler": {"name": "目くらまし", "effects": [
+	{"archetype": "assassin", "enabler": {"name": "目くらまし", "effects": [
 		{"type": "on_hit", "chance": [20, 30], "apply": "blind"},
 		{"type": "flat", "stat": "speed", "value": [1, 2]}]},
 	"payoffs": [
@@ -93,7 +97,7 @@ const THEMES := [
 		{"name": "見えざる刃", "effects": [
 			{"type": "flat", "stat": "attack", "value": [3, 5], "condition": "enemy_blinded"},
 			{"type": "flat", "stat": "defense", "value": [3, 5]}]}]},
-	{"enabler": {"name": "毒塗りの刃", "effects": [
+	{"archetype": "ranger", "enabler": {"name": "毒塗りの刃", "effects": [
 		{"type": "on_hit", "chance": [25, 35], "apply": "poison"},
 		{"type": "flat", "stat": "attack", "value": [1, 2]}]},
 	"payoffs": [
@@ -103,7 +107,7 @@ const THEMES := [
 		{"name": "致死の調合", "effects": [
 			{"type": "flat", "stat": "crit_damage", "value": [40, 60], "condition": "enemy_poisoned"},
 			{"type": "flat", "stat": "hp", "value": [15, 25]}]}]},
-	{"enabler": {},
+	{"archetype": "warrior", "enabler": {},
 	"payoffs": [
 		{"name": "背水の陣", "effects": [
 			{"type": "flat", "stat": "attack", "value": [4, 7], "condition": "low_hp"},
@@ -123,6 +127,7 @@ func generate(seed: int) -> SkillTree:
 	var root := tree.add_node(-1, 0)
 	for i in rng.randi_range(min_branches, max_branches):
 		_grow(tree, rng, tree.add_node(root.id, 1))
+	_assign_archetypes(tree, rng)
 	_assign_kinds(tree, rng)
 	_assign_themes(tree, rng)
 	RadialTreeLayout.new().apply(tree)
@@ -136,6 +141,25 @@ func _grow(tree: SkillTree, rng: RandomNumberGenerator, node: SkillNode) -> void
 	var min_children := 1 if node.depth < 3 else 0
 	for i in rng.randi_range(min_children, max_children):
 		_grow(tree, rng, tree.add_node(node.id, node.depth + 1))
+
+
+## ルート直下の枝に系統を、円周上でひとかたまりずつ並ぶように割り当てる。
+## それより深いノードは親の系統を受け継ぎ、MUTATION_CHANCE の確率で別の系統に変わる。
+func _assign_archetypes(tree: SkillTree, rng: RandomNumberGenerator) -> void:
+	var names := Archetype.NAMES
+	var branches := tree.children_of(tree.root().id)
+	var offset := rng.randi_range(0, names.size() - 1)
+	for i in branches.size():
+		branches[i].archetype = names[(i * names.size() / branches.size() + offset) % names.size()]
+	# 親は子より先に追加されているので、順に見れば親の系統は決まっている
+	for node in tree.nodes:
+		if node.depth < 2:
+			continue
+		var inherited := tree.get_node(node.parent_id).archetype
+		node.archetype = inherited
+		if rng.randf() < MUTATION_CHANCE:
+			var others := names.filter(func(a): return a != inherited)
+			node.archetype = _pick(others, rng)
 
 
 func _assign_kinds(tree: SkillTree, rng: RandomNumberGenerator) -> void:
@@ -157,7 +181,7 @@ func _assign_kinds(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 	var count := mini(rng.randi_range(keystone_count[0], keystone_count[1]), leaves.size())
 	for i in leaves.size():
 		if i < count:
-			_make_keystone(leaves[i], keystones[i])
+			_make_keystone(leaves[i], _take_keystone(keystones, leaves[i].archetype))
 		elif rng.randf() < notable_chance_at_leaf:
 			_make_notable(leaves[i], rng)
 		else:
@@ -165,6 +189,7 @@ func _assign_kinds(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 
 
 ## 既存のnotableの一部をテーマのノータブルに置き換える。足りなければ道中の小ノードをnotableに格上げする。
+## テーマの系統の枝になるべくまとめ、付与する側を浅いところ、活かす側を奥に置く。
 func _assign_themes(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 	var themes := THEMES.duplicate()
 	_shuffle(themes, rng)
@@ -177,11 +202,45 @@ func _assign_themes(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 		var templates: Array = theme["payoffs"].duplicate()
 		if not theme["enabler"].is_empty():
 			templates.push_front(theme["enabler"])
+		var picked := _theme_nodes(tree, candidates, theme["archetype"], templates.size())
 		# 付与する側を置けないなら、活かす側も置かない
-		if candidates.size() < templates.size():
+		if picked.size() < templates.size():
 			continue
-		for template in templates:
-			_make_themed_notable(candidates.pop_front(), template, rng)
+		for i in templates.size():
+			candidates.erase(picked[i])
+			_make_themed_notable(picked[i], templates[i], rng)
+
+
+## テーマを置くノードを count 個、浅い順に選ぶ。archetype の枝のうち1本からなるべく選び、足りなければほかから補う。
+func _theme_nodes(tree: SkillTree, candidates: Array, archetype: String, count: int) -> Array:
+	var matching := candidates.filter(func(n: SkillNode): return n.archetype == archetype)
+	var picked := []
+	if not matching.is_empty():
+		var branch := _branch_of(tree, matching[0])
+		picked = matching.filter(func(n: SkillNode): return _branch_of(tree, n) == branch)
+	for node in matching + candidates:
+		if picked.size() >= count:
+			break
+		if not picked.has(node):
+			picked.append(node)
+	picked = picked.slice(0, count)
+	picked.sort_custom(func(a: SkillNode, b: SkillNode): return a.depth < b.depth)
+	return picked
+
+
+## node が属するルート直下の枝（深さ1のノード）
+func _branch_of(tree: SkillTree, node: SkillNode) -> SkillNode:
+	while node.depth > 1:
+		node = tree.get_node(node.parent_id)
+	return node
+
+
+## まだ使っていないキーストーンのうち、archetype のものを取り出す。なければ系統を問わず取り出す。
+func _take_keystone(keystones: Array, archetype: String) -> Dictionary:
+	for i in keystones.size():
+		if keystones[i]["archetype"] == archetype:
+			return keystones.pop_at(i)
+	return keystones.pop_front()
 
 
 func _make_themed_notable(node: SkillNode, template: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -198,15 +257,21 @@ func _make_themed_notable(node: SkillNode, template: Dictionary, rng: RandomNumb
 
 func _make_small(node: SkillNode, rng: RandomNumberGenerator) -> void:
 	node.kind = "small"
-	var stat: String = _pick(FLAT_RANGE.keys(), rng)
+	var stat: String
+	if rng.randf() < ARCHETYPE_STAT_CHANCE:
+		stat = Archetype.pick_stat(node.archetype, FLAT_RANGE.keys(), rng)
+	else:
+		stat = _pick(FLAT_RANGE.keys(), rng)
 	node.effects.append({"type": "flat", "stat": stat, "value": _roll(FLAT_RANGE[stat], rng)})
 
 
 func _make_notable(node: SkillNode, rng: RandomNumberGenerator) -> void:
 	node.kind = "notable"
-	var stats: Array = NOTABLE_FLAT_RANGE.keys()
-	_shuffle(stats, rng)
-	for stat in stats.slice(0, 2):
+	# 系統のステータスから、違うものを2つ選ぶ
+	var allowed: Array = NOTABLE_FLAT_RANGE.keys()
+	for i in 2:
+		var stat := Archetype.pick_stat(node.archetype, allowed, rng)
+		allowed.erase(stat)
 		node.effects.append({"type": "flat", "stat": stat, "value": _roll(NOTABLE_FLAT_RANGE[stat], rng)})
 
 

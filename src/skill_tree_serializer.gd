@@ -18,6 +18,8 @@ func to_dict(tree: SkillTree) -> Dictionary:
 		var entry := {"id": node.id, "parent": node.parent_id, "kind": node.kind, "effects": node.effects.duplicate(true)}
 		if node.name != "":
 			entry["name"] = node.name
+		if node.archetype != "":
+			entry["archetype"] = node.archetype
 		nodes.append(entry)
 	return {"version": VERSION, "nodes": nodes}
 
@@ -124,6 +126,8 @@ func _validate_entry(index: int, entry: Variant) -> bool:
 			errors.append("nodes[%d] の %s が整数ではありません: %s" % [index, key, entry[key]])
 	if entry.has("kind") and not KINDS.has(entry["kind"]):
 		errors.append("nodes[%d] の kind %s は未知の種類です（使えるのは %s）" % [index, entry["kind"], ", ".join(KINDS)])
+	if entry.has("archetype") and not Archetype.NAMES.has(entry["archetype"]):
+		errors.append("nodes[%d] の archetype %s は未知の系統です（使えるのは %s）" % [index, entry["archetype"], ", ".join(Archetype.NAMES)])
 	if entry.has("effects"):
 		_validate_effects(index, entry["effects"])
 	return errors.size() == error_count
@@ -224,6 +228,7 @@ func _build(entries: Array, root_entry: Dictionary) -> SkillTree:
 		if node.parent_id != -1:
 			node.kind = entry["kind"]
 		node.name = entry.get("name", "")
+		node.archetype = entry.get("archetype", "")
 		for effect in entry["effects"]:
 			node.effects.append(_normalize_effect(effect))
 	return tree

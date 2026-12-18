@@ -30,6 +30,14 @@ const COLOR_LOCKED := Color("4a4f5c")
 const COLOR_EDGE_UNLOCKED := Color("f2c14e")
 const COLOR_EDGE_LOCKED := Color("33373f")
 const COLOR_HOVER := Color.WHITE
+## 系統の色を、ノードの後ろにぼんやりと重ねる光の層（画面上の半径, 不透明度）。重なり合って枝ごとの色の雲になる
+const ARCHETYPE_GLOW_LAYERS := [[52.0, 0.012], [44.0, 0.016], [36.0, 0.02], [28.0, 0.026], [20.0, 0.034], [13.0, 0.045]]
+## 未取得のノードと線を系統の色に寄せる割合
+const ARCHETYPE_TINT := 0.3
+## 系統の名前を出す距離（ツリーの半径に対する割合）
+const LABEL_RADIUS_RATIO := 0.62
+const LABEL_FONT_SIZE := 30
+const LABEL_ALPHA := 0.32
 
 var tree: SkillTree
 var allocation: SkillAllocation
@@ -68,13 +76,43 @@ func _radius_of(node: SkillNode) -> float:
 	return RADIUS_BY_KIND[node.kind]
 
 
+## 系統の名前を出す位置（ツリーの座標）。ルート直下の枝の系統ごとに1つ、その系統の枝のノードの平均の方向に出す。
+## [{"archetype": 系統, "position": 位置}] を、ルート直下の枝の順に返す。
+func archetype_labels() -> Array:
+	var sums := {}
+	var max_radius := 0.0
+	for branch in tree.children_of(tree.root().id):
+		if branch.archetype == "":
+			continue
+		if not sums.has(branch.archetype):
+			sums[branch.archetype] = Vector2.ZERO
+		for node in _subtree(branch):
+			sums[branch.archetype] += node.position
+	for node in tree.nodes:
+		max_radius = maxf(max_radius, node.position.length())
+	var labels := []
+	for archetype in sums:
+		labels.append({"archetype": archetype,
+			"position": sums[archetype].normalized() * max_radius * LABEL_RADIUS_RATIO})
+	return labels
+
+
+func _subtree(node: SkillNode) -> Array:
+	var nodes := [node]
+	for child in tree.children_of(node.id):
+		nodes.append_array(_subtree(child))
+	return nodes
+
+
 func _draw() -> void:
 	if tree == null:
 		return
+	_draw_archetype_glow()
+	_draw_archetype_labels()
 	for node in tree.nodes:
 		if node.parent_id == -1:
 			continue
-		var color := COLOR_EDGE_UNLOCKED if allocation.is_unlocked(node.id) else COLOR_EDGE_LOCKED
+		var color := COLOR_EDGE_UNLOCKED if allocation.is_unlocked(node.id) else _tinted(COLOR_EDGE_LOCKED, node)
 		draw_line(to_screen(tree.get_node(node.parent_id).position), to_screen(node.position), color, 3.0, true)
 	for node in tree.nodes:
 		var center := to_screen(node.position)
@@ -102,7 +140,37 @@ func _color_of(node: SkillNode) -> Color:
 		return COLOR_UNLOCKED
 	if allocation.can_unlock(node.id):
 		return COLOR_AVAILABLE
-	return COLOR_LOCKED
+	return _tinted(COLOR_LOCKED, node)
+
+
+## 系統のあるノードなら、color を系統の色に少し寄せる。
+func _tinted(color: Color, node: SkillNode) -> Color:
+	if node.archetype == "":
+		return color
+	return color.lerp(Archetype.COLORS[node.archetype], ARCHETYPE_TINT)
+
+
+## ノードの後ろに系統の色の光を重ね、枝ごとの色の雲にする（Enshrouded のツリーに倣う）。
+func _draw_archetype_glow() -> void:
+	for layer in ARCHETYPE_GLOW_LAYERS:
+		for node in tree.nodes:
+			if node.archetype == "":
+				continue
+			var color: Color = Archetype.COLORS[node.archetype]
+			color.a = layer[1]
+			draw_circle(to_screen(node.position), layer[0], color)
+
+
+func _draw_archetype_labels() -> void:
+	var font := get_theme_default_font()
+	for label in archetype_labels():
+		var text: String = Archetype.LABELS[label["archetype"]]
+		var color: Color = Archetype.COLORS[label["archetype"]]
+		color.a = LABEL_ALPHA
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE).x
+		var center := to_screen(label["position"])
+		draw_string(font, center + Vector2(-width / 2.0, LABEL_FONT_SIZE / 3.0), text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE, color)
 
 
 func _gui_input(event: InputEvent) -> void:
