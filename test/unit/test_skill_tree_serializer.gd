@@ -155,8 +155,16 @@ func test_整数でない効果の値はエラーになる():
 	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "flat", "stat": "attack", "value": 2.5}])], "attack")
 
 
-func test_flatとincreasedは正の値でなければエラーになる():
-	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "increased", "stat": "hp", "value": -10}])], "hp")
+func test_flatとincreasedは0だとエラーになる():
+	_assert_rejected([_root_entry(), _entry(1, 0, [{"type": "increased", "stat": "hp", "value": 0}])], "hp")
+	_assert_rejected([_root_entry(), _entry(1, 0, [_flat("attack", 0)])], "attack")
+
+
+func test_flatはキーストーンの代償としてマイナスにできる():
+	var loaded := serializer.from_dict({"version": 2, "nodes": [
+		_root_entry(), _entry(1, 0, [_flat("attack", 8), _flat("defense", -8)])]})
+
+	assert_not_null(loaded, " / ".join(serializer.errors))
 
 
 func test_moreは0やマイナス100以下だとエラーになる():

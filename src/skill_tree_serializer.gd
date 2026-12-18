@@ -170,8 +170,9 @@ func _validate_stat_effect(index: int, effect: Dictionary) -> void:
 		errors.append("nodes[%d] の %s の more は0以外かつ-100より大きくしてください: %s" % [index, stat, value])
 	elif type == "override" and value < 0:
 		errors.append("nodes[%d] の %s の override は0以上にしてください: %s" % [index, stat, value])
-	elif (type == "flat" or type == "increased") and value <= 0:
-		errors.append("nodes[%d] の %s の %s は正の値にしてください: %s" % [index, stat, type, value])
+	# マイナスはキーストーンの代償に使う
+	elif (type == "flat" or type == "increased") and value == 0:
+		errors.append("nodes[%d] の %s の %s は0以外にしてください: %s" % [index, stat, type, value])
 
 
 func _validate_convert(index: int, effect: Dictionary) -> void:

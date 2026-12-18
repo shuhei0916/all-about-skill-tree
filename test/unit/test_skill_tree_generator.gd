@@ -147,66 +147,59 @@ func test_notableはルート以外のノードの3割以下():
 	assert_lte(float(notables) / non_root, 0.3)
 
 
-func test_smallはflatかincreasedを1つ持つ():
+# Brotato のアイテムのように、ステータスは足し算で伸ばす。掛け算（increased・more）は使わない
+func test_ツリーには掛け算の効果がない():
+	for seed in 30:
+		for effect in _all_effects(generator.generate(seed)):
+			assert_does_not_have(["increased", "more"], effect["type"], "seed %d: %s" % [seed, effect])
+
+
+func test_smallはflatを1つ持つ():
 	var tree := generator.generate(1)
 
 	for node in _nodes_of_kind(tree, "small"):
 		assert_eq(node.effects.size(), 1)
-		assert_has(["flat", "increased"], node.effects[0]["type"])
+		assert_eq(node.effects[0]["type"], "flat")
 		assert_gt(node.effects[0]["value"], 0)
 
 
-func test_smallのflatには移動速度・射程・回避率・毎分のHP回復・貫通も出る():
+func test_smallのflatにはすべてのステータスが出るが投射物の数は出ない():
 	var flat_stats := {}
-	for seed in 20:
+	for seed in 30:
 		for node in _nodes_of_kind(generator.generate(seed), "small"):
-			if node.effects[0]["type"] == "flat":
-				flat_stats[node.effects[0]["stat"]] = true
+			flat_stats[node.effects[0]["stat"]] = true
 
-	assert_has(flat_stats, "move_speed")
-	assert_has(flat_stats, "range")
-	assert_has(flat_stats, "dodge")
-	assert_has(flat_stats, "hp_regen")
-	assert_has(flat_stats, "pierce")
-	assert_does_not_have(flat_stats, "projectile_count", "投射物の数は強すぎるので小ノードには出さない")
+	for stat in Stats.NAMES:
+		if stat == "projectile_count":
+			assert_does_not_have(flat_stats, stat, "投射物の数は強すぎるので小ノードには出さない")
+		else:
+			assert_has(flat_stats, stat)
 
 
-func test_基礎値が0のステータスにはincreasedを付けない():
-	for seed in 30:
-		for effect in _all_effects(generator.generate(seed)):
-			if effect["type"] == "increased":
-				assert_ne(Stats.BASE[effect["stat"]], 0, "seed %d: %s" % [seed, effect])
-
-
-func test_整数で使うステータスにはincreasedを付けない():
-	for seed in 30:
-		for effect in _all_effects(generator.generate(seed)):
-			if effect["type"] == "increased":
-				assert_does_not_have(Stats.INTEGER_STATS, effect["stat"], "seed %d" % seed)
-
-
-func test_テーマのないnotableはincreasedを2つ以上持つ():
+func test_テーマのないnotableは違うステータスのflatを2つ持ち小ノードより値が大きい():
 	var checked := 0
 	for seed in 20:
 		var tree := generator.generate(seed)
 		for node in _nodes_of_kind(tree, "notable").filter(func(n: SkillNode): return n.name == ""):
 			checked += 1
-			assert_gte(node.effects.size(), 2)
+			assert_eq(node.effects.size(), 2)
+			assert_ne(node.effects[0]["stat"], node.effects[1]["stat"])
 			for effect in node.effects:
-				assert_eq(effect["type"], "increased")
+				assert_eq(effect["type"], "flat")
+				assert_gte(effect["value"], SkillTreeGenerator.FLAT_RANGE[effect["stat"]][1])
 	assert_gt(checked, 0)
 
 
-func test_keystoneは名前を持ちプラスのmoreとマイナスのmoreを両方持つ():
+func test_keystoneは名前を持ちプラスの足し算とマイナスの足し算を両方持つ():
 	for seed in 50:
 		for node in _nodes_of_kind(generator.generate(seed), "keystone"):
 			assert_ne(node.name, "")
-			# ルールを変えるキーストーン（override・convert）は、利得と代償がmoreの形をとらない
+			# ルールを変えるキーストーン（override・convert）は、利得と代償が足し算の形をとらない
 			if node.effects.any(func(e): return e["type"] in ["override", "convert"]):
 				continue
-			var mores: Array = node.effects.filter(func(e): return e["type"] == "more").map(func(e): return e["value"])
-			assert_true(mores.any(func(v): return v > 0), "%s に利得がない" % node.name)
-			assert_true(mores.any(func(v): return v < 0), "%s に代償がない" % node.name)
+			var flats: Array = node.effects.filter(func(e): return e["type"] == "flat").map(func(e): return e["value"])
+			assert_true(flats.any(func(v): return v > 0), "%s に利得がない" % node.name)
+			assert_true(flats.any(func(v): return v < 0), "%s に代償がない" % node.name)
 
 
 ## どれかのシードで生成されたツリーから、その名前のキーストーンを探す
