@@ -92,7 +92,7 @@ func test_移動速度と射程の効果を表示する():
 
 
 func test_回避率と毎分のHP回復とEXP獲得量の効果を表示する():
-	assert_eq(Stats.describe([{"type": "flat", "stat": "dodge", "value": 3}]), "回避率 +3ポイント")
+	assert_eq(Stats.describe([{"type": "flat", "stat": "dodge", "value": 3}]), "回避率 +3%")
 	assert_eq(Stats.describe([{"type": "flat", "stat": "hp_regen", "value": 10}]), "毎分のHP回復 +10")
 	assert_eq(Stats.describe([{"type": "increased", "stat": "exp_gain", "value": 10}]), "EXP獲得量 +10%")
 
@@ -159,8 +159,8 @@ func test_on_hitは発動率と付与する状態異常を表示する():
 	assert_eq(Stats.describe([{"type": "on_hit", "chance": 20, "apply": "poison"}]), "攻撃時 20%で毒を付与")
 
 
-func test_百分率のステータスのflatはポイントで表示する():
-	assert_eq(Stats.describe([{"type": "flat", "stat": "crit_chance", "value": 20}]), "クリティカル率 +20ポイント")
+func test_百分率のステータスのflatは数値にパーセントを付けて表示する():
+	assert_eq(Stats.describe([{"type": "flat", "stat": "crit_chance", "value": 20}]), "クリティカル率 +20%")
 
 
 func test_overrideはほかの効果に関係なくステータスをその値にする():
@@ -214,7 +214,7 @@ func test_overrideを常にその値として表示する():
 func test_convertを変換先と1あたりの量で表示する():
 	var effect := {"type": "convert", "from": "dodge", "to": "defense", "ratio": 200}
 
-	assert_eq(Stats.describe([effect]), "回避率を防御力に変換する（1ポイントにつき防御力 +2）")
+	assert_eq(Stats.describe([effect]), "回避率を防御力に変換する（1%につき防御力 +2）")
 
 
 func test_すべてのステータスにアイコンがある():
@@ -258,7 +258,7 @@ func test_ステータスの内訳には変換と上書きと条件付きの効�
 
 	assert_eq(Stats.breakdown("defense", sources), [
 		"基礎 10",
-		"鉄壁　回避率から変換（1ポイントにつき +1）",
+		"鉄壁　回避率から変換（1%につき +1）",
 		"毒手　敵が毒のとき +20%",
 	])
 	assert_eq(Stats.breakdown("dodge", sources), [
@@ -267,3 +267,9 @@ func test_ステータスの内訳には変換と上書きと条件付きの効�
 		"不動　常に0%",
 		"呪い　-10%",
 	])
+
+
+func test_内訳でも百分率のステータスのflatは数値にパーセントを付けて表示する():
+	var sources := [{"label": "鋭い目", "effects": [{"type": "flat", "stat": "crit_chance", "value": 3}]}]
+
+	assert_eq(Stats.breakdown("crit_chance", sources), ["基礎 5%", "鋭い目　+3%"])

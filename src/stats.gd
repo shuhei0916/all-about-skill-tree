@@ -109,7 +109,7 @@ static func _describe_one(effect: Dictionary) -> String:
 	if effect["type"] == "on_hit":
 		return "攻撃時 %d%%で%sを付与" % [effect["chance"], STATUS_LABELS[effect["apply"]]]
 	if effect["type"] == "convert":
-		var unit := "ポイント" if PERCENT_STATS.has(effect["from"]) else ""
+		var unit := "%" if PERCENT_STATS.has(effect["from"]) else ""
 		return "%sを%sに変換する（1%sにつき%s +%s）" % [LABELS[effect["from"]], LABELS[effect["to"]],
 			unit, LABELS[effect["to"]], _format_number(effect["ratio"] / 100.0)]
 	if effect["type"] == "override":
@@ -118,7 +118,7 @@ static func _describe_one(effect: Dictionary) -> String:
 	var text := ""
 	match effect["type"]:
 		"flat":
-			var unit := "ポイント" if PERCENT_STATS.has(effect["stat"]) else ""
+			var unit := "%" if PERCENT_STATS.has(effect["stat"]) else ""
 			text = "%s +%d%s" % [label, effect["value"], unit]
 		"increased":
 			text = "%s +%d%%" % [label, effect["value"]]
@@ -157,7 +157,7 @@ static func breakdown(stat: String, sources: Array) -> Array[String]:
 		var pieces: Array[String] = []
 		var total: Dictionary = totals[label]
 		if total["flat"] != 0.0:
-			pieces.append("%s%s" % [_signed(total["flat"]), "ポイント" if PERCENT_STATS.has(stat) else ""])
+			pieces.append("%s%s" % [_signed(total["flat"]), "%" if PERCENT_STATS.has(stat) else ""])
 		if total["increased"] != 0.0:
 			pieces.append("%s%%" % _signed(total["increased"]))
 		if not is_equal_approx(total["more"], 1.0):
@@ -182,7 +182,7 @@ static func _breakdown_piece(stat: String, effect: Dictionary) -> String:
 			if effect["from"] == stat:
 				return "%sに変換されて0になる" % LABELS[effect["to"]]
 			if effect["to"] == stat:
-				var unit := "ポイント" if PERCENT_STATS.has(effect["from"]) else ""
+				var unit := "%" if PERCENT_STATS.has(effect["from"]) else ""
 				return "%sから変換（1%sにつき +%s）" % [LABELS[effect["from"]], unit, _format_number(effect["ratio"] / 100.0)]
 			return ""
 	if effect["stat"] != stat:
