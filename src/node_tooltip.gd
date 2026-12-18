@@ -1,9 +1,10 @@
 class_name NodeTooltip
 extends PanelContainer
 ## スキルツリーのノードやアイテムにカーソルを合わせたときに、カーソルの近くに出す説明。
-## ノードの名前・効果と取得したときにステータスがどう変わるか、アイテムの名前・効果を見せる。
+## ノードの名前・効果、アイテムの名前・効果を見せる。
 ## アイテムは PoE2 のように、Shift を押している間だけ装備中のアイテムの説明を横に並べて比べられる（並べるのは Main）。
 
+## 説明の最小の幅。長い行は折り返さず、行に合わせて広げる
 const WIDTH := 280.0
 ## 行の頭に付けるステータスのアイコンの大きさ
 const ICON_SIZE := 16
@@ -39,7 +40,7 @@ func _init() -> void:
 	_label.bbcode_enabled = true
 	_label.fit_content = true
 	_label.scroll_active = false
-	_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_label.custom_minimum_size.x = WIDTH
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
@@ -132,20 +133,7 @@ func _describe(node: SkillNode, allocation: SkillAllocation) -> String:
 	lines.append_array(_effect_lines(node.effects))
 	if allocation.is_unlocked(node.id):
 		lines.append("取得済み")
-		return "\n".join(lines)
-	# 取得した場合にステータスがどう変わるかを見せる（条件付き効果は条件が成立していないときの値）
-	lines.append_array(_changes(allocation.stats(), allocation.stats_if_unlocked(node.id)))
 	return "\n".join(lines)
-
-
-## 表示上の値が変わるステータスを「  攻撃力 10 → 13」の行にする。
-func _changes(before: Dictionary, after: Dictionary) -> Array[String]:
-	var lines: Array[String] = []
-	for stat in Stats.NAMES:
-		if roundi(after[stat]) != roundi(before[stat]):
-			lines.append("  %s%s %s → %s" % [_icon(stat),
-				Stats.LABELS[stat], Stats.format_value(stat, before[stat]), Stats.format_value(stat, after[stat])])
-	return lines
 
 
 ## 効果を1行ずつ、効くステータスのアイコンを付けて表す。

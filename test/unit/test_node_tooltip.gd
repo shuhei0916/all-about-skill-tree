@@ -21,12 +21,13 @@ func before_each():
 	tooltip = autofree(NodeTooltip.new())
 
 
-func test_ノードの名前と効果と取得したときの変化を表示する():
+func test_ノードの効果を表示し取得したときの変化は出さない():
 	tooltip.show_node(a, allocation)
 
 	assert_true(tooltip.visible)
 	assert_string_contains(tooltip.text, "攻撃力 +3")
-	assert_string_contains(tooltip.text, "攻撃力 10 → 13")
+	assert_false(tooltip.text.contains("→"))
+	assert_false(tooltip.text.contains("取得すると"))
 
 
 func test_名前のないノードは種類名を出さない():
@@ -40,18 +41,18 @@ func test_名前のないノードは種類名を出さない():
 	assert_false(tooltip.text.contains("キーストーン"))
 
 
-func test_効果と変化の行にステータスのアイコンを付ける():
+func test_効果の行にステータスのアイコンを付ける():
 	tooltip.show_node(a, allocation)
 
 	var icon := "[img=%d]%s[/img]" % [NodeTooltip.ICON_SIZE, Stats.icon_path("attack")]
-	assert_eq(tooltip.bbcode.count(icon), 2, "効果の行と変化の行")
+	assert_eq(tooltip.bbcode.count(icon), 1)
 
 
 func test_名前のあるノードは名前を表示する():
 	tooltip.show_node(b, allocation)
 
 	assert_string_contains(tooltip.text, "【散弾】")
-	assert_string_contains(tooltip.text, "投射物の数 1 → 3")
+	assert_false(tooltip.text.contains("→"))
 	assert_false(tooltip.text.contains("まだ取得できません"), "取得できないことはクリックしたときに知らせる")
 
 
@@ -61,7 +62,6 @@ func test_取得済みのノードは取得済みと表示する():
 	tooltip.show_node(a, allocation)
 
 	assert_string_contains(tooltip.text, "取得済み")
-	assert_false(tooltip.text.contains("→"), "取得済みなら変化は出さない")
 
 
 func test_ルートはスタート地点と表示する():
@@ -130,6 +130,28 @@ func test_アイテムの名前と種類と効果を表示し装備したとき�
 	assert_string_contains(tooltip.text, "攻撃力 +3")
 	assert_false(tooltip.text.contains("装備すると"))
 	assert_false(tooltip.text.contains("→"))
+
+
+func test_長い行も途中で折り返さず説明の幅を広げる():
+	add_child(tooltip)
+	var item := _magic_bow()
+	item.base_name = "とても長い名前の紅玉の指輪"
+
+	tooltip.show_item(item, Equipment.new())
+	await wait_process_frames(2)
+
+	var label: RichTextLabel = tooltip.get_child(0)
+	assert_eq(label.get_line_count(), tooltip.text.split("\n").size(), "1行が2行に折り返されていない")
+	assert_gt(tooltip.size.x, NodeTooltip.WIDTH, "長い行に合わせて広がる")
+
+
+func test_短い説明でも幅は最小の幅より狭くならない():
+	add_child(tooltip)
+
+	tooltip.show_node(a, allocation)
+	await wait_process_frames(2)
+
+	assert_gte(tooltip.size.x, NodeTooltip.WIDTH)
 
 
 func test_同じ欄に装備しているアイテムがあればShiftで比較できると案内する():

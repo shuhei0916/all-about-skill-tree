@@ -54,11 +54,6 @@ func stats() -> Dictionary:
 	return Stats.calculate(all_effects())
 
 
-## 指定したノードも取得した場合のステータスを返す。実際には取得しない。
-func stats_if_unlocked(id: int) -> Dictionary:
-	return Stats.calculate(all_effects() + tree.get_node(id).effects)
-
-
 ## アンロック済みノードの効果と、ツリーの外の効果。ステージにはこれを渡す。
 func all_effects() -> Array:
 	var effects := unlocked_effects()
