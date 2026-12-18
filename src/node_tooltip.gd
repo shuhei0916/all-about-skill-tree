@@ -1,7 +1,8 @@
 class_name NodeTooltip
 extends PanelContainer
 ## スキルツリーのノードやアイテムにカーソルを合わせたときに、カーソルの近くに出す説明。
-## ノード（アイテム）の名前・効果と、取得（装備）したときにステータスがどう変わるかを見せる。
+## ノードの名前・効果と取得したときにステータスがどう変わるか、アイテムの名前・効果を見せる。
+## アイテムは PoE2 のように、Shift を押している間だけ装備中のアイテムの説明を横に並べて比べられる（並べるのは Main）。
 
 const WIDTH := 280.0
 ## 行の頭に付けるステータスのアイコンの大きさ
@@ -9,6 +10,8 @@ const ICON_SIZE := 16
 ## カーソルからツールチップの角までのずれ
 const CURSOR_OFFSET := Vector2(16, 16)
 const BORDER_COLOR := Color("5b6070")
+## 比較の説明どうしの隙間
+const GAP := 6.0
 
 ## 表示している文章（アイコンを除く）
 var text: String:
@@ -53,8 +56,7 @@ func show_node(node: SkillNode, allocation: SkillAllocation) -> void:
 
 
 ## item の説明を表示する。枠はレアリティの色にする。
-## allocation の extra_sources には、equipment の出どころが入っているものとする。
-func show_item(item: Item, allocation: SkillAllocation, equipment: Equipment) -> void:
+func show_item(item: Item, equipment: Equipment) -> void:
 	_style.border_color = Item.RARITY_COLORS[item.rarity]
 	var lines: Array[String] = [
 		"【%s】" % item.display_name(),
@@ -65,12 +67,9 @@ func show_item(item: Item, allocation: SkillAllocation, equipment: Equipment) ->
 		lines.append("――――――――")
 		lines.append_array(_effect_lines(item.affixes.map(func(a: Dictionary): return a["effect"])))
 	if equipment.slot_of(item) != "":
-		lines.append("装備中")
-	else:
-		# 入るスロットのアイテムと入れ替えたときの変化（指輪は空いている指輪欄に入る）
-		lines.append("装備すると:")
-		lines.append_array(_changes(allocation.stats(),
-			Stats.calculate(allocation.unlocked_effects() + equipment.effects_if_equipped(item))))
+		lines.append("[color=#f2c14e]装備中[/color]")
+	elif not equipment.compare_targets(item).is_empty():
+		lines.append("[color=#6f7483]Shift で装備中のアイテムと比較[/color]")
 	_show_text("\n".join(lines))
 
 
@@ -103,6 +102,24 @@ static func place(cursor: Vector2, tooltip_size: Vector2, bounds: Rect2) -> Vect
 	if pos.y + tooltip_size.y > bounds.end.y:
 		pos.y = cursor.y - CURSOR_OFFSET.y - tooltip_size.y
 	return pos.clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
+
+
+## 比較の説明を、元の説明（main）の左に並べたときの位置を [元の説明, 比較の説明…] の順で返す。
+## 左に入りきらなければ全体を右にずらす。上端はそろえ、いちばん背の高い説明が bounds に収まる高さにする。
+static func place_beside(main: Rect2, sizes: Array, bounds: Rect2) -> Array[Vector2]:
+	var left := main.position.x
+	var tallest := main.size.y
+	for s: Vector2 in sizes:
+		left -= GAP + s.x
+		tallest = maxf(tallest, s.y)
+	var shift := maxf(bounds.position.x - left, 0.0)
+	var y := clampf(main.position.y, bounds.position.y, maxf(bounds.end.y - tallest, bounds.position.y))
+	var x := main.position.x + shift
+	var positions: Array[Vector2] = [Vector2(x, y)]
+	for s: Vector2 in sizes:
+		x -= GAP + s.x
+		positions.append(Vector2(x, y))
+	return positions
 
 
 func _describe(node: SkillNode, allocation: SkillAllocation) -> String:

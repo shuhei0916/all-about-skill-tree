@@ -213,3 +213,19 @@ func test_装備中のアイテムの名前と効果を出どころとして返�
 	assert_eq(equipment.sources(), [
 		{"label": "短弓", "effects": [{"type": "flat", "stat": "attack", "value": 5}]},
 	])
+
+
+func test_比べる相手は同じ欄に装備しているアイテムで指輪なら両方の指輪():
+	var inventory := Inventory.new()
+	var equipment := Equipment.new()
+	var bow := ItemGenerator.create("short_bow")
+	var ring_a := _ring()
+	var ring_b := _ring()
+	for item in [bow, ring_a, ring_b]:
+		inventory.add(item)
+		equipment.equip(item, inventory)
+
+	assert_eq(equipment.compare_targets(ItemGenerator.create("short_bow")), [bow])
+	assert_eq(equipment.compare_targets(_ring()), [ring_a, ring_b])
+	assert_eq(equipment.compare_targets(bow), [], "装備中のアイテムは比べない")
+	assert_eq(Equipment.new().compare_targets(bow), [], "何も装備していなければ比べない")

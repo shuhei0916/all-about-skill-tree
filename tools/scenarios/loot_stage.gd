@@ -1,6 +1,7 @@
 extends RefCounted
 ## 環境変数 STAGE（既定 5）のステージを、COUNT 個（既定 6）のアイテムを拾ってクリアした状態にし、インベントリを開く。
 ## EQUIP=1 なら、インベントリの最初のアイテムをクリックして装備し、ステータスの変化を出力する。
+## SHIFT=1 なら（HOVER と一緒に使う）、最後に HOVER のアイテムへ合わせ直して Shift を押し、装備中のアイテムとの比較を出す。
 ## 乱数のシードは SEED（既定 1）。
 
 
@@ -76,3 +77,18 @@ func run(scene: Node) -> void:
 		var motion := InputEventMouseMotion.new()
 		motion.position = view.cell_center(Vector2i(int(to[0]), int(to[1])))
 		view._gui_input(motion)
+	if OS.get_environment("SHIFT") == "1" and OS.has_environment("HOVER"):
+		# HOVER のアイテムに合わせ直してから Shift を押し、装備中のアイテムとの比較を出す（スクショ用）
+		var view: InventoryView = scene._inventory_view
+		scene._on_item_hovered(view._hovered)
+		var shift := InputEventKey.new()
+		shift.keycode = KEY_SHIFT
+		shift.physical_keycode = KEY_SHIFT
+		shift.pressed = true
+		Input.parse_input_event(shift)
+		await scene.get_tree().process_frame
+		await scene.get_tree().process_frame
+		print("[scenario] 合わせたアイテム: %s" % scene._tooltip.text.replace("\n", " / "))
+		for compare in scene._compare_tooltips:
+			if compare.visible:
+				print("[scenario] 比較: %s at %s" % [compare.text.replace("\n", " / "), compare.position])

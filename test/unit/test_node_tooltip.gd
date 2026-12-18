@@ -118,69 +118,80 @@ func _magic_bow() -> Item:
 	return item
 
 
-func test_アイテムの名前と種類と効果と装備したときの変化を表示する():
+func test_アイテムの名前と種類と効果を表示し装備したときの変化は出さない():
 	var equipment := Equipment.new()
 
-	tooltip.show_item(_magic_bow(), allocation, equipment)
+	tooltip.show_item(_magic_bow(), equipment)
 
 	assert_true(tooltip.visible)
 	assert_string_contains(tooltip.text, "【鋭い短弓】")
 	assert_string_contains(tooltip.text, "短弓　マジック　アイテムレベル 3")
 	assert_string_contains(tooltip.text, "射程 +60")
 	assert_string_contains(tooltip.text, "攻撃力 +3")
-	assert_string_contains(tooltip.text, "装備すると")
-	assert_string_contains(tooltip.text, "攻撃力 10 → 13")
-	assert_string_contains(tooltip.text, "射程 300 → 360")
+	assert_false(tooltip.text.contains("装備すると"))
+	assert_false(tooltip.text.contains("→"))
 
 
-func test_装備中の武器と入れ替えたときの変化を表示する():
+func test_同じ欄に装備しているアイテムがあればShiftで比較できると案内する():
 	var inventory := Inventory.new()
 	var equipment := Equipment.new()
 	var old := _magic_bow()
 	inventory.add(old)
 	equipment.equip(old, inventory)
-	allocation.extra_sources = equipment.sources()
 	var wand := Item.new()
 	wand.base_name = "ワンド"
 
-	tooltip.show_item(wand, allocation, equipment)
+	tooltip.show_item(wand, equipment)
 
-	assert_string_contains(tooltip.text, "攻撃力 13 → 10")
-	assert_string_contains(tooltip.text, "射程 360 → 300")
+	assert_string_contains(tooltip.text, "Shift")
 
 
-func test_装備中の武器には装備中と表示する():
+func test_比較する装備がなければShiftの案内を出さない():
+	tooltip.show_item(_magic_bow(), Equipment.new())
+
+	assert_false(tooltip.text.contains("Shift"))
+
+
+func test_装備中のアイテムには装備中と表示しShiftの案内は出さない():
 	var inventory := Inventory.new()
 	var equipment := Equipment.new()
 	var bow := _magic_bow()
 	inventory.add(bow)
 	equipment.equip(bow, inventory)
-	allocation.extra_sources = equipment.sources()
 
-	tooltip.show_item(bow, allocation, equipment)
+	tooltip.show_item(bow, equipment)
 
 	assert_string_contains(tooltip.text, "装備中")
-	assert_false(tooltip.text.contains("装備すると"))
+	assert_false(tooltip.text.contains("Shift"))
 
 
-func test_指輪は空いている指輪欄に入れたときの変化を表示する():
-	var inventory := Inventory.new()
-	var equipment := Equipment.new()
-	var ring := Item.new()
-	ring.slot = "ring"
-	ring.base_name = "紅玉の指輪"
-	ring.implicits = [{"type": "flat", "stat": "attack", "value": 2}]
-	inventory.add(ring)
-	equipment.equip(ring, inventory)
-	allocation.extra_sources = equipment.sources()
-	var new_ring := Item.new()
-	new_ring.slot = "ring"
-	new_ring.implicits = [{"type": "flat", "stat": "attack", "value": 3}]
+# place_beside は [元の説明の位置, 比較の説明の位置…] を返す
+func test_比較の説明は元の説明の左に上端をそろえて並べる():
+	var main := Rect2(Vector2(700, 200), Vector2(300, 250))
+	var bounds := Rect2(Vector2.ZERO, Vector2(1280, 720))
 
-	tooltip.show_item(new_ring, allocation, equipment)
+	var positions := NodeTooltip.place_beside(main, [Vector2(280, 200), Vector2(280, 180)], bounds)
 
-	# 1つ目の指輪はそのままで、2つ目の指輪欄に入る
-	assert_string_contains(tooltip.text, "攻撃力 12 → 15")
+	assert_eq(positions, [Vector2(700, 200), Vector2(700 - NodeTooltip.GAP - 280, 200), Vector2(700 - NodeTooltip.GAP * 2 - 560, 200)])
+
+
+func test_左に入りきらなければ元の説明ごと右にずらす():
+	var main := Rect2(Vector2(100, 200), Vector2(300, 250))
+	var bounds := Rect2(Vector2.ZERO, Vector2(1280, 720))
+
+	var positions := NodeTooltip.place_beside(main, [Vector2(280, 200)], bounds)
+
+	assert_eq(positions, [Vector2(280 + NodeTooltip.GAP, 200), Vector2(0, 200)])
+
+
+func test_いちばん背の高い説明が下にはみ出さない高さで上端をそろえる():
+	var main := Rect2(Vector2(700, 500), Vector2(300, 200))
+	var bounds := Rect2(Vector2.ZERO, Vector2(1280, 720))
+
+	var positions := NodeTooltip.place_beside(main, [Vector2(280, 300)], bounds)
+
+	assert_eq(positions[0].y, 720.0 - 300.0)
+	assert_eq(positions[1].y, 720.0 - 300.0)
 
 
 func test_ステータスの内訳を表示する():

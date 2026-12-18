@@ -35,6 +35,10 @@ var _stat_panel: StatPanel
 ## 見出しの下に出す一言（結果の詳細や、保存・読み込みの結果）
 var _message_label: Label
 var _tooltip: NodeTooltip
+## Shift を押している間、カーソルを合わせたアイテムの横に出す装備中のアイテムの説明（指輪は2つまで）
+var _compare_tooltips: Array[NodeTooltip] = []
+## カーソルを合わせているアイテム。なければ null
+var _hovered_item: Item
 ## 取得できないノードをクリックしたときに、カーソルのそばに理由を出す
 var _floating_message: FloatingMessage
 ## ツリー上の最後のカーソル位置（画面の座標）。ツールチップをこの近くに出す
@@ -108,7 +112,7 @@ func _build_ui() -> void:
 	_view.node_hovered.connect(_on_node_hovered)
 	_view.unlock_failed.connect(_on_unlock_failed)
 	_view.gui_input.connect(_on_view_gui_input.bind(_view))
-	_view.mouse_exited.connect(func(): _tooltip.hide())
+	_view.mouse_exited.connect(func(): _hide_tooltip())
 	left.add_child(_view)
 
 	_inventory_page = CenterContainer.new()
@@ -119,7 +123,7 @@ func _build_ui() -> void:
 	_inventory_view.item_hovered.connect(_on_item_hovered)
 	_inventory_view.equipment_changed.connect(_on_equipment_changed)
 	_inventory_view.gui_input.connect(_on_view_gui_input.bind(_inventory_view))
-	_inventory_view.mouse_exited.connect(func(): _tooltip.hide())
+	_inventory_view.mouse_exited.connect(func(): _hide_tooltip())
 	_inventory_page.add_child(_inventory_view)
 
 	var hint := _make_label("ノードにカーソルを合わせると効果を表示　緑のノードをクリックで取得　T / I で切り替え　Esc でメニュー")
@@ -150,6 +154,11 @@ func _build_ui() -> void:
 	_tooltip = NodeTooltip.new()
 	_tree_screen.add_child(_tooltip)
 	_tooltip.top_level = true
+	for i in 2:
+		var compare := NodeTooltip.new()
+		_tree_screen.add_child(compare)
+		compare.top_level = true
+		_compare_tooltips.append(compare)
 	_floating_message = FloatingMessage.new()
 	_tree_screen.add_child(_floating_message)
 	_floating_message.top_level = true
@@ -271,7 +280,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## ツリー画面の左側を、インベントリ（inventory が true）かスキルツリーにする。
 func _show_page(inventory: bool) -> void:
-	_tooltip.hide()
+	_hide_tooltip()
 	_view.visible = not inventory
 	_inventory_page.visible = inventory
 	_inventory_tab.set_pressed_no_signal(inventory)
@@ -364,7 +373,7 @@ func _seed_from_text(text: String) -> int:
 
 func _start_stage() -> void:
 	_tree_screen.hide()
-	_tooltip.hide()
+	_hide_tooltip()
 	_stage_view.show()
 	_stage_view.start(Stage.new(_allocation.all_effects(), randi(), _stage_number), _level)
 
@@ -434,10 +443,51 @@ func _on_unlock_failed(_node: SkillNode, reason: String) -> void:
 
 func _on_item_hovered(item: Item) -> void:
 	if item == null:
-		_tooltip.hide()
+		_hide_tooltip()
 		return
-	_tooltip.show_item(item, _allocation, _equipment)
+	_hovered_item = item
+	_tooltip.show_item(item, _equipment)
 	_move_tooltip()
+	_update_compare()
+
+
+## 説明と、比較のために横に出した説明をまとめて隠す。
+func _hide_tooltip() -> void:
+	_hovered_item = null
+	_tooltip.hide()
+	for compare in _compare_tooltips:
+		compare.hide()
+
+
+## Shift を押していれば、カーソルを合わせたアイテムと同じ欄の装備中のアイテムの説明を横に並べる。
+func _update_compare() -> void:
+	var targets: Array[Item] = []
+	if _hovered_item != null and _tooltip.visible and Input.is_physical_key_pressed(KEY_SHIFT):
+		targets = _equipment.compare_targets(_hovered_item)
+	for i in _compare_tooltips.size():
+		if i < targets.size():
+			_compare_tooltips[i].show_item(targets[i], _equipment)
+		else:
+			_compare_tooltips[i].hide()
+	_place_compare()
+
+
+func _place_compare() -> void:
+	var shown := _compare_tooltips.filter(func(t: NodeTooltip): return t.visible)
+	if shown.is_empty():
+		return
+	var sizes := shown.map(func(t: NodeTooltip): return t.get_combined_minimum_size())
+	var main := Rect2(_tooltip.position, _tooltip.get_combined_minimum_size())
+	var positions := NodeTooltip.place_beside(main, sizes, get_viewport_rect())
+	_tooltip.position = positions[0]
+	for i in shown.size():
+		shown[i].position = positions[i + 1]
+
+
+## Shift の押し下げと離しは、どの画面部品がフォーカスを持っていても受け取る。
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.keycode == KEY_SHIFT and not event.echo and _hovered_item != null:
+		_update_compare()
 
 
 func _on_stat_hovered(stat: String) -> void:
@@ -464,3 +514,4 @@ func _on_view_gui_input(event: InputEvent, source: Control) -> void:
 func _move_tooltip() -> void:
 	_tooltip.position = NodeTooltip.place(
 		_cursor, _tooltip.get_combined_minimum_size(), get_viewport_rect())
+	_place_compare()

@@ -106,6 +106,18 @@ func sources() -> Array:
 	return result
 
 
+## item と比べる、同じ欄に装備しているアイテム（指輪なら両方の指輪欄）。item が装備中なら空。
+func compare_targets(item: Item) -> Array[Item]:
+	var result: Array[Item] = []
+	if slot_of(item) != "":
+		return result
+	for slot in slots_for(item):
+		var equipped := get_item(slot)
+		if equipped != null:
+			result.append(equipped)
+	return result
+
+
 ## item を default_slot に装備した場合の効果（そのスロットのアイテムと入れ替えたもの）。装備中なら今のまま。
 func effects_if_equipped(item: Item) -> Array:
 	if slot_of(item) != "":
