@@ -23,5 +23,5 @@ var slot := "weapon"
 ## インベントリで使うマスの数（横×縦）
 var size := Vector2i.ONE
 var effects: Array = []
-## 武器の攻撃の値（Stats.WEAPON_STATS と、攻撃間隔の秒数 interval）。武器でなければ空
+## 武器の攻撃の値（Stats.WEAPON_STATS と、ダメージ damage・攻撃間隔の秒数 interval）。武器でなければ空
 var weapon := {}

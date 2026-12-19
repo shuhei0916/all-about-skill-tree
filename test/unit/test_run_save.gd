@@ -1,0 +1,102 @@
+extends GutTest
+## ランの途中経過の保存。ツリー・取得したノード・レベル・ウェーブ・アイテムを元どおりに戻せること。
+
+const PATH := "user://test_run_save.json"
+
+var allocation: SkillAllocation
+var level: PlayerLevel
+var inventory: Inventory
+var equipment: Equipment
+
+
+func before_each():
+	RunSave.path = PATH
+	RunSave.remove()
+	allocation = SkillAllocation.new(SkillTreeGenerator.new().generate(7), 3)
+	allocation.unlock(allocation.tree.children_of(0)[0].id)
+	allocation.unlock(allocation.tree.children_of(allocation.tree.children_of(0)[0].id)[0].id)
+	level = PlayerLevel.new()
+	level.level = 4
+	level.exp = 2
+	inventory = Inventory.new()
+	inventory.place(ItemGenerator.create("crossbow", "epic"), Vector2i(3, 2))
+	equipment = Equipment.starter()
+
+
+func after_each():
+	RunSave.remove()
+	RunSave.path = RunSave.DEFAULT_PATH
+
+
+func _save() -> void:
+	RunSave.save(allocation, level, 5, inventory, equipment)
+
+
+func test_保存して読み込むとすべて元どおりになる():
+	_save()
+
+	var run := RunSave.load_run()
+
+	assert_eq(run["stage_number"], 5)
+	assert_eq(run["level"].level, 4)
+	assert_eq(run["level"].exp, 2)
+	var restored: SkillAllocation = run["allocation"]
+	assert_eq(restored.points, 1)
+	assert_eq(restored.unlocked_nodes().map(func(n): return n.id), allocation.unlocked_nodes().map(func(n): return n.id))
+	var serializer := SkillTreeSerializer.new()
+	assert_eq(serializer.to_json(restored.tree), serializer.to_json(allocation.tree))
+	var item: Item = run["inventory"].items[0]
+	assert_eq([item.base_id, item.rarity, run["inventory"].position_of(item)], ["crossbow", "epic", Vector2i(3, 2)])
+	assert_eq(run["equipment"].get_item("weapon1").base_id, "short_bow")
+	assert_null(run["equipment"].get_item("weapon2"))
+
+
+func test_アイテムは種類とレアリティだけを保存し性能は今のゲームのものになる():
+	_save()
+
+	assert_false(FileAccess.get_file_as_string(PATH).contains("interval"))
+	assert_eq(RunSave.load_run()["inventory"].items[0].weapon, ItemGenerator.create("crossbow", "epic").weapon)
+
+
+func test_保存は上書きされる():
+	_save()
+	level.level = 9
+	_save()
+
+	assert_eq(RunSave.load_run()["level"].level, 9)
+
+
+func test_保存がなければ空を返す():
+	assert_eq(RunSave.load_run(), {})
+
+
+func test_壊れた保存は別名で残して空を返す():
+	for broken in ["{こわれた", "[]", '{"version": 1}', '{"version": 99}']:
+		var file := FileAccess.open(PATH, FileAccess.WRITE)
+		file.store_string(broken)
+		file.close()
+
+		assert_eq(RunSave.load_run(), {}, broken)
+		assert_false(FileAccess.file_exists(PATH))
+		assert_eq(FileAccess.get_file_as_string(PATH + ".broken"), broken)
+	DirAccess.remove_absolute(PATH + ".broken")
+
+
+func test_なくなった種類のアイテムは飛ばしほかは戻す():
+	_save()
+	var text := FileAccess.get_file_as_string(PATH).replace("crossbow", "old_gun")
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+	var run := RunSave.load_run()
+
+	assert_eq(run["inventory"].items.size(), 0)
+	assert_eq(run["stage_number"], 5)
+
+
+func test_場所が空なら保存も読み込みもしない():
+	RunSave.path = ""
+	_save()
+
+	assert_eq(RunSave.load_run(), {})

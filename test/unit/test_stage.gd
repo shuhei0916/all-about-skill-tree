@@ -86,12 +86,12 @@ func _target(stage: Stage, offset: Vector2) -> StageEnemy:
 	return enemy
 
 
-func test_プレイヤーは射程内でいちばん近い敵を素早さに応じた間隔で攻撃する():
+func test_プレイヤーは射程内でいちばん近い敵を攻撃速度に応じた間隔で攻撃する():
 	var stage := _stage([NO_CRIT])
 	var near := _target(stage, Vector2(100, 0))
 	var far := _target(stage, Vector2(-200, 0))
 
-	# 素早さ10なら1秒に1回。1.5秒なら1回だけ攻撃する
+	# 攻撃速度100%なら1秒に1回。1.5秒なら1回だけ攻撃する
 	for i in 15:
 		stage.step(0.1, Vector2.ZERO)
 

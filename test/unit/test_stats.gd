@@ -2,11 +2,11 @@ extends GutTest
 
 
 func test_効果を表示用の文字列にする():
-	assert_eq(Stats.describe([{"type": "flat", "stat": "attack", "value": 3}]), "攻撃力 +3")
+	assert_eq(Stats.describe([{"type": "flat", "stat": "attack", "value": 3}]), "攻撃力 +3%")
 
 
 func test_複数の効果は改行でつなぐ():
-	assert_eq(Stats.describe([{"type": "flat", "stat": "hp", "value": 20}, {"type": "flat", "stat": "speed", "value": 1}]), "HP +20\n素早さ +1")
+	assert_eq(Stats.describe([{"type": "flat", "stat": "hp", "value": 20}, {"type": "flat", "stat": "speed", "value": 1}]), "HP +20\n攻撃速度 +1%")
 
 
 func test_flatは基礎値に足される():
@@ -26,7 +26,7 @@ func test_increasedは同じステータス同士で足し合わせてから掛�
 		{"type": "increased", "stat": "attack", "value": 20},
 	])
 
-	assert_almost_eq(stats["attack"], 13.0, 0.001)
+	assert_almost_eq(stats["attack"], 130.0, 0.001)
 
 
 func test_moreは1つずつ掛け合わせる():
@@ -36,14 +36,14 @@ func test_moreは1つずつ掛け合わせる():
 		{"type": "more", "stat": "attack", "value": 50},
 	])
 
-	assert_almost_eq(stats["attack"], 22.5, 0.001)
+	assert_almost_eq(stats["attack"], 225.0, 0.001)
 
 
 func test_マイナスのmoreは値を減らす():
 	# 基礎10 × 0.7 = 7
 	var stats := Stats.calculate([{"type": "more", "stat": "attack", "value": -30}])
 
-	assert_almost_eq(stats["attack"], 7.0, 0.001)
+	assert_almost_eq(stats["attack"], 70.0, 0.001)
 
 
 func test_基礎とflatの合計にincreasedとmoreを順に掛ける():
@@ -54,7 +54,7 @@ func test_基礎とflatの合計にincreasedとmoreを順に掛ける():
 		{"type": "flat", "stat": "attack", "value": 10},
 	])
 
-	assert_almost_eq(stats["attack"], 60.0, 0.001)
+	assert_almost_eq(stats["attack"], 330.0, 0.001)
 
 
 func test_increasedは百分率で表示する():
@@ -63,7 +63,7 @@ func test_increasedは百分率で表示する():
 
 func test_moreは倍率で表示する():
 	assert_eq(Stats.describe([{"type": "more", "stat": "attack", "value": 30}]), "攻撃力 ×1.3")
-	assert_eq(Stats.describe([{"type": "more", "stat": "speed", "value": -25}]), "素早さ ×0.75")
+	assert_eq(Stats.describe([{"type": "more", "stat": "speed", "value": -25}]), "攻撃速度 ×0.75")
 
 
 func test_クリティカル率とクリティカルダメージを持つ():
@@ -133,14 +133,14 @@ func test_上限に達したステータスは上限と付けて表示する():
 func test_条件付き効果は状況が条件を満たすときだけ計算に含まれる():
 	var effects := [{"type": "increased", "stat": "attack", "value": 50, "condition": "enemy_blinded"}]
 
-	assert_almost_eq(Stats.calculate(effects, {"enemy_blinded": true})["attack"], 15.0, 0.001)
-	assert_almost_eq(Stats.calculate(effects, {"enemy_blinded": false})["attack"], 10.0, 0.001)
+	assert_almost_eq(Stats.calculate(effects, {"enemy_blinded": true})["attack"], 150.0, 0.001)
+	assert_almost_eq(Stats.calculate(effects, {"enemy_blinded": false})["attack"], 100.0, 0.001)
 
 
 func test_状況を渡さなければ条件付き効果は含まれない():
 	var effects := [{"type": "more", "stat": "attack", "value": 50, "condition": "low_hp"}]
 
-	assert_almost_eq(Stats.calculate(effects)["attack"], 10.0, 0.001)
+	assert_almost_eq(Stats.calculate(effects)["attack"], 100.0, 0.001)
 
 
 func test_on_hitはステータスの計算に影響しない():
@@ -223,11 +223,11 @@ func test_すべてのステータスにアイコンがある():
 
 
 func test_ステータスの値を基礎値と比べる():
-	assert_eq(Stats.compare_to_base("attack", 12.0), 1)
-	assert_eq(Stats.compare_to_base("attack", 10.0), 0)
-	assert_eq(Stats.compare_to_base("attack", 8.0), -1)
+	assert_eq(Stats.compare_to_base("attack", 102.0), 1)
+	assert_eq(Stats.compare_to_base("attack", 100.0), 0)
+	assert_eq(Stats.compare_to_base("attack", 98.0), -1)
 	# 表示は整数に丸めるので、丸めて同じなら同じとみなす
-	assert_eq(Stats.compare_to_base("attack", 10.2), 0)
+	assert_eq(Stats.compare_to_base("attack", 100.2), 0)
 
 
 func test_ステータスの内訳は基礎値と出どころごとの効果を並べる():
@@ -242,7 +242,7 @@ func test_ステータスの内訳は基礎値と出どころごとの効果を�
 
 	# 同じ名前の出どころ（名前のない小ノード）はまとめ、そのステータスに効かない出どころは出さない
 	assert_eq(Stats.breakdown("attack", sources), [
-		"スキルツリー　+5、+10%",
+		"スキルツリー　+5%、+10%",
 		"散弾　×0.7",
 	])
 
@@ -275,29 +275,38 @@ func test_内訳でも百分率のステータスのflatは数値にパーセン
 
 
 func test_武器を渡すと武器の値を元にして計算する():
-	var effects := [{"type": "flat", "stat": "attack", "value": 3}]
+	var effects := [{"type": "flat", "stat": "range", "value": 30}]
 
-	var stats := Stats.calculate(effects, {}, {"attack": 20, "pierce": 2})
+	var stats := Stats.calculate(effects, {}, {"range": 200, "pierce": 2})
 
-	assert_eq(stats["attack"], 23.0)
+	assert_eq(stats["range"], 230.0)
 	assert_eq(stats["pierce"], 2.0)
-	assert_eq(stats["range"], float(Stats.BASE["range"]), "武器に書いていないものは基本の値")
+	assert_eq(stats["knockback"], float(Stats.BASE["knockback"]), "武器に書いていないものは基本の値")
 
 
 func test_武器に加わるステータスは一覧では上乗せの分だけを出しほかは値をそのまま出す():
-	assert_eq(Stats.panel_value("attack", 13.0), "+3")
-	assert_eq(Stats.panel_value("attack", 10.0), "0")
-	assert_eq(Stats.panel_value("speed", 8.0), "-2")
+	assert_eq(Stats.panel_value("attack", 103.0), "+3%")
+	assert_eq(Stats.panel_value("attack", 100.0), "0%")
+	assert_eq(Stats.panel_value("speed", 80.0), "-20%")
 	assert_eq(Stats.panel_value("crit_chance", 13.0), "+8%")
 	assert_eq(Stats.panel_value("defense", 18.0), "18")
 	assert_eq(Stats.panel_value("drop_rate", 12.0), "12%")
 
 
-func test_一覧の分類には弾の数と貫通のほかのすべてのステータスが1回ずつ入る():
+func test_一覧の分類には弾の数と貫通とノックバックのほかのすべてのステータスが1回ずつ入る():
 	var grouped := []
 	for group in Stats.GROUPS:
 		grouped.append_array(group["stats"])
 
 	for stat in Stats.NAMES:
-		assert_eq(grouped.count(stat), 0 if stat in ["projectile_count", "pierce"] else 1, stat)
+		assert_eq(grouped.count(stat), 0 if stat in ["projectile_count", "pierce", "knockback"] else 1, stat)
 	assert_eq(Stats.GROUPS.map(func(g): return g["label"]), ["生存", "火力", "機動", "成長"])
+
+
+func test_攻撃力は武器のダメージに攻撃速度は武器の速さに割合で掛かる():
+	var weapon := {"damage": 20, "interval": 0.5}
+	var stats := Stats.calculate([{"type": "flat", "stat": "attack", "value": 1}, {"type": "flat", "stat": "speed", "value": 50}], {}, weapon)
+
+	assert_almost_eq(Stats.weapon_damage(stats, weapon), 20.2, 0.001, "攻撃力 +1% でダメージが1%増える")
+	assert_almost_eq(Stats.attacks_per_second(stats, weapon), 3.0, 0.001)
+	assert_almost_eq(Stats.weapon_damage(Stats.calculate([]), {}), 10.0, 0.001, "武器がなければ基本の攻撃")

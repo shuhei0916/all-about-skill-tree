@@ -71,7 +71,7 @@ func _values(item: Item) -> Dictionary:
 
 func _dps(item: Item) -> float:
 	var s := Stats.calculate([], {}, item.weapon)
-	return s["attack"] / item.weapon["interval"] * s["projectile_count"] * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
+	return Stats.weapon_damage(s, item.weapon) * Stats.attacks_per_second(s, item.weapon) * s["projectile_count"] * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
 
 
 func test_武器の威力はレアリティが1つ上がるごとに2割以上上がる():
@@ -159,7 +159,7 @@ func test_アイテムのスロットは種類で決まり武器と防具と指�
 func test_どの武器も攻撃の値をひと通り自分で持ち装備の効果では攻撃を変えない():
 	for base in _weapons():
 		var item := ItemGenerator.create(base["id"], "legendary")
-		for key in ["attack", "interval", "crit_chance", "crit_damage", "range", "knockback", "projectile_count", "pierce", "life_steal"]:
+		for key in ["damage", "interval", "crit_chance", "crit_damage", "range", "knockback", "projectile_count", "pierce", "life_steal"]:
 			assert_has(item.weapon, key, base["name"])
 		for effect in item.effects:
 			assert_false(Stats.is_bonus(effect["stat"]), base["name"])

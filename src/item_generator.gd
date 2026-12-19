@@ -5,52 +5,52 @@ extends RefCounted
 
 ## アイテムの種類。slot はどの装備欄に入るか（weapon / armor / ring）、size はインベントリで使うマス（横×縦）。
 ## from_rarity はいちばん低いレアリティ。これより低いレアリティでは出ない。
-## weapon は武器の攻撃の値（Stats.WEAPON_STATS と、攻撃間隔の秒数 interval）、effects は装備している間の効果。
+## weapon は武器の攻撃の値（Stats.WEAPON_STATS と、ダメージ damage・攻撃間隔の秒数 interval）、effects は装備している間の効果。
 ## 数値を配列にすると、from_rarity から順のレアリティごとの値になる。配列でなければどのレアリティでも同じ。
 const BASES := [
 	{"id": "short_bow", "name": "短弓", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
-		"attack": [10, 14, 19, 27, 38], "interval": 1.0, "crit_chance": 5, "crit_damage": 150, "range": [360, 375, 390, 410, 430],
+		"damage": [10, 14, 19, 27, 38], "interval": 1.0, "crit_chance": 5, "crit_damage": 150, "range": [360, 375, 390, 410, 430],
 		"knockback": 5, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "wand", "name": "ワンド", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "weapon": {
-		"attack": [7, 9, 12, 16, 21], "interval": [0.6, 0.56, 0.52, 0.48, 0.44], "crit_chance": 3, "crit_damage": 150, "range": 300,
+		"damage": [7, 9, 12, 16, 21], "interval": [0.6, 0.56, 0.52, 0.48, 0.44], "crit_chance": 3, "crit_damage": 150, "range": 300,
 		"knockback": 2, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "crossbow", "name": "クロスボウ", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
-		"attack": [16, 21, 28, 39, 52], "interval": 1.33, "crit_chance": [10, 12, 15, 18, 22], "crit_damage": 175, "range": 320,
+		"damage": [16, 21, 28, 39, 52], "interval": 1.33, "crit_chance": [10, 12, 15, 18, 22], "crit_damage": 175, "range": 320,
 		"knockback": 8, "projectile_count": 1, "pierce": [1, 1, 2, 3, 4], "life_steal": 0}},
 	{"id": "throwing_knives", "name": "投げナイフ", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(1, 2), "weapon": {
-		"attack": [7, 10, 14, 19], "interval": [0.95, 0.92, 0.88, 0.82], "crit_chance": 10, "crit_damage": 200, "range": 260,
+		"damage": [7, 10, 14, 19], "interval": [0.95, 0.92, 0.88, 0.82], "crit_chance": 10, "crit_damage": 200, "range": 260,
 		"knockback": 3, "projectile_count": 2, "pierce": 0, "life_steal": 0}},
 	{"id": "long_bow", "name": "長弓", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 4), "weapon": {
-		"attack": [18, 25, 35, 47], "interval": 1.15, "crit_chance": 10, "crit_damage": 200, "range": [420, 450, 490, 530],
+		"damage": [18, 25, 35, 47], "interval": 1.15, "crit_chance": 10, "crit_damage": 200, "range": [420, 450, 490, 530],
 		"knockback": 8, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "shield_bow", "name": "大盾弩", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
-		"attack": [16, 22, 31, 43, 58], "interval": 1.4, "crit_chance": 3, "crit_damage": 150, "range": 300,
+		"damage": [16, 22, 31, 43, 58], "interval": 1.4, "crit_chance": 3, "crit_damage": 150, "range": 300,
 		"knockback": [20, 22, 24, 26, 28], "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "defense", "value": [6, 8, 11, 15, 20]}]},
 	{"id": "wind_ring", "name": "風切り輪", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "weapon": {
-		"attack": [8, 11, 15, 21, 29], "interval": 0.7, "crit_chance": 5, "crit_damage": 150, "range": 240,
+		"damage": [8, 11, 15, 21, 29], "interval": 0.7, "crit_chance": 5, "crit_damage": 150, "range": 240,
 		"knockback": 0, "projectile_count": 1, "pierce": [1, 1, 1, 2, 2], "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "move_speed", "value": [20, 30, 40, 55, 75]}]},
 	{"id": "pulse_staff", "name": "脈打つ杖", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "weapon": {
-		"attack": [10, 14, 20, 27, 38], "interval": 0.9, "crit_chance": 5, "crit_damage": 150, "range": 320,
+		"damage": [10, 14, 20, 27, 38], "interval": 0.9, "crit_chance": 5, "crit_damage": 150, "range": 320,
 		"knockback": 4, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "hp_regen", "value": [20, 30, 45, 65, 90]}]},
 	{"id": "mist_dagger", "name": "霞の短剣", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 2), "weapon": {
-		"attack": [6, 8, 10, 14, 19], "interval": 0.6, "crit_chance": [15, 18, 22, 26, 30], "crit_damage": [200, 215, 230, 250, 275], "range": 240,
+		"damage": [6, 8, 10, 14, 19], "interval": 0.6, "crit_chance": [15, 18, 22, 26, 30], "crit_damage": [200, 215, 230, 250, 275], "range": 240,
 		"knockback": 1, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "dodge", "value": [4, 6, 8, 11, 15]}]},
 	{"id": "blood_sickle", "name": "血吸いの鎌", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "weapon": {
-		"attack": [9, 12, 17, 23, 32], "interval": 0.8, "crit_chance": 5, "crit_damage": 150, "range": 220,
+		"damage": [9, 12, 17, 23, 32], "interval": 0.8, "crit_chance": 5, "crit_damage": 150, "range": 220,
 		"knockback": 4, "projectile_count": 1, "pierce": 0, "life_steal": [6, 7, 9, 11, 14]}},
 	{"id": "giant_sling", "name": "巨人の投石器", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
-		"attack": [20, 27, 38, 53, 72], "interval": 1.7, "crit_chance": 3, "crit_damage": 150, "range": 320,
+		"damage": [20, 27, 38, 53, 72], "interval": 1.7, "crit_chance": 3, "crit_damage": 150, "range": 320,
 		"knockback": [15, 17, 20, 24, 30], "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "hp", "value": [20, 30, 45, 65, 90]}]},
 	{"id": "far_bow", "name": "千里弓", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 4), "weapon": {
-		"attack": [23, 31, 43, 58], "interval": 1.7, "crit_chance": [15, 18, 21, 25], "crit_damage": 250, "range": [460, 500, 550, 610],
+		"damage": [23, 31, 43, 58], "interval": 1.7, "crit_chance": [15, 18, 21, 25], "crit_damage": 250, "range": [460, 500, 550, 610],
 		"knockback": 6, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "keen_needle", "name": "見切りの針", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 2), "weapon": {
-		"attack": [7, 9, 12, 16, 22], "interval": 0.75, "crit_chance": [20, 24, 28, 34, 40], "crit_damage": [200, 210, 225, 240, 260], "range": 300,
+		"damage": [7, 9, 12, 16, 22], "interval": 0.75, "crit_chance": [20, 24, 28, 34, 40], "crit_damage": [200, 210, 225, 240, 260], "range": 300,
 		"knockback": 0, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "leather_armor", "name": "革の鎧", "slot": "armor", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
 		{"type": "flat", "stat": "defense", "value": [8, 13, 20, 30, 44]}]},
@@ -62,7 +62,7 @@ const BASES := [
 	{"id": "iron_ring", "name": "鉄の指輪", "slot": "ring", "from_rarity": "common", "size": Vector2i(1, 1), "effects": [
 		{"type": "flat", "stat": "hp", "value": [10, 20, 35, 55, 80]}]},
 	{"id": "ruby_ring", "name": "紅玉の指輪", "slot": "ring", "from_rarity": "common", "size": Vector2i(1, 1), "effects": [
-		{"type": "flat", "stat": "attack", "value": [2, 4, 6, 9, 13]}]},
+		{"type": "flat", "stat": "attack", "value": [8, 14, 22, 32, 45]}]},
 	{"id": "gold_ring", "name": "金の指輪", "slot": "ring", "from_rarity": "common", "size": Vector2i(1, 1), "effects": [
 		{"type": "increased", "stat": "exp_gain", "value": [10, 15, 22, 32, 45]}]},
 ]

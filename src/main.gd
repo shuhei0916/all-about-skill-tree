@@ -23,6 +23,9 @@ var _tree_screen: Control
 var _stage_view: StageView
 var _start_button: Button
 var _pause_menu: Control
+## 起動したときに途中経過があれば出す、「続きから」「最初から」の選択
+var _resume_menu: Control
+var _resume_label: Label
 var _view: SkillTreeView
 var _inventory_view: InventoryView
 var _seed_edit: LineEdit
@@ -58,9 +61,41 @@ func _ready() -> void:
 	# 一時停止中も Esc を受け取れるようにする。ウェーブだけは一時停止で止まる
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
+	var run := RunSave.load_run()
+	if run.is_empty():
+		_start_new_run()
+		return
+	_restore_run(run)
+	_resume_label.text = "ウェーブ %d / %d　レベル %d" % [_stage_number, StageRoute.LENGTH, _level.level]
+	_show_tree_screen()
+	_resume_menu.show()
+
+
+## 新しいツリーでランを始める。ゲームはツリー画面ではなく、ウェーブ1の戦闘から始まる。
+func _start_new_run() -> void:
+	_resume_menu.hide()
 	_randomize_seed()
-	# ゲームはツリー画面ではなく、ウェーブ1の戦闘から始める
 	_start_stage()
+
+
+## 読み込んである途中経過の、ウェーブの合間の画面から続ける。
+func _resume() -> void:
+	_resume_menu.hide()
+
+
+func _restore_run(run: Dictionary) -> void:
+	_allocation = run["allocation"]
+	_level = run["level"]
+	_inventory = run["inventory"]
+	_equipment = run["equipment"]
+	_stage_number = run["stage_number"]
+	_title_label.text = "スキルツリー"
+	_message_label.text = ""
+	_show_run()
+
+
+func _autosave() -> void:
+	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment)
 
 
 func _build_ui() -> void:
@@ -132,6 +167,8 @@ func _build_ui() -> void:
 
 	_pause_menu = _make_pause_menu()
 	add_child(_pause_menu)
+	_resume_menu = _make_resume_menu()
+	add_child(_resume_menu)
 
 	# ツリーの上に重ねて出すので、ツリー画面より後に足す
 	_tooltip = NodeTooltip.new()
@@ -237,8 +274,9 @@ func _make_inventory_column() -> Control:
 	return _make_column([frame, _start_button])
 
 
-func _make_pause_menu() -> Control:
-	# 半透明の幕で後ろの画面を覆い、クリックも通さない
+## 後ろの画面を半透明の幕で覆って中央に出す、隠れた状態のメニュー。[幕, 中身を足すメニュー] を返す。
+func _make_overlay(title_text: String) -> Array[Control]:
+	# 幕はクリックも通さない
 	var overlay := ColorRect.new()
 	overlay.color = Color(0, 0, 0, 0.6)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -254,9 +292,27 @@ func _make_pause_menu() -> Control:
 	menu.add_theme_constant_override("separation", 12)
 	center.add_child(menu)
 
-	var title := _make_label("一時停止中")
+	var title := _make_label(title_text)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(title)
+	return [overlay, menu]
+
+
+func _make_resume_menu() -> Control:
+	var parts := _make_overlay("前回の途中から始めますか？")
+	_resume_label = _make_label("")
+	_resume_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parts[1].add_child(_resume_label)
+	for button in [_make_button("続きから", _resume), _make_button("最初から", _start_new_run)]:
+		button.custom_minimum_size.y = 44
+		parts[1].add_child(button)
+	return parts[0]
+
+
+func _make_pause_menu() -> Control:
+	var parts := _make_overlay("一時停止中")
+	var overlay := parts[0]
+	var menu := parts[1]
 	menu.add_child(_make_button("再開", _toggle_pause))
 	menu.add_child(_make_button("ゲームを終了", func(): get_tree().quit()))
 
@@ -284,6 +340,7 @@ func _make_pause_menu() -> Control:
 ## 一時停止メニューの開発用の操作を実行し、メニューを閉じてツリー画面に戻る。
 func _run_dev_action(action: Callable) -> void:
 	action.call()
+	_autosave()
 	if _pause_menu.visible:
 		_toggle_pause()
 	_show_tree_screen()
@@ -298,7 +355,7 @@ func _show_tree_screen() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if event.keycode == KEY_ESCAPE:
+	if event.keycode == KEY_ESCAPE and not _resume_menu.visible:
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
 
@@ -354,11 +411,16 @@ func _show_tree(tree: SkillTree) -> void:
 	_inventory = Inventory.new()
 	_equipment = Equipment.starter()
 	_allocation.extra_sources = _equipment.sources()
-	_inventory_view.show_items(_inventory, _equipment)
 	_stage_number = 1
-	_view.set_tree(tree, _allocation)
 	_title_label.text = "スキルツリー"
 	_message_label.text = ""
+	_show_run()
+
+
+## 今のランのツリー・アイテム・ステータスを画面に出す。
+func _show_run() -> void:
+	_inventory_view.show_items(_inventory, _equipment)
+	_view.set_tree(_allocation.tree, _allocation)
 	_refresh_status()
 
 
@@ -376,6 +438,7 @@ func _load_tree(path: String) -> void:
 	_seed_edit.text = ""
 	_seed_edit.placeholder_text = path.get_file()
 	_show_tree(tree)
+	_autosave()
 	_message_label.text = "読み込みました: %s" % path.get_file()
 	if _pause_menu.visible:
 		_toggle_pause()
@@ -400,6 +463,7 @@ func _on_stage_finished(stage: Stage) -> void:
 	if stage.state == Stage.State.CLEARED:
 		if StageRoute.is_last(stage.number):
 			_reset()
+			_autosave()
 			_title_label.text = "ラン完走！"
 			_message_label.text = "全%dウェーブをクリア。ウェーブ1からやり直します（ツリーの形はそのまま）" % StageRoute.LENGTH
 			return
@@ -412,9 +476,11 @@ func _on_stage_finished(stage: Stage) -> void:
 		if discarded > 0:
 			_message_label.text += "（インベントリに入りきらない%d個は捨てた）" % discarded
 		_refresh_status()
+		_autosave()
 	else:
 		var reached := stage.number
 		_reset()
+		_autosave()
 		_title_label.text = "ウェーブ %d で力尽きた" % reached
 		_message_label.text = "ウェーブ1からやり直します（ツリーの形はそのまま）"
 
@@ -451,6 +517,7 @@ func _on_node_hovered(node: SkillNode) -> void:
 func _on_node_unlocked(node: SkillNode) -> void:
 	_sound.play("unlock")
 	_refresh_status()
+	_autosave()
 	# 取得済みになったので、出ている説明を更新する
 	_on_node_hovered(node)
 
@@ -537,6 +604,7 @@ func _on_equipment_changed() -> void:
 func _apply_equipment() -> void:
 	_allocation.extra_sources = _equipment.sources()
 	_refresh_status()
+	_autosave()
 
 
 ## ツリーやインベントリのホバー判定より先に呼ばれるので、ここでカーソル位置を覚えておく

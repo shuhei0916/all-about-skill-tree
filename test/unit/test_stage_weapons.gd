@@ -31,8 +31,8 @@ func _run(stage: Stage, seconds: float) -> Array[Dictionary]:
 	return hits
 
 
-func test_武器の攻撃力はその武器の弾だけに効く():
-	var stage := _stage([{"attack": 15}, {"attack": 30}])
+func test_武器のダメージはその武器の弾だけに効く():
+	var stage := _stage([{"damage": 15}, {"damage": 30}])
 	_target(stage, 150)
 
 	var damages := _run(stage, 1.9).map(func(h): return roundi(h["damage"]))
@@ -61,7 +61,7 @@ func test_射程の短い武器は届くまで撃たず長い武器だけが撃�
 
 
 func test_全体の効果はどちらの武器にも効く():
-	var stage := _stage([{}, {}], [_flat("attack", 7)])
+	var stage := _stage([{}, {}], [_flat("attack", 70)])
 	_target(stage, 150)
 
 	assert_eq(_run(stage, 1.9).map(func(h): return roundi(h["damage"])), [17, 17])
@@ -96,7 +96,7 @@ func test_武器ごとのライフスティールでその武器の弾だけが�
 
 
 func test_衝撃波は強いほうの武器のダメージで決まる():
-	var stage := _stage([{"attack": 15}, {"attack": 40}])
+	var stage := _stage([{"damage": 15}, {"damage": 40}])
 	var enemy := _target(stage, 150)
 
 	stage._burst(enemy.position, 50)
@@ -104,13 +104,13 @@ func test_衝撃波は強いほうの武器のダメージで決まる():
 	assert_almost_eq(stage.take_hits()[0]["damage"], 20.0, 0.01)
 
 
-func test_素早さは武器ごとの攻撃間隔を割合で縮める():
-	var stage := _stage([{"interval": 2.0}], [_flat("speed", 10)])
+func test_攻撃速度は武器ごとの攻撃間隔を割合で縮める():
+	var stage := _stage([{"interval": 2.0}], [_flat("speed", 100)])
 	_target(stage, 100)
 
 	_run(stage, 2.05)
 
-	assert_eq(stage.take_events().count("shoot"), 2, "素早さ +10 で2倍速く撃つ")
+	assert_eq(stage.take_events().count("shoot"), 2, "攻撃速度 +100% で2倍速く撃つ")
 
 
 func _pushed(weapon: Dictionary, effects := [], resistance := 0.0) -> float:

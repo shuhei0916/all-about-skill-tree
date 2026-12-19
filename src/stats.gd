@@ -11,7 +11,7 @@ const LABELS := {
 	"hp": "HP",
 	"attack": "攻撃力",
 	"defense": "防御力",
-	"speed": "素早さ",
+	"speed": "攻撃速度",
 	"crit_chance": "クリティカル率",
 	"crit_damage": "クリティカルダメージ",
 	"move_speed": "移動速度",
@@ -28,9 +28,11 @@ const LABELS := {
 
 const BASE := {
 	"hp": 100,
-	"attack": 10,
+	## 武器のダメージに掛ける倍率（%）
+	"attack": 100,
 	"defense": 10,
-	"speed": 10,
+	## 武器が攻撃する速さに掛ける倍率（%）
+	"speed": 100,
 	"crit_chance": 5,
 	"crit_damage": 150,
 	## ピクセル/秒
@@ -55,6 +57,9 @@ const BASE := {
 	"pierce": 0,
 }
 
+## 武器を持っていないときのダメージ
+const BASE_DAMAGE := 10.0
+
 ## 整数で使うステータス。計算結果の小数点以下は切り捨てる
 const INTEGER_STATS: Array[String] = ["projectile_count", "pierce"]
 
@@ -62,27 +67,27 @@ const INTEGER_STATS: Array[String] = ["projectile_count", "pierce"]
 const CAPS := {"dodge": 60.0, "drop_rate": 100.0}
 ## ステータスの下限。代償が重なっても、動けない・攻撃できない状態にはしない
 const MINIMUMS := {
-	"hp": 1.0, "attack": 1.0, "speed": 1.0, "move_speed": 50.0, "range": 50.0, "projectile_count": 1.0,
+	"hp": 1.0, "attack": 10.0, "speed": 10.0, "move_speed": 50.0, "range": 50.0, "projectile_count": 1.0,
 	"crit_chance": 0.0, "dodge": 0.0, "hp_regen": 0.0, "life_steal": 0.0, "pierce": 0.0,
 	"knockback": 0.0, "drop_rate": 0.0,
 }
 
 ## 武器が自分の値を持つステータス（Brotato に倣う）。ツリーや装備で伸ばした分は、どの武器の値にも足される。
-## BASE の値は、何も武器を持っていないときの基本の攻撃のもの
+## BASE の値は、何も武器を持っていないときの基本の攻撃のもの。ダメージ（damage）と攻撃間隔（interval）も武器が持つ
 const WEAPON_STATS: Array[String] = [
-	"attack", "crit_chance", "crit_damage", "range", "knockback", "life_steal", "projectile_count", "pierce",
+	"crit_chance", "crit_damage", "range", "knockback", "life_steal", "projectile_count", "pierce",
 ]
 
-## ステータスの一覧での分類。投射物の数と貫通は武器ごとのものなので、一覧には出さず武器の説明に出す
+## ステータスの一覧での分類。ノックバック・投射物の数・貫通は武器ごとのものなので、一覧には出さず武器の説明に出す
 const GROUPS := [
 	{"label": "生存", "stats": ["hp", "defense", "hp_regen", "life_steal"]},
-	{"label": "火力", "stats": ["attack", "speed", "crit_chance", "crit_damage", "range", "knockback"]},
+	{"label": "火力", "stats": ["attack", "speed", "crit_chance", "crit_damage", "range"]},
 	{"label": "機動", "stats": ["move_speed", "dodge"]},
 	{"label": "成長", "stats": ["exp_gain", "drop_rate"]},
 ]
 
 ## 百分率で表示するステータス
-const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage", "dodge", "life_steal", "exp_gain", "drop_rate"]
+const PERCENT_STATS: Array[String] = ["attack", "speed", "crit_chance", "crit_damage", "dodge", "life_steal", "exp_gain", "drop_rate"]
 
 ## 条件付き効果の条件。戦闘中の状況（context）に同じキーで true が入っていれば成立する。
 const CONDITION_LABELS := {
@@ -135,7 +140,17 @@ static func effect_stat(effect: Dictionary) -> String:
 
 ## 武器に加わるステータスか。一覧では、値そのものではなく上乗せの分（0 から始まる）を出す。
 static func is_bonus(stat: String) -> bool:
-	return stat == "speed" or WEAPON_STATS.has(stat)
+	return stat == "attack" or stat == "speed" or WEAPON_STATS.has(stat)
+
+
+## ステータスが stats のときの、weapon（Item.weapon。空なら基本の攻撃）の弾1発のダメージ。
+static func weapon_damage(stats: Dictionary, weapon: Dictionary) -> float:
+	return weapon.get("damage", BASE_DAMAGE) * stats["attack"] / 100.0
+
+
+## ステータスが stats のときに、weapon が1秒に攻撃する回数。
+static func attacks_per_second(stats: Dictionary, weapon: Dictionary) -> float:
+	return stats["speed"] / 100.0 / weapon.get("interval", 1.0)
 
 
 ## 一覧に出す値。武器に加わるものは「+3」「0」「-2%」、ほかは「100」「5%」。

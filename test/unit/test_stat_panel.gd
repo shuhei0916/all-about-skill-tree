@@ -36,5 +36,5 @@ func test_分類の見出しごとにステータスを並べる():
 func test_武器に加わるステータスは上乗せの分を出す():
 	panel.show_stats(Stats.calculate([{"type": "flat", "stat": "attack", "value": 3}]))
 
-	assert_eq(panel._value_labels["attack"].text, "+3")
+	assert_eq(panel._value_labels["attack"].text, "+3%")
 	assert_eq(panel._value_labels["hp"].text, "100")

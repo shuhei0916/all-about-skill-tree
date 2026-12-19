@@ -10,13 +10,13 @@ static func meaning(stat: String, value: float) -> Array[String]:
 		"hp":
 			return ["0になると力尽きる"]
 		"attack":
-			return ["どちらの武器のダメージにも加わる"]
+			return ["どちらの武器のダメージにも掛かる"]
 		"defense":
 			# 受けるダメージの式は Stage._damage と同じ
 			var rate := roundi((100.0 / (100.0 + value) - 1.0) * 100.0)
 			return ["敵から受けるダメージが %d%% %s" % [absi(rate), "増える" if rate > 0 else "減る"]]
 		"speed":
-			return ["1 につき、どちらの武器も 10% 速く撃つ"]
+			return ["どちらの武器の攻撃の速さにも掛かる"]
 		"crit_chance":
 			return ["どちらの武器のクリティカル率にも加わる"]
 		"crit_damage":
@@ -61,11 +61,11 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	var own := Stats.calculate([], {}, weapon)
 	var count := int(stats["projectile_count"])
 	var lines := [
-		_weapon_line("ダメージ", "%d" % roundi(stats["attack"]) + (" × %d" % count if count > 1 else ""),
+		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else ""),
 			["attack", "projectile_count"], stats, own),
 		_weapon_line("クリティカル", "×%s（確率 %d%%）" % [_number(stats["crit_damage"] / 100.0), roundi(stats["crit_chance"])],
 			["crit_chance", "crit_damage"], stats, own),
-		_weapon_line("攻撃間隔", "%s 秒" % _number(Stage.ACTION_GAUGE * weapon.get("interval", 1.0) / (stats["speed"] * 10.0)), ["speed"], stats, own),
+		_weapon_line("攻撃間隔", "%s 秒" % _number(1.0 / Stats.attacks_per_second(stats, weapon)), ["speed"], stats, own),
 		_weapon_line("射程", "%d" % roundi(stats["range"]), ["range"], stats, own),
 	]
 	if roundi(stats["knockback"]) > 0:

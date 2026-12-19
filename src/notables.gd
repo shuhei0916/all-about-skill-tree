@@ -9,17 +9,17 @@ const ALL := [
 		{"type": "flat", "stat": "move_speed", "value": -10}]},
 	{"gene": "hp", "name": "底力", "effects": [
 		{"type": "flat", "stat": "hp", "value": 20},
-		{"type": "per", "from": "attack", "unit": 1, "stat": "hp", "value": 3}]},
+		{"type": "per", "from": "attack", "unit": 1, "stat": "hp", "value": 1}]},
 
 	{"gene": "attack", "name": "前のめり", "effects": [
-		{"type": "flat", "stat": "attack", "value": 9},
+		{"type": "flat", "stat": "attack", "value": 36},
 		{"type": "flat", "stat": "defense", "value": -4}]},
 	{"gene": "attack", "name": "腰を据えた一撃", "effects": [
-		{"type": "flat", "stat": "attack", "value": 3},
-		{"type": "flat", "stat": "attack", "value": 8, "condition": "standing_still"}]},
+		{"type": "flat", "stat": "attack", "value": 12},
+		{"type": "flat", "stat": "attack", "value": 32, "condition": "standing_still"}]},
 	{"gene": "attack", "name": "調子に乗る", "effects": [
-		{"type": "flat", "stat": "attack", "value": 3},
-		{"type": "grow", "by": "kills", "every": 10, "stat": "attack", "value": 1}]},
+		{"type": "flat", "stat": "attack", "value": 12},
+		{"type": "grow", "by": "kills", "every": 10, "stat": "attack", "value": 4}]},
 
 	{"gene": "defense", "name": "根を張る", "effects": [
 		{"type": "flat", "stat": "defense", "value": 5},
@@ -47,10 +47,10 @@ const ALL := [
 
 	{"gene": "move_speed", "name": "追い風の刃", "effects": [
 		{"type": "flat", "stat": "move_speed", "value": 20},
-		{"type": "per", "from": "speed", "unit": 1, "stat": "move_speed", "value": 5}]},
+		{"type": "per", "from": "speed", "unit": 1, "stat": "move_speed", "value": 1}]},
 	{"gene": "move_speed", "name": "止まらぬ足", "effects": [
 		{"type": "flat", "stat": "move_speed", "value": 15},
-		{"type": "flat", "stat": "speed", "value": 4, "condition": "moving"}]},
+		{"type": "flat", "stat": "speed", "value": 40, "condition": "moving"}]},
 	{"gene": "move_speed", "name": "身軽な旅人", "effects": [
 		{"type": "flat", "stat": "move_speed", "value": 50},
 		{"type": "flat", "stat": "hp", "value": -10}]},
@@ -67,14 +67,14 @@ const ALL := [
 
 	{"gene": "pierce", "name": "串刺し", "effects": [
 		{"type": "flat", "stat": "pierce", "value": 2},
-		{"type": "flat", "stat": "speed", "value": -1}]},
+		{"type": "flat", "stat": "speed", "value": -10}]},
 	{"gene": "pierce", "name": "矢羽の冴え", "effects": [
 		{"type": "flat", "stat": "pierce", "value": 1},
 		{"type": "flat", "stat": "range", "value": 40}]},
 
 	{"gene": "crit_chance", "name": "見極め", "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": 13},
-		{"type": "flat", "stat": "speed", "value": -1}]},
+		{"type": "flat", "stat": "speed", "value": -10}]},
 	{"gene": "crit_chance", "name": "弾ける急所", "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": 5},
 		{"type": "trigger", "on": "crit", "chance": 30, "do": "burst", "value": 80}]},
@@ -87,10 +87,10 @@ const ALL := [
 		{"type": "per", "from": "crit_chance", "unit": 1, "stat": "crit_damage", "value": 3}]},
 
 	{"gene": "speed", "name": "温まる体", "effects": [
-		{"type": "flat", "stat": "speed", "value": 2},
-		{"type": "grow", "by": "time", "every": 10, "stat": "speed", "value": 1}]},
+		{"type": "flat", "stat": "speed", "value": 20},
+		{"type": "grow", "by": "time", "every": 10, "stat": "speed", "value": 10}]},
 	{"gene": "speed", "name": "早撃ち", "effects": [
-		{"type": "flat", "stat": "speed", "value": 7},
+		{"type": "flat", "stat": "speed", "value": 70},
 		{"type": "flat", "stat": "range", "value": -40}]},
 
 	{"gene": "life_steal", "name": "渇き", "effects": [
@@ -108,7 +108,7 @@ const ALL := [
 		{"type": "flat", "stat": "hp", "value": -10}]},
 	{"gene": "exp_gain", "name": "学びの蓄え", "effects": [
 		{"type": "flat", "stat": "exp_gain", "value": 10},
-		{"type": "per", "from": "attack", "unit": 1, "stat": "exp_gain", "value": 1}]},
+		{"type": "per", "from": "crit_chance", "unit": 1, "stat": "exp_gain", "value": 2}]},
 
 	{"gene": "knockback", "name": "地ならし", "effects": [
 		{"type": "flat", "stat": "knockback", "value": 10},

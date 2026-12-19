@@ -3,10 +3,15 @@ extends GutTest
 
 const SCREEN := Vector2i(1152, 648)
 
+const SAVE := "user://test_run.json"
+
 var main: Control
 
 
 func before_each():
+	# 遊んでいる途中のセーブを、テストで読んだり上書きしたりしない
+	RunSave.path = SAVE
+	RunSave.remove()
 	var viewport: SubViewport = add_child_autofree(SubViewport.new())
 	viewport.size = SCREEN
 	main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
@@ -15,6 +20,20 @@ func before_each():
 	stage.state = Stage.State.CLEARED
 	main._on_stage_finished(stage)
 	await wait_process_frames(3)
+
+
+func after_each():
+	RunSave.remove()
+	RunSave.path = RunSave.DEFAULT_PATH
+
+
+## 同じセーブを読む、別の起動
+func _launch() -> Control:
+	var viewport: SubViewport = add_child_autofree(SubViewport.new())
+	viewport.size = SCREEN
+	var again: Control = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	viewport.add_child(again)
+	return again
 
 
 func test_ウェーブの合間の画面にステータスとツリーとインベントリが同時に左から並ぶ():
@@ -141,3 +160,57 @@ func test_分類したステータスの行とレアリティの確率がすべ�
 			controls.append_array(main._stat_panel.row_controls(stat))
 	for control in controls:
 		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(control.get_global_rect()), str(control.get_global_rect()))
+
+
+func test_ウェーブをクリアすると自動で保存され次の起動で続きから始められる():
+	main._allocation.points = 1
+	var node: SkillNode = main._allocation.tree.children_of(0)[0]
+	main._allocation.unlock(node.id)
+	main._on_node_unlocked(node)
+	main._inventory.add(ItemGenerator.create("wand", "rare"))
+	main._equipment.equip(main._inventory.items[0], main._inventory)
+	main._on_equipment_changed()
+
+	var again := _launch()
+
+	assert_true(again._resume_menu.visible)
+	assert_false(again._stage_view.visible, "選ぶまで戦闘は始まらない")
+	again._resume()
+	assert_false(again._resume_menu.visible)
+	assert_true(again._tree_screen.visible)
+	assert_eq(again._stage_number, 2)
+	assert_true(again._allocation.is_unlocked(node.id))
+	assert_eq(again._equipment.get_item("weapon2").base_id, "wand")
+	assert_eq(again._allocation.stats(), main._allocation.stats())
+	assert_eq(again._start_button.text, "GO（ウェーブ 2 / 10）")
+
+
+func test_最初からを選ぶと新しいランの戦闘が始まる():
+	var again := _launch()
+
+	again._start_new_run()
+
+	assert_false(again._resume_menu.visible)
+	assert_true(again._stage_view.visible)
+	assert_eq(again._stage_number, 1)
+	assert_eq(again._stage_view.stage.number, 1)
+
+
+func test_保存がなければ選ばずに戦闘から始まる():
+	RunSave.remove()
+
+	var fresh := _launch()
+
+	assert_false(fresh._resume_menu.visible)
+	assert_true(fresh._stage_view.visible)
+
+
+func test_力尽きたあとは同じツリーのウェーブ1から続けられる():
+	var stage := Stage.new([], 1, 2)
+	stage.state = Stage.State.FAILED
+	main._on_stage_finished(stage)
+
+	var again := _launch()
+
+	assert_eq(again._stage_number, 1)
+	assert_eq(again._allocation.tree.nodes.size(), main._allocation.tree.nodes.size())

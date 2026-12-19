@@ -23,14 +23,14 @@ func test_防御力は実際に減るダメージの割合で書く():
 
 
 func test_基礎値からの変化を文で書く():
-	assert_eq(StatInfo.change("attack", 14), "攻撃力が 4 上昇している")
+	assert_eq(StatInfo.change("attack", 104), "攻撃力が 4% 上昇している")
 	assert_eq(StatInfo.change("crit_chance", 13), "クリティカル率が 8% 上昇している")
-	assert_eq(StatInfo.change("speed", 7), "素早さが 3 低下している")
+	assert_eq(StatInfo.change("speed", 97), "攻撃速度が 3% 低下している")
 	assert_eq(StatInfo.change("hp", 100), "基礎値のまま変化なし")
 
 
 func test_表示する値で差を取る():
-	assert_eq(StatInfo.change("attack", 13.6), "攻撃力が 4 上昇している", "一覧の表示（14）と合わせる")
+	assert_eq(StatInfo.change("attack", 103.6), "攻撃力が 4% 上昇している", "一覧の表示（+4%）と合わせる")
 
 
 func test_武器の攻撃に効くステータスはどちらの武器にも効くと書く():
@@ -39,6 +39,6 @@ func test_武器の攻撃に効くステータスはどちらの武器にも効�
 	assert_eq(_meaning("crit_chance", 13), "どちらの武器のクリティカル率にも加わる")
 
 
-func test_素早さとドロップ率が実際に何をするかを書く():
-	assert_string_contains(_meaning("speed", 13), "1 につき、どちらの武器も 10% 速く撃つ")
+func test_攻撃速度とドロップ率が実際に何をするかを書く():
+	assert_string_contains(_meaning("speed", 130), "どちらの武器の攻撃の速さにも掛かる")
 	assert_string_contains(_meaning("drop_rate", 12), "12%")

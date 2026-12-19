@@ -45,6 +45,13 @@ func unlock(id: int) -> bool:
 	return true
 
 
+## 保存してあった取得済みのノードを、ポイントを使わずに戻す。ツリーにない id は無視する。
+func restore_unlocked(ids: Array) -> void:
+	for node in tree.nodes:
+		if ids.has(node.id):
+			_unlocked[node.id] = true
+
+
 func unlocked_nodes() -> Array[SkillNode]:
 	return tree.nodes.filter(func(n: SkillNode): return is_unlocked(n.id))
 

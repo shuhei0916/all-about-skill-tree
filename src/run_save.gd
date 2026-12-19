@@ -1,0 +1,106 @@
+class_name RunSave
+extends RefCounted
+## ランの途中経過を1つだけ自動で保存する。ウェーブの合間の状態（ツリー・取得したノード・レベル・次のウェーブ・アイテム）を残し、
+## ウェーブの途中で閉じたときは、そのウェーブの始めに戻る。
+## アイテムは種類とレアリティだけを残すので、ゲームの調整で変わった性能は、続きから始めたときに新しいものになる。
+
+const VERSION := 1
+const DEFAULT_PATH := "user://run.json"
+
+## 保存する場所。"" なら保存も読み込みもしない（動作確認のツール用）
+static var path := DEFAULT_PATH
+
+
+static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: int, inventory: Inventory, equipment: Equipment) -> void:
+	if path == "":
+		return
+	var items := inventory.items.map(func(item: Item):
+		var cell := inventory.position_of(item)
+		return {"item": _item_to_dict(item), "x": cell.x, "y": cell.y})
+	var slots := {}
+	for slot in Equipment.SLOTS:
+		if equipment.get_item(slot) != null:
+			slots[slot] = _item_to_dict(equipment.get_item(slot))
+	var data := {
+		"version": VERSION,
+		"tree": SkillTreeSerializer.new().to_dict(allocation.tree),
+		"unlocked": allocation.unlocked_nodes().map(func(n: SkillNode): return n.id),
+		"points": allocation.points,
+		"level": level.level,
+		"exp": level.exp,
+		"stage_number": stage_number,
+		"inventory": items,
+		"equipment": slots,
+	}
+	# 書いている途中で落ちても前の保存が残るよう、別のファイルに書いてから入れ替える
+	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if file == null:
+		push_warning("自動保存できません: %s" % error_string(FileAccess.get_open_error()))
+		return
+	file.store_string(JSON.stringify(data, "	"))
+	file.close()
+	var error := DirAccess.rename_absolute(path + ".tmp", path)
+	if error != OK:
+		push_warning("自動保存できません: %s" % error_string(error))
+
+
+## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment"} を返す。なければ {}。
+## 読めない保存は、調べられるよう名前に .broken を付けて残し、{} を返す。
+static func load_run() -> Dictionary:
+	if path == "" or not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()
+	var run := {}
+	if json.parse(FileAccess.get_file_as_string(path)) == OK and json.data is Dictionary:
+		run = _restore(json.data)
+	if run.is_empty():
+		DirAccess.rename_absolute(path, path + ".broken")
+	return run
+
+
+static func remove() -> void:
+	if path != "" and FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+
+
+static func _restore(data: Dictionary) -> Dictionary:
+	if data.get("version") != VERSION or not data.get("tree") is Dictionary \
+			or not data.get("unlocked") is Array or not data.get("inventory") is Array or not data.get("equipment") is Dictionary:
+		return {}
+	for key in ["points", "level", "exp", "stage_number"]:
+		if not data.get(key) is float:
+			return {}
+	var tree := SkillTreeSerializer.new().from_dict(data["tree"])
+	if tree == null:
+		return {}
+	var allocation := SkillAllocation.new(tree, int(data["points"]))
+	allocation.restore_unlocked(data["unlocked"].map(func(id): return int(id)))
+	var level := PlayerLevel.new()
+	level.level = int(data["level"])
+	level.exp = int(data["exp"])
+	var inventory := Inventory.new()
+	for entry in data["inventory"]:
+		var item := _item_from_dict(entry.get("item", {}))
+		# 大きさが変わって元のマスに入らなくなったら、空いている所に入れる
+		if item != null and not inventory.place(item, Vector2i(int(entry["x"]), int(entry["y"]))):
+			inventory.add(item)
+	var equipment := Equipment.new()
+	for slot in Equipment.SLOTS:
+		var item := _item_from_dict(data["equipment"].get(slot, {}))
+		if item != null and Equipment.slots_for(item).has(slot):
+			equipment.put(slot, item)
+	allocation.extra_sources = equipment.sources()
+	return {"allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
+		"stage_number": clampi(int(data["stage_number"]), 1, StageRoute.LENGTH)}
+
+
+static func _item_to_dict(item: Item) -> Dictionary:
+	return {"base": item.base_id, "rarity": item.rarity}
+
+
+## 今のゲームにない種類やレアリティなら null。
+static func _item_from_dict(data: Dictionary) -> Item:
+	var base := ItemGenerator.find_base(data.get("base", ""))
+	if base.is_empty() or not ItemGenerator.rarities_of(base).has(data.get("rarity")):
+		return null
+	return ItemGenerator.create(data["base"], data["rarity"])

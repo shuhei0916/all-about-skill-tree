@@ -1,7 +1,7 @@
 class_name Stage
 extends RefCounted
 ## 移動操作型の対CPU戦1ウェーブ分のロジック。描画からは切り離し、step で時間を進める。
-## ダメージ = 攻撃力 × (クリティカルならクリティカルダメージ%) × 100 / (100 + 相手の防御力)
+## ダメージ = 武器のダメージ × 攻撃力% × (クリティカルならクリティカルダメージ%) × 100 / (100 + 相手の防御力)
 
 enum State { PLAYING, CLEARED, FAILED }
 
@@ -13,7 +13,7 @@ const PROJECTILE_RADIUS := 4.0
 const PROJECTILE_RANGE_RATIO := 1.5
 ## 投射物が複数あるとき、隣り合う弾の間の角度（ラジアン）
 const PROJECTILE_SPREAD := deg_to_rad(12.0)
-## 攻撃ゲージがこの値まで溜まると1回攻撃する。素早さ10なら1秒に1回
+## 攻撃ゲージがこの値まで溜まると1回攻撃する。攻撃間隔1秒の武器なら、攻撃速度100%で1秒に1回
 const ACTION_GAUGE := 100.0
 ## 武器を2つ持つときの、弾が出る位置の左右の間隔。同時に撃っても弾が重ならないようにする
 const MUZZLE_GAP := 16.0
@@ -30,7 +30,7 @@ const BLIND_WANDER_SPEED := 0.6
 const BLIND_WANDER_TIME := Vector2(0.4, 1.0)
 ## 毒: 毒の敵は弱って動きが鈍る（移動速度に対する割合）
 const POISON_SLOW := 0.6
-## 毒: 付与時の攻撃力に対するこの割合のダメージを毎秒与える
+## 毒: 付与した弾のダメージに対するこの割合のダメージを毎秒与える
 const POISON_DAMAGE_RATIO := 0.3
 ## ライフスティールで1秒に回復できる量の上限（最大HPに対する割合）。弾や貫通を増やしても不死身にならないようにする
 const LIFE_STEAL_LIMIT := 0.1
@@ -281,7 +281,8 @@ func _random_edge_position() -> Vector2:
 func _player_attack(delta: float) -> void:
 	for i in weapons.size():
 		var reach: float = _stats(null, weapons[i])["range"]
-		_gauges[i] += _stats(_nearest_enemy_within(reach), weapons[i])["speed"] * 10.0 * delta / weapons[i].get("interval", 1.0)
+		var stats := _stats(_nearest_enemy_within(reach), weapons[i])
+		_gauges[i] += ACTION_GAUGE * Stats.attacks_per_second(stats, weapons[i]) * delta
 		while _gauges[i] >= ACTION_GAUGE:
 			var target := _nearest_enemy_within(reach)
 			if target == null:
@@ -354,7 +355,7 @@ func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEne
 ## 弾が当たった敵にダメージと on_hit を与え、弾の向きに押す。条件付き効果はその敵の状態で判定する。
 func _hit(enemy: StageEnemy, projectile: StageProjectile) -> void:
 	var stats := _stats(enemy, projectile.weapon)
-	var damage: float = stats["attack"]
+	var damage := Stats.weapon_damage(stats, projectile.weapon)
 	var crit: bool = _rng.randf() * 100.0 < stats["crit_chance"]
 	if crit:
 		damage *= stats["crit_damage"] / 100.0
@@ -369,7 +370,7 @@ func _hit(enemy: StageEnemy, projectile: StageProjectile) -> void:
 	_events.append("crit" if crit else "hit")
 	for on_hit in _on_hits:
 		if _rng.randf() * 100.0 < on_hit["chance"]:
-			_apply_status(enemy, on_hit["apply"], stats)
+			_apply_status(enemy, on_hit["apply"], Stats.weapon_damage(stats, projectile.weapon))
 	if enemy.hp <= 0.0:
 		_defeat(enemy)
 	if crit:
@@ -394,7 +395,7 @@ func _burst(center: Vector2, percent: int) -> void:
 		return
 	_bursting = true
 	_bursts.append(center)
-	var attack: float = weapons.map(func(w: Dictionary): return _stats(null, w)["attack"]).max() * percent / 100.0
+	var attack: float = weapons.map(func(w: Dictionary): return Stats.weapon_damage(_stats(null, w), w)).max() * percent / 100.0
 	for enemy in enemies.duplicate():
 		if enemy.position.distance_to(center) > BURST_RADIUS + enemy.radius:
 			continue
@@ -420,11 +421,11 @@ func _context(enemy: StageEnemy) -> Dictionary:
 	}
 
 
-## 重ねがけすると持続時間が戻る。
-func _apply_status(enemy: StageEnemy, status: String, stats: Dictionary) -> void:
+## 重ねがけすると持続時間が戻る。damage は付与した弾のダメージ。
+func _apply_status(enemy: StageEnemy, status: String, damage: float) -> void:
 	enemy.statuses[status] = STATUS_DURATION[status]
 	if status == "poison":
-		enemy.poison_dps = stats["attack"] * POISON_DAMAGE_RATIO
+		enemy.poison_dps = damage * POISON_DAMAGE_RATIO
 
 
 func _defeat(enemy: StageEnemy) -> void:

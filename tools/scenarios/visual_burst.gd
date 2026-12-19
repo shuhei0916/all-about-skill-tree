@@ -6,7 +6,7 @@ func run(scene: Node) -> void:
 	scene._start_stage()
 	var view: StageView = scene._stage_view
 	var stage := Stage.new([
-		{"type": "flat", "stat": "attack", "value": 30},
+		{"type": "flat", "stat": "attack", "value": 300},
 		{"type": "trigger", "on": "kill", "chance": 100, "do": "burst", "value": 30}], 1, 1)
 	stage.spawning = false
 	view.start(stage)
