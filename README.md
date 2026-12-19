@@ -40,6 +40,7 @@ tools/screenshot.sh "--do=wait:10;shot:<絶対パス>.png" --depth=0   # 見え�
 | `src/stats.gd` | ステータスの定義と計算（flat / increased / more / override / convert） |
 | `src/skill_tree_generator.gd` | シードからスキルツリーを生成する |
 | `src/item.gd` / `src/item_generator.gd` | アイテムと、その生成（種類とレアリティで性能が決まる） |
+| `src/node_tooltip.gd` / `src/stat_info.gd` | 説明のカードと、ステータス・武器の性能の説明文 |
 | `src/inventory.gd` / `src/equipment.gd` / `src/item_merge.gd` | マス目のインベントリ、装備欄、合成 |
 | `src/stage.gd` | ウェーブ（戦闘）のロジック。描画から切り離してテストする |
 | `src/stage_view.gd` / `src/skill_tree_view.gd` / `src/inventory_view.gd` | 戦闘画面・ツリー画面・インベントリの描画 |

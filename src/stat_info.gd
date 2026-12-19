@@ -50,6 +50,23 @@ static func change(stat: String, value: float) -> String:
 		"%" if Stats.PERCENT_STATS.has(stat) else "", "上昇" if difference > 0 else "低下"]
 
 
+## ステータスが stats のときの武器の性能。[{"label": 項目名, "text": 値, "trend": 基礎値より良ければ1・悪ければ-1}] を返す。
+static func weapon_lines(stats: Dictionary) -> Array:
+	var count := int(stats["projectile_count"])
+	var lines := [
+		{"label": "ダメージ", "text": "%d" % roundi(stats["attack"]) + (" × %d" % count if count > 1 else ""),
+			"trend": Stats.compare_to_base("attack", stats["attack"])},
+		{"label": "クリティカル", "text": "×%s（確率 %d%%）" % [_number(stats["crit_damage"] / 100.0), roundi(stats["crit_chance"])],
+			"trend": Stats.compare_to_base("crit_chance", stats["crit_chance"])},
+		{"label": "攻撃間隔", "text": "%s 秒" % _number(Stage.ACTION_GAUGE / (stats["speed"] * 10.0)),
+			"trend": Stats.compare_to_base("speed", stats["speed"])},
+		{"label": "射程", "text": "%d" % roundi(stats["range"]), "trend": Stats.compare_to_base("range", stats["range"])},
+	]
+	if int(stats["pierce"]) > 0:
+		lines.append({"label": "貫通", "text": "%d 体" % int(stats["pierce"]), "trend": 1})
+	return lines
+
+
 ## 小数は2桁まで。1.50 は「1.5」、2.00 は「2」と書く。
 static func _number(value: float) -> String:
-	return String.num(value, 2)
+	return str(roundi(value)) if is_equal_approx(value, roundf(value)) else String.num(value, 2)

@@ -5,6 +5,8 @@ extends Control
 ## シードの入力・ツリーの保存と読み込みは開発用なので、一時停止メニュー（Esc）に置く。
 
 const TREES_DIR := "user://trees"
+## 左右の欄の枠の内側の余白
+const FRAME_MARGIN := 12.0
 
 var _generator := SkillTreeGenerator.new()
 var _serializer := SkillTreeSerializer.new()
@@ -38,6 +40,10 @@ var _tooltip: NodeTooltip
 var _compare_tooltips: Array[NodeTooltip] = []
 ## カーソルを合わせているアイテム。なければ null
 var _hovered_item: Item
+## 説明を出す行の範囲。横に出すときだけ使う（左右の欄の説明は、一覧を隠さないよう欄の外に出す）
+var _anchor := Rect2()
+## 説明を出す側: -1 なら _anchor の左、1 なら右、0 ならカーソルの近く
+var _anchor_side := 0
 ## 取得できないノードをクリックしたときに、カーソルのそばに理由を出す
 var _floating_message: FloatingMessage
 ## ツリー上の最後のカーソル位置（画面の座標）。ツールチップをこの近くに出す
@@ -160,7 +166,7 @@ func _make_frame() -> PanelContainer:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("14151a")
 	style.set_corner_radius_all(6)
-	style.set_content_margin_all(12)
+	style.set_content_margin_all(FRAME_MARGIN)
 	frame.add_theme_stylebox_override("panel", style)
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return frame
@@ -437,6 +443,7 @@ func _refresh_status() -> void:
 
 func _on_node_hovered(node: SkillNode) -> void:
 	_tooltip.show_node(node, _allocation, _view.debug_visible)
+	_anchor_side = 0
 	_move_tooltip()
 
 
@@ -457,7 +464,9 @@ func _on_item_hovered(item: Item) -> void:
 		_hide_tooltip()
 		return
 	_hovered_item = item
-	_tooltip.show_item(item, _equipment, ItemMerge.partner_of(item, _inventory, _equipment) != null)
+	_tooltip.show_item(item, _equipment, ItemMerge.partner_of(item, _inventory, _equipment) != null,
+		_allocation.unlocked_effects())
+	_anchor_to(_inventory_view, _inventory_view.item_rect(item).position.y, -1)
 	_move_tooltip()
 	_update_compare()
 
@@ -477,7 +486,7 @@ func _update_compare() -> void:
 		targets = _equipment.compare_targets(_hovered_item)
 	for i in _compare_tooltips.size():
 		if i < targets.size():
-			_compare_tooltips[i].show_item(targets[i], _equipment)
+			_compare_tooltips[i].show_item(targets[i], _equipment, false, _allocation.unlocked_effects())
 		else:
 			_compare_tooltips[i].hide()
 	_place_compare()
@@ -502,9 +511,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_stat_hovered(stat: String) -> void:
-	# 行に入った時点では gui_input がまだ来ていないので、カーソル位置をここで取る
-	_cursor = get_viewport().get_mouse_position()
 	_tooltip.show_stat(stat, _allocation)
+	if stat == "":
+		return
+	var row: Control = _stat_panel.row_controls(stat)[1]
+	_anchor_to(_stat_panel, row.global_position.y - _stat_panel.global_position.y, 1)
 	_move_tooltip()
 
 
@@ -536,7 +547,17 @@ func _on_view_gui_input(event: InputEvent, source: Control) -> void:
 			_move_tooltip()
 
 
+## 説明を、panel の外側（side が -1 なら左、1 なら右）の、panel の上端から y の高さに出すようにする。
+func _anchor_to(panel: Control, y: float, side: int) -> void:
+	var frame := panel.get_global_rect().grow(FRAME_MARGIN)
+	_anchor = Rect2(frame.position.x, panel.global_position.y + y, frame.size.x, 0.0)
+	_anchor_side = side
+
+
 func _move_tooltip() -> void:
-	_tooltip.position = NodeTooltip.place(
-		_cursor, _tooltip.get_combined_minimum_size(), get_viewport_rect())
+	var tooltip_size := _tooltip.get_combined_minimum_size()
+	if _anchor_side == 0:
+		_tooltip.position = NodeTooltip.place(_cursor, tooltip_size, get_viewport_rect())
+	else:
+		_tooltip.position = NodeTooltip.place_side(_anchor, tooltip_size, get_viewport_rect(), _anchor_side < 0)
 	_place_compare()

@@ -51,7 +51,7 @@ func test_効果の行にステータスのアイコンを付ける():
 func test_名前のあるノードは名前を表示する():
 	tooltip.show_node(b, allocation)
 
-	assert_string_contains(tooltip.text, "【散弾】")
+	assert_true(tooltip.text.begins_with("散弾\nキーストーン\n"))
 	assert_false(tooltip.text.contains("→"))
 	assert_false(tooltip.text.contains("まだ取得できません"), "取得できないことはクリックしたときに知らせる")
 
@@ -121,7 +121,7 @@ func test_アイテムの名前と種類と効果を表示し装備したとき�
 	tooltip.show_item(_rare_bow(), equipment)
 
 	assert_true(tooltip.visible)
-	assert_string_contains(tooltip.text, "【短弓】\nレア\n")
+	assert_true(tooltip.text.begins_with("短弓\nレア　武器\n"), tooltip.text)
 	assert_string_contains(tooltip.text, "射程 +60")
 	assert_string_contains(tooltip.text, "攻撃力 +3")
 	assert_false(tooltip.text.contains("アイテムレベル"))
@@ -138,8 +138,8 @@ func test_長い行も途中で折り返さず説明の幅を広げる():
 	tooltip.show_item(item, Equipment.new())
 	await wait_process_frames(2)
 
-	var label: RichTextLabel = tooltip.get_child(0)
-	assert_eq(label.get_line_count(), tooltip.text.split("\n").size(), "1行が2行に折り返されていない")
+	var label: RichTextLabel = tooltip._label
+	assert_eq(label.get_line_count(), label.get_parsed_text().split("\n").size(), "1行が2行に折り返されていない")
 	assert_gt(tooltip.size.x, NodeTooltip.WIDTH, "長い行に合わせて広がる")
 
 
@@ -224,10 +224,10 @@ func test_ステータスの内訳を表示する():
 	assert_string_contains(tooltip.text, "攻撃力 17")
 	assert_string_contains(tooltip.text, "攻撃力が 7 上昇している")
 	assert_string_contains(tooltip.text, "17 ダメージ")
-	assert_string_contains(tooltip.text, "基礎 10")
-	assert_string_contains(tooltip.text, "スキルツリー　+3")
-	assert_string_contains(tooltip.text, "鋭い短弓　+4")
-	assert_string_contains(tooltip.bbcode, Stats.icon_path("attack"))
+	assert_string_contains(tooltip.text, "基礎：10")
+	assert_string_contains(tooltip.text, "スキルツリー：+3")
+	assert_string_contains(tooltip.text, "鋭い短弓：+4")
+	assert_eq(tooltip.picture.icon, load(Stats.icon_path("attack")))
 
 
 func test_ステータスが空なら隠れる():
@@ -269,3 +269,79 @@ func test_合成できるアイテムには右クリックで合成できると�
 
 	tooltip.show_item(_rare_bow(), Equipment.new(), true)
 	assert_string_contains(tooltip.text, "右クリックで合成")
+
+
+func _colored(text: String, color: Color) -> String:
+	return "[color=#%s]%s[/color]" % [color.to_html(false), text]
+
+
+func test_効果の数値はプラスなら緑マイナスなら赤にする():
+	a.effects = [{"type": "flat", "stat": "attack", "value": 9}, {"type": "flat", "stat": "defense", "value": -4},
+		{"type": "more", "stat": "speed", "value": -25}, {"type": "more", "stat": "hp", "value": 50}]
+
+	tooltip.show_node(a, allocation)
+
+	assert_string_contains(tooltip.bbcode, "攻撃力 " + _colored("+9", NodeTooltip.COLOR_GOOD))
+	assert_string_contains(tooltip.bbcode, "防御力 " + _colored("-4", NodeTooltip.COLOR_BAD))
+	assert_string_contains(tooltip.bbcode, "素早さ " + _colored("×0.75", NodeTooltip.COLOR_BAD))
+	assert_string_contains(tooltip.bbcode, "HP " + _colored("×1.5", NodeTooltip.COLOR_GOOD))
+
+
+func test_武器は今のビルドで使ったときの実際の性能を見せる():
+	var knives := ItemGenerator.create("throwing_knives", "uncommon")
+	var equipment := Equipment.new()
+
+	tooltip.show_item(knives, equipment, false, [{"type": "flat", "stat": "attack", "value": 8}])
+
+	# (10 + ナイフ 2 + ツリー 8) × 0.7 = 14 を2発
+	assert_string_contains(tooltip.text, "ダメージ：14 × 2")
+	assert_string_contains(tooltip.text, "クリティカル：×1.5（確率 5%）")
+	assert_string_contains(tooltip.text, "攻撃間隔：1 秒")
+	assert_string_contains(tooltip.text, "射程：300")
+	assert_false(tooltip.text.contains("貫通："), "貫通しないなら書かない")
+
+
+func test_武器の性能には入れ替わる今の武器の効果を含めずほかの装備の効果は含める():
+	var inventory := Inventory.new()
+	var equipment := Equipment.new()
+	for id in ["crossbow", "ruby_ring"]:
+		var item := ItemGenerator.create(id, "common")
+		inventory.add(item)
+		equipment.equip(item, inventory)
+
+	tooltip.show_item(ItemGenerator.create("short_bow", "common"), equipment)
+
+	assert_string_contains(tooltip.text, "ダメージ：12")
+	assert_string_contains(tooltip.text, "射程：360")
+
+
+func test_防具と指輪には武器の性能を書かない():
+	tooltip.show_item(ItemGenerator.create("iron_ring", "common"), Equipment.new())
+
+	assert_false(tooltip.text.contains("ダメージ"))
+	assert_string_contains(tooltip.text, "HP +10")
+
+
+func test_アイテムには絵を出し名前のないノードには絵も見出しも出さない():
+	tooltip.show_item(ItemGenerator.create("iron_ring", "common"), Equipment.new())
+	assert_eq(tooltip.picture.base_id, "iron_ring")
+
+	tooltip.show_node(a, allocation)
+	assert_false(tooltip._header.visible)
+
+
+func test_ステータスは基礎値からの変化を見出しのすぐ下に出す():
+	allocation.unlock(a.id)
+
+	tooltip.show_stat("attack", allocation)
+
+	assert_true(tooltip.text.begins_with("攻撃力 13\n攻撃力が 3 上昇している\n"), tooltip.text)
+
+
+func test_枠の外に出す説明は枠に重ならず高さを行に合わせる():
+	var anchor := Rect2(300, 200, 250, 20)
+
+	assert_eq(NodeTooltip.place_side(anchor, SIZE, BOUNDS, false), Vector2(anchor.end.x + NodeTooltip.GAP, 200))
+	assert_eq(NodeTooltip.place_side(anchor, SIZE, BOUNDS, true), Vector2(300 - NodeTooltip.GAP - SIZE.x, 200))
+	var low := NodeTooltip.place_side(Rect2(300, 580, 250, 20), SIZE, BOUNDS, false)
+	assert_eq(low.y, BOUNDS.end.y - SIZE.y, "下にはみ出さない")

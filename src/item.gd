@@ -12,6 +12,9 @@ const RARITY_COLORS := {
 	"common": Color("c8c8c8"), "uncommon": Color("2fc98f"), "rare": Color("5aa9ff"), "epic": Color("b876ff"), "legendary": Color("ff9d1e"),
 }
 
+## 装備欄の種類の表示名
+const SLOT_LABELS := {"weapon": "武器", "armor": "防具", "ring": "指輪"}
+
 var base_id := ""
 var base_name := ""
 var rarity := "common"

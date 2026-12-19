@@ -80,3 +80,19 @@ func test_合成するとステータスに反映される():
 	main._on_items_merged(result)
 
 	assert_gt(int(main._stat_panel._value_labels["attack"].text), int(before))
+
+
+func test_ステータスの説明は一覧を隠さずその右に出す():
+	main._on_stat_hovered("defense")
+	await wait_process_frames(1)
+
+	assert_true(main._tooltip.visible)
+	assert_false(main._tooltip.get_global_rect().intersects(main._stat_panel.get_global_rect()))
+
+
+func test_アイテムの説明は装備とインベントリを隠さずその左に出す():
+	main._on_item_hovered(main._equipment.get_item("weapon"))
+	await wait_process_frames(1)
+
+	assert_true(main._tooltip.visible)
+	assert_false(main._tooltip.get_global_rect().intersects(main._inventory_view.get_global_rect()))

@@ -11,39 +11,77 @@ const ICON_SIZE := 16
 ## カーソルからツールチップの角までのずれ
 const CURSOR_OFFSET := Vector2(16, 16)
 const BORDER_COLOR := Color("5b6070")
+## 名前のあるノードの、種類の表示名
+const KIND_LABELS := {"notable": "ノータブル", "keystone": "キーストーン"}
 ## 比較の説明どうしの隙間
 const GAP := 6.0
 
-## 表示している文章（アイコンを除く）
+## 良くなる値・悪くなる値と、項目名・種類名・補足の色（Brotato の説明のカードに倣う）
+const COLOR_GOOD := Color("4ce64c")
+const COLOR_BAD := Color("ff5252")
+const COLOR_LABEL := Color("eae2a6")
+const COLOR_NOTE := Color("8a90a0")
+
+## 表示している文章（見出しと本文。アイコンを除く）
 var text: String:
 	get:
-		return _label.get_parsed_text()
+		var parts: Array[String] = []
+		if _header.visible:
+			parts.append(_title.text)
+			parts.append(_subtitle.text)
+		parts.append(_label.get_parsed_text())
+		return "\n".join(parts)
 
-## アイコンを含めた BBCode
+## 本文の、アイコンを含めた BBCode
 var bbcode: String:
 	get:
 		return _label.text
 
+## 見出しの左の絵
+var picture := TooltipPicture.new()
+
+var _header := HBoxContainer.new()
+var _title := Label.new()
+var _subtitle := Label.new()
 var _label := RichTextLabel.new()
 var _style := StyleBoxFlat.new()
+## 符号の付いた数と、「×」の付いた倍率
+var _number_pattern := RegEx.create_from_string("[+-]\\d+(?:\\.\\d+)?%?|×\\d+(?:\\.\\d+)?")
 
 
 func _init() -> void:
 	# ツールチップがカーソルの下に来ても、ツリーのホバーやクリックを邪魔しない
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style.bg_color = Color("101216")
+	_style.bg_color = Color(0.02, 0.02, 0.03, 0.95)
 	_style.border_color = BORDER_COLOR
-	_style.set_border_width_all(1)
-	_style.set_corner_radius_all(4)
-	_style.set_content_margin_all(10)
+	_style.set_border_width_all(2)
+	_style.set_corner_radius_all(8)
+	_style.set_content_margin_all(12)
 	add_theme_stylebox_override("panel", _style)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	add_child(column)
+	column.add_child(_header)
+	_header.add_theme_constant_override("separation", 10)
+	_header.add_child(picture)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	_header.add_child(names)
+	_title.add_theme_font_size_override("font_size", 20)
+	names.add_child(_title)
+	names.add_child(_subtitle)
+	for container: Control in [column, _header, names]:
+		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 	_label.bbcode_enabled = true
 	_label.fit_content = true
 	_label.scroll_active = false
 	_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_label.custom_minimum_size.x = WIDTH
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_label)
+	column.add_child(_label)
 	hide()
 
 
@@ -53,47 +91,106 @@ func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false
 		hide()
 		return
 	_style.border_color = BORDER_COLOR
-	_show_text(_describe(node, allocation, show_genes))
+	picture.hide()
+	# 名前のないノードは、見出しを出さずに効果から始める
+	_header.visible = node.name != ""
+	_set_header(node.name, Color.WHITE, KIND_LABELS.get(node.kind, ""), COLOR_LABEL)
+	_show_body(_describe(node, allocation, show_genes))
 
 
-## item の説明を表示する。枠はレアリティの色にする。mergeable は合成できる相手がいるか。
-func show_item(item: Item, equipment: Equipment, mergeable := false) -> void:
-	_style.border_color = Item.RARITY_COLORS[item.rarity]
-	var lines: Array[String] = [
-		"【%s】" % item.base_name,
-		"[color=#%s]%s[/color]" % [Item.RARITY_COLORS[item.rarity].to_html(false), Item.RARITY_LABELS[item.rarity]],
-	]
+## item の説明を表示する。枠と名前はレアリティの色にする。mergeable は合成できる相手がいるか。
+## 武器なら、スキルツリーの効果（tree_effects）とほかの装備を合わせて、この武器で戦うときの実際の性能も見せる。
+func show_item(item: Item, equipment: Equipment, mergeable := false, tree_effects := []) -> void:
+	var color: Color = Item.RARITY_COLORS[item.rarity]
+	_style.border_color = color
+	picture.show_item(item.base_id)
+	_header.show()
+	_set_header(item.base_name, color, "%s　%s" % [Item.RARITY_LABELS[item.rarity], Item.SLOT_LABELS[item.slot]], COLOR_LABEL)
+	var lines: Array[String] = []
+	if item.slot == "weapon":
+		lines.append(_paint("今のビルドで使うと", COLOR_NOTE))
+		for line in StatInfo.weapon_lines(Stats.calculate(tree_effects + equipment.effects_if_equipped(item))):
+			lines.append(_field(line["label"], _paint(line["text"], _trend_color(line["trend"]))))
+		lines.append("")
 	lines.append_array(_effect_lines(item.effects))
-	if mergeable:
-		lines.append("[color=#7ee07e]右クリックで合成[/color]")
+	var notes: Array[String] = []
 	if equipment.slot_of(item) != "":
-		lines.append("[color=#f2c14e]装備中[/color]")
+		notes.append(_paint("装備中", Color("f2c14e")))
 	elif not equipment.compare_targets(item).is_empty():
-		lines.append("[color=#6f7483]Shift で装備中のアイテムと比較[/color]")
-	_show_text("\n".join(lines))
+		notes.append(_paint("Shift で装備中のアイテムと比較", COLOR_NOTE))
+	if mergeable:
+		notes.append(_paint("右クリックで合成", COLOR_GOOD))
+	if not notes.is_empty():
+		lines.append("")
+		lines.append_array(notes)
+	_show_body(lines)
 
 
-## stat の値と、何に効くか、基礎値からの変化、それが何によるものか（出どころごとの内訳）を表示する。stat が "" なら隠れる。
+## stat の値と基礎値からの変化、何に効くか、それが何によるものか（出どころごとの内訳）を表示する。stat が "" なら隠れる。
 func show_stat(stat: String, allocation: SkillAllocation) -> void:
 	if stat == "":
 		hide()
 		return
 	_style.border_color = BORDER_COLOR
 	var value: float = allocation.stats()[stat]
-	var lines: Array[String] = ["%s%s %s" % [_icon(stat), Stats.LABELS[stat], Stats.format_value(stat, value)]]
+	picture.show_icon(load(Stats.icon_path(stat)))
+	_header.show()
+	var trend := Stats.compare_to_base(stat, value)
+	_set_header("%s %s" % [Stats.LABELS[stat], Stats.format_value(stat, value)], Color.WHITE,
+		StatInfo.change(stat, value), COLOR_NOTE if trend == 0 else _trend_color(trend))
+	var lines: Array[String] = []
 	lines.append_array(StatInfo.meaning(stat, value))
-	var color: Color = {1: StatPanel.COLOR_UP, 0: BORDER_COLOR.lightened(0.3), -1: StatPanel.COLOR_DOWN}[Stats.compare_to_base(stat, value)]
-	lines.append("[color=#%s]%s[/color]" % [color.to_html(false), StatInfo.change(stat, value)])
-	lines.append("――――――――")
-	lines.append_array(Stats.breakdown(stat, allocation.sources()))
-	_show_text("\n".join(lines))
+	lines.append("")
+	for line in Stats.breakdown(stat, allocation.sources()):
+		# 「基礎 10」「革の鎧　+8」を、項目名と値に分ける
+		var separator := "　" if line.contains("　") else " "
+		lines.append(_field(line.get_slice(separator, 0), _color_numbers(line.substr(line.find(separator) + 1))))
+	_show_body(lines)
 
 
-func _show_text(text: String) -> void:
-	_label.text = text
+func _set_header(title: String, title_color: Color, subtitle: String, subtitle_color: Color) -> void:
+	_title.text = title
+	_title.add_theme_color_override("font_color", title_color)
+	_subtitle.text = subtitle
+	_subtitle.add_theme_color_override("font_color", subtitle_color)
+
+
+func _show_body(lines: Array[String]) -> void:
+	_label.text = "\n".join(lines)
 	# 文章の長さが変わったので、大きさを中身に合わせて縮め直す
 	reset_size()
 	show()
+
+
+static func _paint(content: String, color: Color) -> String:
+	return "[color=#%s]%s[/color]" % [color.to_html(false), content]
+
+
+## 「項目名：値」の1行
+static func _field(label: String, value: String) -> String:
+	return _paint(label + "：", COLOR_LABEL) + value
+
+
+static func _trend_color(trend: int) -> Color:
+	return {1: COLOR_GOOD, 0: Color.WHITE, -1: COLOR_BAD}[trend]
+
+
+## 文の中の「+9」「×1.5」を緑、「-4」「×0.75」を赤にする。
+func _color_numbers(sentence: String) -> String:
+	var result := ""
+	var from := 0
+	for found in _number_pattern.search_all(sentence):
+		var number := found.get_string()
+		var good := number.substr(1).to_float() >= 1.0 if number.begins_with("×") else number.begins_with("+")
+		result += sentence.substr(from, found.get_start() - from) + _paint(number, COLOR_GOOD if good else COLOR_BAD)
+		from = found.get_end()
+	return result + sentence.substr(from)
+
+
+## anchor の行の横で、枠に重ならない位置。to_left なら左、そうでなければ右に出す。上下は bounds に収める。
+static func place_side(anchor: Rect2, tooltip_size: Vector2, bounds: Rect2, to_left: bool) -> Vector2:
+	var x := anchor.position.x - GAP - tooltip_size.x if to_left else anchor.end.x + GAP
+	return Vector2(x, anchor.position.y).clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
 
 
 ## カーソルの右下に出す位置。右や下にはみ出すときはカーソルの反対側に出し、それでもはみ出すなら bounds に収める。
@@ -124,27 +221,23 @@ static func place_beside(main: Rect2, sizes: Array, bounds: Rect2) -> Array[Vect
 	return positions
 
 
-func _describe(node: SkillNode, allocation: SkillAllocation, show_genes: bool) -> String:
+func _describe(node: SkillNode, allocation: SkillAllocation, show_genes: bool) -> Array[String]:
 	if node.kind == "root":
-		return "スタート地点"
-	# 名前のないノードは、種類名を出さずに効果から始める
-	var lines: Array[String] = []
-	if node.name != "":
-		lines.append("【%s】" % node.name)
-	lines.append_array(_effect_lines(node.effects))
+		return ["スタート地点"]
+	var lines := _effect_lines(node.effects)
 	if show_genes and not node.genes.is_empty():
-		lines.append("[color=#8a90a0]遺伝子：%s%s[/color]" % ["・".join(node.genes.map(func(g): return Stats.LABELS[g])),
-			"（純系）" if Genetics.is_pure(node.genes) else ""])
+		lines.append(_paint("遺伝子：%s%s" % ["・".join(node.genes.map(func(g): return Stats.LABELS[g])),
+			"（純系）" if Genetics.is_pure(node.genes) else ""], COLOR_NOTE))
 	if allocation.is_unlocked(node.id):
-		lines.append("取得済み")
-	return "\n".join(lines)
+		lines.append(_paint("取得済み", Color("f2c14e")))
+	return lines
 
 
-## 効果を1行ずつ、効くステータスのアイコンを付けて表す。
+## 効果を1行ずつ、効くステータスのアイコンを付け、数値に色を付けて表す。
 func _effect_lines(effects: Array) -> Array[String]:
 	var lines: Array[String] = []
 	for effect in effects:
-		lines.append(_icon(Stats.effect_stat(effect)) + Stats.describe([effect]))
+		lines.append(_icon(Stats.effect_stat(effect)) + _color_numbers(Stats.describe([effect])))
 	return lines
 
 
