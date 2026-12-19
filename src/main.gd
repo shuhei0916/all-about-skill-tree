@@ -390,7 +390,7 @@ func _start_stage() -> void:
 	_tree_screen.hide()
 	_hide_tooltip()
 	_stage_view.show()
-	_stage_view.start(Stage.new(_allocation.all_effects(), randi(), _stage_number, _level), _level)
+	_stage_view.start(Stage.new(_allocation.all_effects(), randi(), _stage_number, _level, _equipment.weapons()), _level)
 
 
 func _on_stage_finished(stage: Stage) -> void:
@@ -464,8 +464,7 @@ func _on_item_hovered(item: Item) -> void:
 		_hide_tooltip()
 		return
 	_hovered_item = item
-	_tooltip.show_item(item, _equipment, ItemMerge.partner_of(item, _inventory, _equipment) != null,
-		_allocation.unlocked_effects())
+	_tooltip.show_item(item, _equipment, _allocation.unlocked_effects())
 	_anchor_to(_inventory_view, _inventory_view.item_rect(item).position.y, -1)
 	_move_tooltip()
 	_update_compare()
@@ -486,7 +485,7 @@ func _update_compare() -> void:
 		targets = _equipment.compare_targets(_hovered_item)
 	for i in _compare_tooltips.size():
 		if i < targets.size():
-			_compare_tooltips[i].show_item(targets[i], _equipment, false, _allocation.unlocked_effects())
+			_compare_tooltips[i].show_item(targets[i], _equipment, _allocation.unlocked_effects(), true)
 		else:
 			_compare_tooltips[i].hide()
 	_place_compare()

@@ -12,29 +12,14 @@ func test_どのステータスにも説明がある():
 
 
 func test_今の値で実際にどうなるかを書く():
-	assert_string_contains(_meaning("attack", 14), "14 ダメージ")
-	assert_string_contains(_meaning("speed", 15), "1秒に 1.5 回")
-	assert_string_contains(_meaning("crit_chance", 13), "13%")
-	assert_string_contains(_meaning("crit_damage", 175), "1.75 倍")
 	assert_string_contains(_meaning("hp_regen", 30), "1分に 30")
 	assert_string_contains(_meaning("exp_gain", 120), "1.2 倍")
-	assert_string_contains(_meaning("projectile_count", 3), "3 発")
 
 
 func test_防御力は実際に減るダメージの割合で書く():
 	assert_string_contains(_meaning("defense", 25), "20% 減る")
 	assert_string_contains(_meaning("defense", 0), "0% 減る")
 	assert_string_contains(_meaning("defense", -20), "25% 増える")
-
-
-func test_射程は弾の届く距離も書く():
-	assert_string_contains(_meaning("range", 360), "360")
-	assert_string_contains(_meaning("range", 360), "540")
-
-
-func test_貫通は0のときと1以上のときで書き方を変える():
-	assert_string_contains(_meaning("pierce", 0), "止まる")
-	assert_string_contains(_meaning("pierce", 2), "2 体")
 
 
 func test_基礎値からの変化を文で書く():
@@ -46,3 +31,9 @@ func test_基礎値からの変化を文で書く():
 
 func test_表示する値で差を取る():
 	assert_eq(StatInfo.change("attack", 13.6), "攻撃力が 4 上昇している", "一覧の表示（14）と合わせる")
+
+
+func test_武器の攻撃に効くステータスはどちらの武器にも効くと書く():
+	for stat in Stats.WEAPON_STATS:
+		assert_string_contains(_meaning(stat, Stats.BASE[stat]), "どちらの武器", stat)
+	assert_eq(_meaning("crit_chance", 13), "どちらの武器のクリティカル率にも加わる")

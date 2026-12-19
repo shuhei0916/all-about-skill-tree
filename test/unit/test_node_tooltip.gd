@@ -122,8 +122,8 @@ func test_アイテムの名前と種類と効果を表示し装備したとき�
 
 	assert_true(tooltip.visible)
 	assert_true(tooltip.text.begins_with("短弓\nレア　武器\n"), tooltip.text)
-	assert_string_contains(tooltip.text, "射程 +60")
-	assert_string_contains(tooltip.text, "攻撃力 +3")
+	assert_string_contains(tooltip.text, "ダメージ：13")
+	assert_string_contains(tooltip.text, "射程：360")
 	assert_false(tooltip.text.contains("アイテムレベル"))
 	assert_false(tooltip.text.contains("――"), "追加効果がないので区切り線もない")
 	assert_false(tooltip.text.contains("装備すると"))
@@ -150,39 +150,6 @@ func test_短い説明でも幅は最小の幅より狭くならない():
 	await wait_process_frames(2)
 
 	assert_gte(tooltip.size.x, NodeTooltip.WIDTH)
-
-
-func test_同じ欄に装備しているアイテムがあればShiftで比較できると案内する():
-	var inventory := Inventory.new()
-	var equipment := Equipment.new()
-	var old := _rare_bow()
-	inventory.add(old)
-	equipment.equip(old, inventory)
-	var wand := Item.new()
-	wand.base_name = "ワンド"
-
-	tooltip.show_item(wand, equipment)
-
-	assert_string_contains(tooltip.text, "Shift")
-
-
-func test_比較する装備がなければShiftの案内を出さない():
-	tooltip.show_item(_rare_bow(), Equipment.new())
-
-	assert_false(tooltip.text.contains("Shift"))
-
-
-func test_装備中のアイテムには装備中と表示しShiftの案内は出さない():
-	var inventory := Inventory.new()
-	var equipment := Equipment.new()
-	var bow := _rare_bow()
-	inventory.add(bow)
-	equipment.equip(bow, inventory)
-
-	tooltip.show_item(bow, equipment)
-
-	assert_string_contains(tooltip.text, "装備中")
-	assert_false(tooltip.text.contains("Shift"))
 
 
 # place_beside は [元の説明の位置, 比較の説明の位置…] を返す
@@ -223,7 +190,7 @@ func test_ステータスの内訳を表示する():
 	assert_true(tooltip.visible)
 	assert_string_contains(tooltip.text, "攻撃力 17")
 	assert_string_contains(tooltip.text, "攻撃力が 7 上昇している")
-	assert_string_contains(tooltip.text, "17 ダメージ")
+	assert_string_contains(tooltip.text, "どちらの武器のダメージにも加わる")
 	assert_string_contains(tooltip.text, "基礎：10")
 	assert_string_contains(tooltip.text, "スキルツリー：+3")
 	assert_string_contains(tooltip.text, "鋭い短弓：+4")
@@ -263,14 +230,6 @@ func test_遺伝子のないノードでは遺伝子の行を出さない():
 	assert_false(tooltip.text.contains("遺伝子"))
 
 
-func test_合成できるアイテムには右クリックで合成できると案内する():
-	tooltip.show_item(_rare_bow(), Equipment.new())
-	assert_false(tooltip.text.contains("合成"))
-
-	tooltip.show_item(_rare_bow(), Equipment.new(), true)
-	assert_string_contains(tooltip.text, "右クリックで合成")
-
-
 func _colored(text: String, color: Color) -> String:
 	return "[color=#%s]%s[/color]" % [color.to_html(false), text]
 
@@ -285,20 +244,6 @@ func test_効果の数値はプラスなら緑マイナスなら赤にする():
 	assert_string_contains(tooltip.bbcode, "防御力 " + _colored("-4", NodeTooltip.COLOR_BAD))
 	assert_string_contains(tooltip.bbcode, "素早さ " + _colored("×0.75", NodeTooltip.COLOR_BAD))
 	assert_string_contains(tooltip.bbcode, "HP " + _colored("×1.5", NodeTooltip.COLOR_GOOD))
-
-
-func test_武器は今のビルドで使ったときの実際の性能を見せる():
-	var knives := ItemGenerator.create("throwing_knives", "uncommon")
-	var equipment := Equipment.new()
-
-	tooltip.show_item(knives, equipment, false, [{"type": "flat", "stat": "attack", "value": 8}])
-
-	# (10 + ナイフ 2 + ツリー 8) × 0.7 = 14 を2発
-	assert_string_contains(tooltip.text, "ダメージ：14 × 2")
-	assert_string_contains(tooltip.text, "クリティカル：×1.5（確率 5%）")
-	assert_string_contains(tooltip.text, "攻撃間隔：1 秒")
-	assert_string_contains(tooltip.text, "射程：300")
-	assert_false(tooltip.text.contains("貫通："), "貫通しないなら書かない")
 
 
 func test_武器の性能には入れ替わる今の武器の効果を含めずほかの装備の効果は含める():
@@ -345,3 +290,42 @@ func test_枠の外に出す説明は枠に重ならず高さを行に合わせ�
 	assert_eq(NodeTooltip.place_side(anchor, SIZE, BOUNDS, true), Vector2(300 - NodeTooltip.GAP - SIZE.x, 200))
 	var low := NodeTooltip.place_side(Rect2(300, 580, 250, 20), SIZE, BOUNDS, false)
 	assert_eq(low.y, BOUNDS.end.y - SIZE.y, "下にはみ出さない")
+
+
+func test_武器は最終的な性能を1つにまとめ足し引きの行や空行や前置きを出さない():
+	tooltip.show_item(ItemGenerator.create("throwing_knives", "uncommon"), Equipment.new(),
+		[{"type": "flat", "stat": "attack", "value": 8}])
+
+	# (10 + ナイフ 2 + ツリー 8) × 0.7 = 14 を2発
+	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "ダメージ：14 × 2",
+		"クリティカル：×1.5（確率 5%）", "攻撃間隔：1 秒", "射程：300"]))
+
+
+func test_性能の数字にまとめられない武器の効果は続けて書く():
+	tooltip.show_item(ItemGenerator.create("blood_sickle", "common"), Equipment.new())
+
+	assert_string_contains(tooltip.text, "射程：220\nライフスティール：4%\n")
+	assert_string_contains(tooltip.text, "ライフスティールが 2% 増えるごとに攻撃力 +1")
+	assert_false(tooltip.text.contains("射程 -80"))
+
+	tooltip.show_item(ItemGenerator.create("shield_bow", "common"), Equipment.new())
+	assert_string_contains(tooltip.text, "防御力 +6")
+
+
+func test_武器の数字はその武器だけのときより良くなっていれば緑にする():
+	var sickle := ItemGenerator.create("blood_sickle", "common")
+	tooltip.show_item(sickle, Equipment.new())
+	assert_string_contains(tooltip.bbcode, _colored("220", Color.WHITE), "射程の短さは武器の持ち味なので赤くしない")
+
+	tooltip.show_item(sickle, Equipment.new(), [{"type": "flat", "stat": "range", "value": 30}])
+	assert_string_contains(tooltip.bbcode, _colored("250", NodeTooltip.COLOR_GOOD))
+
+
+func test_比較で横に出す説明にだけ装備中と書く():
+	var ring := ItemGenerator.create("iron_ring", "common")
+
+	tooltip.show_item(ring, Equipment.new())
+	assert_false(tooltip.text.contains("装備中"))
+
+	tooltip.show_item(ring, Equipment.new(), [], true)
+	assert_string_contains(tooltip.text, "コモン　指輪　装備中")

@@ -5,7 +5,7 @@ extends PanelContainer
 ## アイテムは PoE2 のように、Shift を押している間だけ装備中のアイテムの説明を横に並べて比べられる（並べるのは Main）。
 
 ## 説明の最小の幅。長い行は折り返さず、行に合わせて広げる
-const WIDTH := 280.0
+const WIDTH := 200.0
 ## 行の頭に付けるステータスのアイコンの大きさ
 const ICON_SIZE := 16
 ## カーソルからツールチップの角までのずれ
@@ -98,31 +98,23 @@ func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false
 	_show_body(_describe(node, allocation, show_genes))
 
 
-## item の説明を表示する。枠と名前はレアリティの色にする。mergeable は合成できる相手がいるか。
-## 武器なら、スキルツリーの効果（tree_effects）とほかの装備を合わせて、この武器で戦うときの実際の性能も見せる。
-func show_item(item: Item, equipment: Equipment, mergeable := false, tree_effects := []) -> void:
+## item の説明を表示する。枠と名前はレアリティの色にする。comparing は、比較のために横に出す装備中のアイテムか。
+## 武器は、スキルツリーの効果（tree_effects）とほかの装備も合わせた最終的な性能を書く。
+func show_item(item: Item, equipment: Equipment, tree_effects := [], comparing := false) -> void:
 	var color: Color = Item.RARITY_COLORS[item.rarity]
 	_style.border_color = color
 	picture.show_item(item.base_id)
 	_header.show()
-	_set_header(item.base_name, color, "%s　%s" % [Item.RARITY_LABELS[item.rarity], Item.SLOT_LABELS[item.slot]], COLOR_LABEL)
+	var kind := "%s　%s" % [Item.RARITY_LABELS[item.rarity], Item.SLOT_LABELS[item.slot]]
+	_set_header(item.base_name, color, kind + ("　装備中" if comparing else ""), COLOR_LABEL)
+	if item.slot != "weapon":
+		_show_body(_effect_lines(item.effects))
+		return
 	var lines: Array[String] = []
-	if item.slot == "weapon":
-		lines.append(_paint("今のビルドで使うと", COLOR_NOTE))
-		for line in StatInfo.weapon_lines(Stats.calculate(tree_effects + equipment.effects_if_equipped(item))):
-			lines.append(_field(line["label"], _paint(line["text"], _trend_color(line["trend"]))))
-		lines.append("")
-	lines.append_array(_effect_lines(item.effects))
-	var notes: Array[String] = []
-	if equipment.slot_of(item) != "":
-		notes.append(_paint("装備中", Color("f2c14e")))
-	elif not equipment.compare_targets(item).is_empty():
-		notes.append(_paint("Shift で装備中のアイテムと比較", COLOR_NOTE))
-	if mergeable:
-		notes.append(_paint("右クリックで合成", COLOR_GOOD))
-	if not notes.is_empty():
-		lines.append("")
-		lines.append_array(notes)
+	var stats := Stats.calculate(tree_effects + equipment.effects_if_equipped(item))
+	for line in StatInfo.weapon_lines(stats, Stats.calculate(item.effects)):
+		lines.append(_field(line["label"], _paint(line["text"], _trend_color(line["trend"]))))
+	lines.append_array(_effect_lines(item.effects.filter(func(e: Dictionary): return not StatInfo.is_in_weapon_lines(e))))
 	_show_body(lines)
 
 

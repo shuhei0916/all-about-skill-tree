@@ -11,6 +11,8 @@ var traveled := 0.0
 var max_distance := INF
 ## あと何体の敵を貫けるか。0 の状態で敵に当たると消える
 var pierce_left := 0
+## 撃った武器の効果（Stage.weapons の要素）。敵の弾では使わない
+var weapon := []
 ## 敵の弾が当たったときの攻撃力
 var damage := 0.0
 ## すでに当たった敵。貫通した後に同じ敵へ二度当たらないようにする

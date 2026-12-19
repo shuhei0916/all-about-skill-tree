@@ -1,6 +1,6 @@
 class_name InventoryView
 extends Control
-## 装備欄（武器・防具・指輪×2）を上に、インベントリのマス目を下に描く。PoE のインベントリ画面に倣う。
+## 装備欄（武器×2・防具・指輪×2）を上に、インベントリのマス目を下に描く。PoE のインベントリ画面に倣う。
 ## アイテムはドラッグ＆ドロップで、マス目の中で動かす・装備欄に入れる・装備欄から外すことができる。
 ## 動かさずに離したとき（クリック）は、インベントリのアイテムなら装備し、装備中のアイテムなら外す。
 ## 同じ種類・同じレアリティのアイテムに重ねて離すか、右クリックすると合成する（ItemMerge）。
@@ -62,19 +62,21 @@ func _update_minimum_size(columns: int, rows: int) -> void:
 	custom_minimum_size = Vector2(columns * CELL, _grid_origin().y + rows * CELL)
 
 
-## 装備欄の位置。マス目の幅の中央に寄せて、左に武器（2×4）、その右に防具（2×3）、防具の下に指輪を2つ並べる。
+## 装備欄の位置。PoE に倣い、防具（2×3）と指輪2つを中央に縦に並べ、その左右に武器（2×4）を置く。
 func slot_rect(slot: String) -> Rect2:
-	var left_x := (custom_minimum_size.x - 4 * CELL - 2 * SLOT_GAP) / 2.0
-	var right_x := left_x + 2 * CELL + SLOT_GAP
+	var center_width := 2 * CELL + SLOT_GAP
+	var center_x := (custom_minimum_size.x - center_width) / 2.0
 	match slot:
-		"weapon":
-			return Rect2(Vector2(left_x, HEADER), Vector2(2, 4) * CELL)
+		"weapon1":
+			return Rect2(Vector2(center_x - SLOT_GAP - 2 * CELL, HEADER), Vector2(2, 4) * CELL)
+		"weapon2":
+			return Rect2(Vector2(center_x + center_width + SLOT_GAP, HEADER), Vector2(2, 4) * CELL)
 		"armor":
-			return Rect2(Vector2(right_x, HEADER), Vector2(2 * CELL + SLOT_GAP, 3 * CELL))
+			return Rect2(Vector2(center_x, HEADER), Vector2(center_width, 3 * CELL))
 		"ring1":
-			return Rect2(Vector2(right_x, HEADER + 3 * CELL + SLOT_GAP), Vector2.ONE * CELL)
+			return Rect2(Vector2(center_x, HEADER + 3 * CELL + SLOT_GAP), Vector2.ONE * CELL)
 		"ring2":
-			return Rect2(Vector2(right_x + CELL + SLOT_GAP, HEADER + 3 * CELL + SLOT_GAP), Vector2.ONE * CELL)
+			return Rect2(Vector2(center_x + CELL + SLOT_GAP, HEADER + 3 * CELL + SLOT_GAP), Vector2.ONE * CELL)
 	return Rect2()
 
 
@@ -232,6 +234,8 @@ func _draw() -> void:
 		return
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, HEADER - 10), "装備", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
+	draw_string(font, Vector2(0, HEADER - 10), "Shift で装備中と比較",
+		HORIZONTAL_ALIGNMENT_RIGHT, custom_minimum_size.x, 11, COLOR_TEXT)
 	draw_string(font, _grid_origin() + Vector2(0, -10), "インベントリ",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
 	draw_string(font, _grid_origin() + Vector2(0, -10), "クリックで装備・右クリックで合成",

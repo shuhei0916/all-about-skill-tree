@@ -91,8 +91,44 @@ func test_ステータスの説明は一覧を隠さずその右に出す():
 
 
 func test_アイテムの説明は装備とインベントリを隠さずその左に出す():
-	main._on_item_hovered(main._equipment.get_item("weapon"))
+	main._on_item_hovered(main._equipment.get_item("weapon1"))
 	await wait_process_frames(1)
 
 	assert_true(main._tooltip.visible)
 	assert_false(main._tooltip.get_global_rect().intersects(main._inventory_view.get_global_rect()))
+
+
+func test_2つの武器を比べても説明は画面に収まり重ならない():
+	for id in ["blood_sickle", "giant_sling"]:
+		main._inventory.add(ItemGenerator.create(id, "legendary"))
+	main._equipment.equip(main._inventory.items[0], main._inventory)
+	main._on_equipment_changed()
+	main._on_item_hovered(main._inventory.items[0])
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_SHIFT
+	press.keycode = KEY_SHIFT
+	press.pressed = true
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	main._update_compare()
+	await wait_process_frames(2)
+
+	var rects: Array = ([main._tooltip] + main._compare_tooltips).map(func(t): return t.get_global_rect())
+	for i in rects.size():
+		assert_true(main._compare_tooltips.all(func(t): return t.visible))
+		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(rects[i]), str(rects[i]))
+		for j in range(i + 1, rects.size()):
+			assert_false(rects[i].intersects(rects[j]))
+	press.pressed = false
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+
+
+func test_次のウェーブに装備中の武器を2つとも渡す():
+	main._inventory.add(ItemGenerator.create("wand", "common"))
+	main._equipment.equip(main._inventory.items[0], main._inventory)
+
+	main._start_stage()
+
+	assert_eq(main._stage_view.stage.weapons, main._equipment.weapons())
+	assert_eq(main._stage_view.stage.weapons.size(), 2)

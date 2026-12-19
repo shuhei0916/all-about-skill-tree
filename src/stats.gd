@@ -60,6 +60,11 @@ const MINIMUMS := {
 	"crit_chance": 0.0, "dodge": 0.0, "hp_regen": 0.0, "life_steal": 0.0, "pierce": 0.0,
 }
 
+## 武器の攻撃に効くステータス。武器に付いた効果のうち、これらに効くものはその武器の攻撃だけに効く
+const WEAPON_STATS: Array[String] = [
+	"attack", "speed", "crit_chance", "crit_damage", "range", "life_steal", "projectile_count", "pierce",
+]
+
 ## 百分率で表示するステータス
 const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage", "dodge", "life_steal", "exp_gain"]
 
@@ -87,7 +92,7 @@ const TRIGGER_LABELS := {
 }
 const TRIGGER_ACTIONS := {
 	"heal": "HPを %d 回復",
-	"burst": "衝撃波（攻撃力の%d%%）",
+	"burst": "衝撃波（武器のダメージの%d%%）",
 }
 
 ## on_hit で敵に付与する状態異常

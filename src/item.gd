@@ -23,3 +23,17 @@ var slot := "weapon"
 ## インベントリで使うマスの数（横×縦）
 var size := Vector2i.ONE
 var effects: Array = []
+
+
+## この武器の攻撃だけに効く効果。武器でなければ空。
+func weapon_effects() -> Array:
+	return effects.filter(_is_weapon_effect)
+
+
+## 装備している間、体（どの武器にも）に効く効果。
+func player_effects() -> Array:
+	return effects.filter(func(e: Dictionary): return not _is_weapon_effect(e))
+
+
+func _is_weapon_effect(effect: Dictionary) -> bool:
+	return slot == "weapon" and Stats.WEAPON_STATS.has(Stats.effect_stat(effect))

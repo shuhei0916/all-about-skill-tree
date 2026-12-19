@@ -109,7 +109,7 @@ func test_新しい効果を文章で表す():
 	assert_eq(Stats.describe([{"type": "grow", "by": "kills", "every": 12, "stat": "attack", "value": 1}]),
 		"12体倒すごとに攻撃力 +1（ウェーブ終了まで）")
 	assert_eq(Stats.describe([_trigger("dodge", "heal", 3)]), "回避したとき HPを 3 回復")
-	assert_eq(Stats.describe([_trigger("kill", "burst", 60, 25)]), "敵を倒したとき 25%で衝撃波（攻撃力の60%）")
+	assert_eq(Stats.describe([_trigger("kill", "burst", 60, 25)]), "敵を倒したとき 25%で衝撃波（武器のダメージの60%）")
 	assert_eq(Stats.describe([_flat("defense", 10, "standing_still")]), "立ち止まっている間 防御力 +10")
 	assert_eq(Stats.describe([_flat("speed", 2, "moving")]), "動いている間 素早さ +2")
 
