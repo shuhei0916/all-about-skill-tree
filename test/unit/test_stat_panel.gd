@@ -23,3 +23,18 @@ func test_行から外れると空のステータスを知らせる():
 	panel.row_controls("defense")[2].mouse_exited.emit()
 
 	assert_signal_emitted_with_parameters(panel, "stat_hovered", [""])
+
+
+func test_分類の見出しごとにステータスを並べる():
+	for group in Stats.GROUPS:
+		var header: Label = panel._group_labels[group["label"]]
+		assert_eq(header.text, group["label"])
+		for stat in group["stats"]:
+			assert_eq(panel.row_controls(stat)[1].text, Stats.LABELS[stat])
+
+
+func test_武器に加わるステータスは上乗せの分を出す():
+	panel.show_stats(Stats.calculate([{"type": "flat", "stat": "attack", "value": 3}]))
+
+	assert_eq(panel._value_labels["attack"].text, "+3")
+	assert_eq(panel._value_labels["hp"].text, "100")

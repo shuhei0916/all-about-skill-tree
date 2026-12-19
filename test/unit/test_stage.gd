@@ -460,7 +460,7 @@ func test_毒のダメージは当たりとして記録しない():
 func test_敵を倒すとドロップ率の確率でアイテムが落ちる():
 	var stage := Stage.new([NO_CRIT], 1, 4)
 	stage.spawning = false
-	stage.drop_chance = 1.0
+	stage._effects.append({"type": "override", "stat": "drop_rate", "value": 100})
 	var enemy := _target(stage, Vector2(100, 0))
 	enemy.hp = 1.0
 
@@ -468,12 +468,12 @@ func test_敵を倒すとドロップ率の確率でアイテムが落ちる():
 
 	assert_eq(stage.drops.size(), 1)
 	assert_eq(stage.drops[0].position, enemy.position)
-	assert_ne(stage.drops[0].item.effects, [])
+	assert_ne(stage.drops[0].item.base_id, "")
 
 
 func test_ドロップ率が0ならアイテムは落ちない():
 	var stage := _stage([NO_CRIT])
-	stage.drop_chance = 0.0
+	stage._effects.append({"type": "override", "stat": "drop_rate", "value": 0})
 	var enemy := _target(stage, Vector2(100, 0))
 	enemy.hp = 1.0
 
@@ -604,7 +604,7 @@ func _drops_at_level(level: int, exp_in_stage := 0) -> Dictionary:
 	player.level = level
 	var stage := Stage.new([], 1, 1, player)
 	stage.spawning = false
-	stage.drop_chance = 1.0
+	stage._effects.append({"type": "override", "stat": "drop_rate", "value": 100})
 	stage.exp = exp_in_stage
 	var rarities := {}
 	for i in 60:
@@ -622,3 +622,16 @@ func test_落ちるアイテムのレアリティはプレイヤーのレベル�
 
 func test_ウェーブの途中で上がったレベルも落ちるアイテムに効く():
 	assert_true(_drops_at_level(1, 1000).has("legendary"))
+
+
+func test_ドロップ率はステータスで決まり拾う前のレアリティの抽選とは別():
+	var counts := {}
+	for bonus in [0, 40]:
+		var stage := Stage.new([{"type": "flat", "stat": "drop_rate", "value": bonus}], 3)
+		stage.spawning = false
+		for i in 1000:
+			stage._defeat(stage.spawn_enemy(Vector2(50, 50)))
+		counts[bonus] = stage.drops.size() / 1000.0
+
+	assert_almost_eq(counts[0], Stats.BASE["drop_rate"] / 100.0, 0.04)
+	assert_almost_eq(counts[40], (Stats.BASE["drop_rate"] + 40) / 100.0, 0.05)

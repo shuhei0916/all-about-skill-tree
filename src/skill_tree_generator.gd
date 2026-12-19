@@ -34,7 +34,9 @@ const FLAT_RANGE := {
 	"dodge": [2, 5],
 	"hp_regen": [5, 15],
 	"life_steal": [1, 3],
+	"knockback": [2, 5],
 	"exp_gain": [5, 10],
+	"drop_rate": [1, 3],
 	"pierce": [1, 1],
 }
 ## 名前のないノータブルの flat の値の範囲。小ノードの範囲の上限以上にする
@@ -50,7 +52,9 @@ const NOTABLE_FLAT_RANGE := {
 	"dodge": [5, 8],
 	"hp_regen": [15, 25],
 	"life_steal": [3, 5],
+	"knockback": [5, 8],
 	"exp_gain": [10, 20],
+	"drop_rate": [3, 5],
 	"pierce": [1, 1],
 }
 
@@ -82,10 +86,16 @@ const KEYSTONES := [
 		{"type": "flat", "stat": "hp", "value": -50}]},
 	# 合う遺伝子を育てるほど強くなるもの
 	{"name": "風読み", "archetype": "ranger", "gene": "move_speed", "effects": [
-		{"type": "per", "from": "move_speed", "unit": 12, "stat": "attack", "value": 1},
+		{"type": "flat", "stat": "move_speed", "value": 30},
+		{"type": "per", "from": "dodge", "unit": 1, "stat": "attack", "value": 1},
 		{"type": "flat", "stat": "hp", "value": -25}]},
 	{"name": "尽きぬ泉", "archetype": "warrior", "gene": "hp_regen", "effects": [
-		{"type": "per", "from": "hp_regen", "unit": 8, "stat": "attack", "value": 1},
+		{"type": "flat", "stat": "hp_regen", "value": 20},
+		{"type": "per", "from": "hp_regen", "unit": 1, "stat": "crit_damage", "value": 1},
+		{"type": "flat", "stat": "move_speed", "value": -20}]},
+	{"name": "山崩し", "archetype": "warrior", "gene": "knockback", "effects": [
+		{"type": "flat", "stat": "knockback", "value": 12},
+		{"type": "per", "from": "knockback", "unit": 1, "stat": "crit_damage", "value": 3},
 		{"type": "flat", "stat": "move_speed", "value": -20}]},
 	{"name": "血の契り", "archetype": "assassin", "gene": "life_steal", "effects": [
 		{"type": "flat", "stat": "life_steal", "value": 15},

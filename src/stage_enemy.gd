@@ -8,9 +8,9 @@ extends RefCounted
 
 ## 種類ごとの1ウェーブ目の強さ
 const KINDS := {
-	"chaser": {"hp": 20.0, "attack": 8.0, "move_speed": 80.0, "radius": 14.0},
-	"charger": {"hp": 36.0, "attack": 12.0, "move_speed": 60.0, "radius": 17.0},
-	"shooter": {"hp": 14.0, "attack": 7.0, "move_speed": 70.0, "radius": 13.0},
+	"chaser": {"hp": 20.0, "attack": 8.0, "move_speed": 80.0, "radius": 14.0, "knockback_resistance": 0.0},
+	"charger": {"hp": 36.0, "attack": 12.0, "move_speed": 60.0, "radius": 17.0, "knockback_resistance": 0.8},
+	"shooter": {"hp": 14.0, "attack": 7.0, "move_speed": 70.0, "radius": 13.0, "knockback_resistance": 0.3},
 }
 
 var kind := "chaser"
@@ -22,6 +22,10 @@ var defense := 0.0
 ## 移動速度（ピクセル/秒）
 var move_speed := 80.0
 var radius := 14.0
+## ノックバックをどれだけ打ち消すか（0〜1。1 なら押されない）
+var knockback_resistance := 0.0
+## ノックバックでこれから押される残りの移動量
+var push := Vector2.ZERO
 ## 倒したときに得られるEXP
 var exp := 1
 ## 状態異常名 -> 残り秒数
@@ -51,3 +55,4 @@ func _init(p_position: Vector2, p_kind := "chaser") -> void:
 	attack = base["attack"]
 	move_speed = base["move_speed"]
 	radius = base["radius"]
+	knockback_resistance = base["knockback_resistance"]

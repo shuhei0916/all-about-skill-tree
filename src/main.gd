@@ -189,19 +189,20 @@ func _make_status_column() -> Control:
 	lines.add_child(HSeparator.new())
 	_stat_panel = StatPanel.new()
 	_stat_panel.stat_hovered.connect(_on_stat_hovered)
-	for stat in Stats.NAMES:
-		for control: Control in _stat_panel.row_controls(stat):
-			control.gui_input.connect(_on_view_gui_input.bind(control))
+	for group in Stats.GROUPS:
+		for stat in group["stats"]:
+			for control: Control in _stat_panel.row_controls(stat):
+				control.gui_input.connect(_on_view_gui_input.bind(control))
 	lines.add_child(_stat_panel)
 	lines.add_child(HSeparator.new())
-	lines.add_child(_make_label("アイテムのドロップ率"))
+	lines.add_child(_make_label("落ちるアイテムのレアリティ"))
 	lines.add_child(_make_odds_row())
 	var column := _make_column([frame])
 	column.custom_minimum_size.x = 276
 	return column
 
 
-## 今のレベルでの、レアリティごとのドロップ率を、レアリティの色で並べる。
+## アイテムが落ちるときの、今のレベルでのレアリティごとの確率を、レアリティの色で並べる。
 func _make_odds_row() -> Control:
 	var row := HBoxContainer.new()
 	for rarity in Item.RARITIES:

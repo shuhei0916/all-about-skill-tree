@@ -141,8 +141,15 @@ func test_末端にはsmallも置かれる():
 
 
 func test_notableはルート以外のノードの3割以下():
-	var notables := _count_over_seeds(func(_t: SkillTree, n: SkillNode): return n.kind == "notable")
-	var non_root := _count_over_seeds(func(_t: SkillTree, n: SkillNode): return n.kind != "root")
+	# ツリーごとのばらつきが大きいので、多めのシードで割合を測る
+	var notables := 0
+	var non_root := 0
+	for seed in 300:
+		for node in generator.generate(seed).nodes:
+			if node.kind != "root":
+				non_root += 1
+			if node.kind == "notable":
+				notables += 1
 
 	assert_lte(float(notables) / non_root, 0.3)
 

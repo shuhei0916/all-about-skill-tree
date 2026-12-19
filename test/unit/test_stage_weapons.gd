@@ -1,5 +1,5 @@
 extends GutTest
-## 2つの武器で戦う: 武器ごとに別々に狙って撃ち、武器の効果はその武器の弾だけに効く。
+## 2つの武器で戦う: 武器ごとに別々に狙って撃ち、武器の値はその武器の弾だけに効く。
 
 const NO_CRIT := {"type": "override", "stat": "crit_chance", "value": 0}
 
@@ -32,7 +32,7 @@ func _run(stage: Stage, seconds: float) -> Array[Dictionary]:
 
 
 func test_武器の攻撃力はその武器の弾だけに効く():
-	var stage := _stage([[_flat("attack", 5)], [_flat("attack", 20)]])
+	var stage := _stage([{"attack": 15}, {"attack": 30}])
 	_target(stage, 150)
 
 	var damages := _run(stage, 1.9).map(func(h): return roundi(h["damage"]))
@@ -41,17 +41,17 @@ func test_武器の攻撃力はその武器の弾だけに効く():
 	assert_eq(damages, [15, 30])
 
 
-func test_武器ごとの素早さで別々に撃つ():
-	var stage := _stage([[], [_flat("speed", 20)]])
+func test_武器ごとの攻撃間隔で別々に撃つ():
+	var stage := _stage([{}, {"interval": 0.4}])
 	_target(stage, 100)
 
 	_run(stage, 2.05)
 
-	assert_eq(stage.take_events().count("shoot"), 2 + 6)
+	assert_eq(stage.take_events().count("shoot"), 2 + 5)
 
 
 func test_射程の短い武器は届くまで撃たず長い武器だけが撃つ():
-	var stage := _stage([[_flat("range", -100)], [_flat("range", 100)]])
+	var stage := _stage([{"range": 200}, {"range": 400}])
 	_target(stage, 350)
 
 	_run(stage, 1.05)
@@ -61,14 +61,14 @@ func test_射程の短い武器は届くまで撃たず長い武器だけが撃�
 
 
 func test_全体の効果はどちらの武器にも効く():
-	var stage := _stage([[], []], [_flat("attack", 7)])
+	var stage := _stage([{}, {}], [_flat("attack", 7)])
 	_target(stage, 150)
 
 	assert_eq(_run(stage, 1.9).map(func(h): return roundi(h["damage"])), [17, 17])
 
 
 func test_同時に撃っても弾が重ならないよう左右にずらして撃つ():
-	var stage := _stage([[], []])
+	var stage := _stage([{}, {}])
 	_target(stage, 250)
 
 	while stage.projectiles.is_empty():
@@ -86,7 +86,7 @@ func test_武器がなければ基本の攻撃を1つだけする():
 
 
 func test_武器ごとのライフスティールでその武器の弾だけが回復する():
-	var stage := _stage([[_flat("life_steal", 50)], []])
+	var stage := _stage([{"life_steal": 50}, {}])
 	stage.player_hp = 50.0
 	_target(stage, 150)
 
@@ -96,9 +96,57 @@ func test_武器ごとのライフスティールでその武器の弾だけが�
 
 
 func test_衝撃波は強いほうの武器のダメージで決まる():
-	var stage := _stage([[_flat("attack", 5)], [_flat("attack", 30)]])
+	var stage := _stage([{"attack": 15}, {"attack": 40}])
 	var enemy := _target(stage, 150)
 
 	stage._burst(enemy.position, 50)
 
 	assert_almost_eq(stage.take_hits()[0]["damage"], 20.0, 0.01)
+
+
+func test_素早さは武器ごとの攻撃間隔を割合で縮める():
+	var stage := _stage([{"interval": 2.0}], [_flat("speed", 10)])
+	_target(stage, 100)
+
+	_run(stage, 2.05)
+
+	assert_eq(stage.take_events().count("shoot"), 2, "素早さ +10 で2倍速く撃つ")
+
+
+func _pushed(weapon: Dictionary, effects := [], resistance := 0.0) -> float:
+	var stage := _stage([weapon], effects)
+	var enemy := _target(stage, 150)
+	enemy.knockback_resistance = resistance
+	var before := enemy.position
+	_run(stage, 1.9)
+	assert_almost_eq(enemy.position.y, before.y, 0.01, "弾の向きに押される")
+	return enemy.position.x - before.x
+
+
+func test_当たった敵は武器のノックバックの分だけ弾の向きに押される():
+	assert_almost_eq(_pushed({"knockback": 10}), 10 * Stage.KNOCKBACK_DISTANCE, 0.5)
+	assert_almost_eq(_pushed({}), 0.0, 0.01)
+
+
+func test_ノックバックのステータスは武器の値に加わり敵の耐性で減る():
+	assert_almost_eq(_pushed({"knockback": 10}, [_flat("knockback", 5)]), 15 * Stage.KNOCKBACK_DISTANCE, 0.5)
+	assert_almost_eq(_pushed({"knockback": 10}, [], 0.8), 2 * Stage.KNOCKBACK_DISTANCE, 0.5)
+	assert_eq(_pushed({"knockback": 10}, [], 1.0), 0.0)
+
+
+func test_続けて当てても押される距離には上限があり戦場の外には出ない():
+	var stage := _stage([{"knockback": 1000}])
+	var enemy := _target(stage, 150)
+	var before := enemy.position.x
+	_run(stage, 1.9)
+	assert_lte(enemy.position.x - before, Stage.KNOCKBACK_LIMIT + 0.01)
+
+	enemy.position.x = Stage.ARENA_SIZE.x - enemy.radius - 1.0
+	enemy.push = Vector2(100, 0)
+	_run(stage, 0.3)
+	assert_lte(enemy.position.x, Stage.ARENA_SIZE.x - enemy.radius + 0.01)
+
+
+func test_重い敵ほどノックバックに強い():
+	assert_eq(StageEnemy.new(Vector2.ZERO, "chaser").knockback_resistance, 0.0)
+	assert_gt(StageEnemy.new(Vector2.ZERO, "charger").knockback_resistance, 0.5)

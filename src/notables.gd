@@ -9,7 +9,7 @@ const ALL := [
 		{"type": "flat", "stat": "move_speed", "value": -10}]},
 	{"gene": "hp", "name": "底力", "effects": [
 		{"type": "flat", "stat": "hp", "value": 20},
-		{"type": "per", "from": "hp", "unit": 20, "stat": "attack", "value": 1}]},
+		{"type": "per", "from": "attack", "unit": 1, "stat": "hp", "value": 3}]},
 
 	{"gene": "attack", "name": "前のめり", "effects": [
 		{"type": "flat", "stat": "attack", "value": 9},
@@ -33,7 +33,7 @@ const ALL := [
 
 	{"gene": "hp_regen", "name": "巡る血潮", "effects": [
 		{"type": "flat", "stat": "hp_regen", "value": 15},
-		{"type": "per", "from": "hp_regen", "unit": 5, "stat": "defense", "value": 1}]},
+		{"type": "per", "from": "hp_regen", "unit": 1, "stat": "hp", "value": 1}]},
 	{"gene": "hp_regen", "name": "木陰の息", "effects": [
 		{"type": "flat", "stat": "hp_regen", "value": 15},
 		{"type": "flat", "stat": "hp_regen", "value": 90, "condition": "standing_still"}]},
@@ -43,11 +43,11 @@ const ALL := [
 		{"type": "flat", "stat": "crit_chance", "value": 10, "condition": "standing_still"}]},
 	{"gene": "range", "name": "遠矢", "effects": [
 		{"type": "flat", "stat": "range", "value": 40},
-		{"type": "per", "from": "range", "unit": 40, "stat": "attack", "value": 1}]},
+		{"type": "per", "from": "crit_chance", "unit": 1, "stat": "range", "value": 4}]},
 
 	{"gene": "move_speed", "name": "追い風の刃", "effects": [
 		{"type": "flat", "stat": "move_speed", "value": 20},
-		{"type": "per", "from": "move_speed", "unit": 20, "stat": "attack", "value": 1}]},
+		{"type": "per", "from": "speed", "unit": 1, "stat": "move_speed", "value": 5}]},
 	{"gene": "move_speed", "name": "止まらぬ足", "effects": [
 		{"type": "flat", "stat": "move_speed", "value": 15},
 		{"type": "flat", "stat": "speed", "value": 4, "condition": "moving"}]},
@@ -83,8 +83,8 @@ const ALL := [
 		{"type": "flat", "stat": "crit_damage", "value": 55},
 		{"type": "flat", "stat": "crit_chance", "value": -2}]},
 	{"gene": "crit_damage", "name": "冷たい計算", "effects": [
-		{"type": "flat", "stat": "crit_damage", "value": 15},
-		{"type": "per", "from": "crit_chance", "unit": 2, "stat": "crit_damage", "value": 5}]},
+		{"type": "flat", "stat": "crit_damage", "value": 10},
+		{"type": "per", "from": "crit_chance", "unit": 1, "stat": "crit_damage", "value": 3}]},
 
 	{"gene": "speed", "name": "温まる体", "effects": [
 		{"type": "flat", "stat": "speed", "value": 2},
@@ -108,5 +108,19 @@ const ALL := [
 		{"type": "flat", "stat": "hp", "value": -10}]},
 	{"gene": "exp_gain", "name": "学びの蓄え", "effects": [
 		{"type": "flat", "stat": "exp_gain", "value": 10},
-		{"type": "per", "from": "exp_gain", "unit": 5, "stat": "attack", "value": 1}]},
+		{"type": "per", "from": "attack", "unit": 1, "stat": "exp_gain", "value": 1}]},
+
+	{"gene": "knockback", "name": "地ならし", "effects": [
+		{"type": "flat", "stat": "knockback", "value": 10},
+		{"type": "flat", "stat": "defense", "value": 4}]},
+	{"gene": "knockback", "name": "突き放し", "effects": [
+		{"type": "flat", "stat": "knockback", "value": 4},
+		{"type": "per", "from": "knockback", "unit": 1, "stat": "crit_damage", "value": 2}]},
+
+	{"gene": "drop_rate", "name": "目ざとい", "effects": [
+		{"type": "flat", "stat": "drop_rate", "value": 5},
+		{"type": "flat", "stat": "move_speed", "value": 10}]},
+	{"gene": "drop_rate", "name": "欲張り", "effects": [
+		{"type": "flat", "stat": "drop_rate", "value": 9},
+		{"type": "flat", "stat": "defense", "value": -4}]},
 ]

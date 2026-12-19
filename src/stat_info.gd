@@ -16,7 +16,7 @@ static func meaning(stat: String, value: float) -> Array[String]:
 			var rate := roundi((100.0 / (100.0 + value) - 1.0) * 100.0)
 			return ["敵から受けるダメージが %d%% %s" % [absi(rate), "増える" if rate > 0 else "減る"]]
 		"speed":
-			return ["どちらの武器も速く撃てるようになる"]
+			return ["1 につき、どちらの武器も 10% 速く撃つ"]
 		"crit_chance":
 			return ["どちらの武器のクリティカル率にも加わる"]
 		"crit_damage":
@@ -25,6 +25,8 @@ static func meaning(stat: String, value: float) -> Array[String]:
 			return ["1秒に %d の距離を動く" % shown]
 		"range":
 			return ["どちらの武器の射程にも加わる"]
+		"knockback":
+			return ["どちらの武器のノックバックにも加わる"]
 		"dodge":
 			return ["敵の攻撃を %d%% の確率で避ける（上限 %d%%）" % [shown, Stats.CAPS["dodge"]]]
 		"hp_regen":
@@ -34,6 +36,8 @@ static func meaning(stat: String, value: float) -> Array[String]:
 				"（回復は1秒に最大HPの %d%% まで）" % roundi(Stage.LIFE_STEAL_LIMIT * 100.0)]
 		"exp_gain":
 			return ["敵を倒して得るEXPが %s 倍になる" % _number(value / 100.0)]
+		"drop_rate":
+			return ["敵を倒したとき %d%% の確率でアイテムが落ちる" % shown]
 		"projectile_count":
 			return ["どちらの武器の弾の数にも加わる"]
 		"pierce":
@@ -50,18 +54,22 @@ static func change(stat: String, value: float) -> String:
 		"%" if Stats.PERCENT_STATS.has(stat) else "", "上昇" if difference > 0 else "低下"]
 
 
-## ステータスが stats のときの武器の性能。[{"label": 項目名, "text": 値, "trend": 良くなっていれば1・悪ければ-1}] を返す。
-## own はその武器だけを持ったときのステータスで、これと比べて良し悪しを決める。
-static func weapon_lines(stats: Dictionary, own: Dictionary) -> Array:
+## 攻撃の値が weapon（Item.weapon）の武器の、ツリーと装備の効果 effects を合わせた最終的な性能。[{"label": 項目名, "text": 値, "trend": 良くなっていれば1・悪ければ-1}] を返す。
+## 武器の元の値と比べて良し悪しを決める。
+static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
+	var stats := Stats.calculate(effects, {}, weapon)
+	var own := Stats.calculate([], {}, weapon)
 	var count := int(stats["projectile_count"])
 	var lines := [
 		_weapon_line("ダメージ", "%d" % roundi(stats["attack"]) + (" × %d" % count if count > 1 else ""),
 			["attack", "projectile_count"], stats, own),
 		_weapon_line("クリティカル", "×%s（確率 %d%%）" % [_number(stats["crit_damage"] / 100.0), roundi(stats["crit_chance"])],
 			["crit_chance", "crit_damage"], stats, own),
-		_weapon_line("攻撃間隔", "%s 秒" % _number(Stage.ACTION_GAUGE / (stats["speed"] * 10.0)), ["speed"], stats, own),
+		_weapon_line("攻撃間隔", "%s 秒" % _number(Stage.ACTION_GAUGE * weapon.get("interval", 1.0) / (stats["speed"] * 10.0)), ["speed"], stats, own),
 		_weapon_line("射程", "%d" % roundi(stats["range"]), ["range"], stats, own),
 	]
+	if roundi(stats["knockback"]) > 0:
+		lines.append(_weapon_line("ノックバック", "%d" % roundi(stats["knockback"]), ["knockback"], stats, own))
 	if int(stats["pierce"]) > 0:
 		lines.append(_weapon_line("貫通", "%d 体" % int(stats["pierce"]), ["pierce"], stats, own))
 	if roundi(stats["life_steal"]) > 0:
@@ -76,12 +84,6 @@ static func _weapon_line(label: String, text: String, names: Array, stats: Dicti
 		if trend == 0 and not is_equal_approx(stats[stat], own[stat]):
 			trend = 1 if stats[stat] > own[stat] else -1
 	return {"label": label, "text": text, "trend": trend}
-
-
-## 効果が weapon_lines の数字に含まれていて、別に書かなくてよいか。
-static func is_in_weapon_lines(effect: Dictionary) -> bool:
-	return ["flat", "increased", "more"].has(effect["type"]) and Stats.WEAPON_STATS.has(effect["stat"]) \
-		and not effect.has("condition")
 
 
 ## 小数は2桁まで。1.50 は「1.5」、2.00 は「2」と書く。

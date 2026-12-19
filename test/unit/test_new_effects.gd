@@ -20,9 +20,8 @@ func _trigger(on: String, action: String, value: int, chance := 100) -> Dictiona
 
 
 func _stage(effects := []) -> Stage:
-	var stage := Stage.new(effects, 1)
+	var stage := Stage.new(effects + [{"type": "override", "stat": "drop_rate", "value": 0}], 1)
 	stage.spawning = false
-	stage.drop_chance = 0.0
 	return stage
 
 
@@ -102,8 +101,8 @@ func test_マイナスの足し算はマイナスだけを付けて表す():
 # --- 説明 ---
 
 func test_新しい効果を文章で表す():
-	assert_eq(Stats.describe([_per("move_speed", 20, "attack", 1)]), "移動速度が 20 増えるごとに攻撃力 +1")
-	assert_eq(Stats.describe([_per("crit_chance", 2, "crit_damage", 5)]), "クリティカル率が 2% 増えるごとにクリティカルダメージ +5%")
+	assert_eq(Stats.describe([_per("move_speed", 20, "attack", 1)]), "移動速度 20 ごとに攻撃力 +1")
+	assert_eq(Stats.describe([_per("crit_chance", 2, "crit_damage", 5)]), "クリティカル率 2% ごとにクリティカルダメージ +5%")
 	assert_eq(Stats.describe([{"type": "grow", "by": "time", "every": 10, "stat": "speed", "value": 1}]),
 		"10秒ごとに素早さ +1（ウェーブ終了まで）")
 	assert_eq(Stats.describe([{"type": "grow", "by": "kills", "every": 12, "stat": "attack", "value": 1}]),
@@ -117,7 +116,7 @@ func test_新しい効果を文章で表す():
 func test_内訳に応じて伸びる効果と育つ効果も出す():
 	var lines := Stats.breakdown("attack", [{"label": "追い風", "effects": [_per("move_speed", 20, "attack", 1), _trigger("kill", "heal", 1)]}])
 
-	assert_eq(lines, ["基礎 10", "追い風　移動速度が 20 増えるごとに +1"])
+	assert_eq(lines, ["追い風　移動速度 20 ごとに +1"])
 
 
 func test_新しい効果もツリーのファイルから読み込める():
@@ -253,3 +252,10 @@ func test_クリティカルの衝撃波で倒しても二重に数えない():
 
 	assert_eq(stage.kills, 4)
 	assert_eq(stage.enemies.size(), 0)
+
+
+func test_応じて伸びる効果は武器の元の値を数えず画面に出ている上乗せの分だけを数える():
+	var effects := [_flat("crit_chance", 4), _per("crit_chance", 1, "crit_damage", 3)]
+
+	assert_eq(Stats.calculate(effects, {}, {"crit_chance": 30, "crit_damage": 200})["crit_damage"], 212.0)
+	assert_eq(Stats.describe([effects[1]]), "クリティカル率 1% ごとにクリティカルダメージ +3%")

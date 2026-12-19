@@ -4,7 +4,7 @@ extends RefCounted
 
 const NAMES: Array[String] = [
 	"hp", "attack", "defense", "speed", "crit_chance", "crit_damage", "move_speed", "range",
-	"dodge", "hp_regen", "life_steal", "exp_gain", "projectile_count", "pierce",
+	"dodge", "hp_regen", "life_steal", "knockback", "exp_gain", "drop_rate", "projectile_count", "pierce",
 ]
 
 const LABELS := {
@@ -19,7 +19,9 @@ const LABELS := {
 	"dodge": "回避率",
 	"hp_regen": "毎分のHP回復",
 	"life_steal": "ライフスティール",
+	"knockback": "ノックバック",
 	"exp_gain": "EXP獲得量",
+	"drop_rate": "ドロップ率",
 	"projectile_count": "投射物の数",
 	"pierce": "貫通",
 }
@@ -41,8 +43,12 @@ const BASE := {
 	"hp_regen": 0,
 	## 弾で与えたダメージのうち、HPとして回復する割合（%）
 	"life_steal": 0,
+	## 弾が当たった敵を押す強さ。1 につき Stage.KNOCKBACK_DISTANCE ピクセル
+	"knockback": 0,
 	## 倒した敵のEXPに掛ける倍率（%）
 	"exp_gain": 100,
+	## 敵を倒したときにアイテムが落ちる確率（%）。落ちるもののレアリティは、そのあとプレイヤーのレベルで決まる
+	"drop_rate": 12,
 	## 1回の攻撃で撃つ弾の数
 	"projectile_count": 1,
 	## 弾が貫ける敵の数
@@ -53,20 +59,30 @@ const BASE := {
 const INTEGER_STATS: Array[String] = ["projectile_count", "pierce"]
 
 ## ステータスの上限。計算の時点でこの値に収める
-const CAPS := {"dodge": 60.0}
+const CAPS := {"dodge": 60.0, "drop_rate": 100.0}
 ## ステータスの下限。代償が重なっても、動けない・攻撃できない状態にはしない
 const MINIMUMS := {
 	"hp": 1.0, "attack": 1.0, "speed": 1.0, "move_speed": 50.0, "range": 50.0, "projectile_count": 1.0,
 	"crit_chance": 0.0, "dodge": 0.0, "hp_regen": 0.0, "life_steal": 0.0, "pierce": 0.0,
+	"knockback": 0.0, "drop_rate": 0.0,
 }
 
-## 武器の攻撃に効くステータス。武器に付いた効果のうち、これらに効くものはその武器の攻撃だけに効く
+## 武器が自分の値を持つステータス（Brotato に倣う）。ツリーや装備で伸ばした分は、どの武器の値にも足される。
+## BASE の値は、何も武器を持っていないときの基本の攻撃のもの
 const WEAPON_STATS: Array[String] = [
-	"attack", "speed", "crit_chance", "crit_damage", "range", "life_steal", "projectile_count", "pierce",
+	"attack", "crit_chance", "crit_damage", "range", "knockback", "life_steal", "projectile_count", "pierce",
+]
+
+## ステータスの一覧での分類。投射物の数と貫通は武器ごとのものなので、一覧には出さず武器の説明に出す
+const GROUPS := [
+	{"label": "生存", "stats": ["hp", "defense", "hp_regen", "life_steal"]},
+	{"label": "火力", "stats": ["attack", "speed", "crit_chance", "crit_damage", "range", "knockback"]},
+	{"label": "機動", "stats": ["move_speed", "dodge"]},
+	{"label": "成長", "stats": ["exp_gain", "drop_rate"]},
 ]
 
 ## 百分率で表示するステータス
-const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage", "dodge", "life_steal", "exp_gain"]
+const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage", "dodge", "life_steal", "exp_gain", "drop_rate"]
 
 ## 条件付き効果の条件。戦闘中の状況（context）に同じキーで true が入っていれば成立する。
 const CONDITION_LABELS := {
@@ -117,6 +133,27 @@ static func effect_stat(effect: Dictionary) -> String:
 	return effect["stat"]
 
 
+## 武器に加わるステータスか。一覧では、値そのものではなく上乗せの分（0 から始まる）を出す。
+static func is_bonus(stat: String) -> bool:
+	return stat == "speed" or WEAPON_STATS.has(stat)
+
+
+## 一覧に出す値。武器に加わるものは「+3」「0」「-2%」、ほかは「100」「5%」。
+static func panel_value(stat: String, value: float) -> String:
+	if not is_bonus(stat):
+		return format_value(stat, value)
+	var bonus := roundi(value) - roundi(BASE[stat])
+	return "%s%d%s" % ["+" if bonus > 0 else "", bonus, _unit(stat)]
+
+
+## stat の分類の名前（GROUPS）。一覧に出さないものは ""。
+static func group_label(stat: String) -> String:
+	for group in GROUPS:
+		if group["stats"].has(stat):
+			return group["label"]
+	return ""
+
+
 ## 値を基礎値と比べて、高ければ 1、同じなら 0、低ければ -1 を返す。表示に合わせて整数に丸めて比べる。
 static func compare_to_base(stat: String, value: float) -> int:
 	return signi(roundi(value) - roundi(BASE[stat]))
@@ -161,7 +198,7 @@ static func _describe_one(effect: Dictionary) -> String:
 			text = "%s ×%s" % [label, snappedf(1.0 + effect["value"] / 100.0, 0.01)]
 	match effect["type"]:
 		"per":
-			text = "%sが %d%s 増えるごとに%s" % [LABELS[effect["from"]], effect["unit"], _unit(effect["from"]), text]
+			text = "%s %d%s ごとに%s" % [LABELS[effect["from"]], effect["unit"], _unit(effect["from"]), text]
 		"grow":
 			text = "%s%s（ウェーブ終了まで）" % [GROW_LABELS[effect["by"]] % effect["every"], text]
 	if effect.has("condition"):
@@ -173,7 +210,7 @@ static func _unit(stat: String) -> String:
 	return "%" if PERCENT_STATS.has(stat) else ""
 
 
-## stat の内訳を「基礎 10」「出どころの名前　+5、+10%」の行にする。sources は {"label", "effects"} の配列。
+## stat の内訳を「基礎 10」（上乗せの分を出すステータスでは省く）「出どころの名前　+5、+10%」の行にする。sources は {"label", "effects"} の配列。
 ## 同じ名前の出どころはまとめ、flat と increased は足し、more は掛け合わせて1つにする。
 ## 変換・上書き・条件付きの効果は1つずつ出す。stat に効かない出どころは出さない。
 static func breakdown(stat: String, sources: Array) -> Array[String]:
@@ -196,7 +233,9 @@ static func breakdown(stat: String, sources: Array) -> Array[String]:
 				totals[label]["more"] *= 1.0 + effect["value"] / 100.0
 			else:
 				totals[label][effect["type"]] += effect["value"]
-	var lines: Array[String] = ["基礎 %s" % format_value(stat, BASE[stat])]
+	var lines: Array[String] = []
+	if not is_bonus(stat):
+		lines.append("基礎 %s" % format_value(stat, BASE[stat]))
 	for label in labels:
 		var pieces: Array[String] = []
 		var total: Dictionary = totals[label]
@@ -260,28 +299,33 @@ static func _format_number(value: float) -> String:
 ## 条件付き効果は、context でその条件が true のときだけ含める。
 ## grow は、context の time（秒）や kills（倒した数）に応じて flat を足す。
 ## per は、ほかの効果をすべて計算したあとの from が基礎値から増えた分を見て flat を足す。per どうしは連鎖しない。
-static func calculate(effects: Array, context := {}) -> Dictionary:
+## weapon を渡すと、そこにあるステータスは基礎値の代わりに武器の値を元にする。
+static func calculate(effects: Array, context := {}, weapon := {}) -> Dictionary:
 	var pers := effects.filter(func(e: Dictionary): return e["type"] == "per" \
 		and (not e.has("condition") or context.get(e["condition"], false)))
-	var result := _combine(effects, context, {})
+	var result := _combine(effects, context, {}, weapon)
 	if pers.is_empty():
 		return result
 	var extra := {}
 	for per in pers:
-		var gained: float = result[per["from"]] - BASE[per["from"]]
+		var gained: float = result[per["from"]] - _base(per["from"], weapon)
 		extra[per["stat"]] = extra.get(per["stat"], 0.0) + maxf(floorf(gained / per["unit"] + 0.0001), 0.0) * per["value"]
-	return _combine(effects, context, extra)
+	return _combine(effects, context, extra, weapon)
+
+
+static func _base(stat: String, weapon: Dictionary) -> float:
+	return float(weapon.get(stat, BASE[stat]))
 
 
 ## per 以外の効果を集計する。extra はステータスごとに flat に足す値。
-static func _combine(effects: Array, context: Dictionary, extra: Dictionary) -> Dictionary:
+static func _combine(effects: Array, context: Dictionary, extra: Dictionary, weapon: Dictionary) -> Dictionary:
 	var flat := {}
 	var increased := {}
 	var more := {}
 	var overrides := {}
 	var converts := []
 	for stat in NAMES:
-		flat[stat] = float(BASE[stat]) + extra.get(stat, 0.0)
+		flat[stat] = _base(stat, weapon) + extra.get(stat, 0.0)
 		increased[stat] = 1.0
 		more[stat] = 1.0
 	for effect in effects:

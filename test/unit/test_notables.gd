@@ -42,8 +42,17 @@ func test_ツリーの名前付きノータブルは遺伝子に合い1つのツ
 	assert_gte(seen.size(), Notables.ALL.size() - 2, "ほぼすべての種類が出る")
 
 
-func test_貫通とEXP以外のどの家系にも合うキーストーンがある():
+func test_貫通とEXPとドロップ率以外のどの家系にも合うキーストーンがある():
 	var genes := SkillTreeGenerator.KEYSTONES.map(func(k): return k["gene"])
 	for gene in SkillTreeGenerator.FLAT_RANGE:
-		if not gene in ["pierce", "exp_gain"]:
+		if not gene in ["pierce", "exp_gain", "drop_rate"]:
 			assert_has(genes, gene)
+
+
+func test_応じて伸びる効果はどれも1ごとで画面に0から出るステータスを数える():
+	var templates: Array = Notables.ALL + SkillTreeGenerator.KEYSTONES
+	for template in templates:
+		for effect in template["effects"]:
+			if effect["type"] == "per":
+				assert_eq(effect["unit"], 1, template["name"])
+				assert_true(Stats.is_bonus(effect["from"]) or Stats.BASE[effect["from"]] == 0, template["name"])

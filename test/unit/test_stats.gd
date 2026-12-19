@@ -242,7 +242,6 @@ func test_ステータスの内訳は基礎値と出どころごとの効果を�
 
 	# 同じ名前の出どころ（名前のない小ノード）はまとめ、そのステータスに効かない出どころは出さない
 	assert_eq(Stats.breakdown("attack", sources), [
-		"基礎 10",
 		"スキルツリー　+5、+10%",
 		"散弾　×0.7",
 	])
@@ -272,4 +271,33 @@ func test_ステータスの内訳には変換と上書きと条件付きの効�
 func test_内訳でも百分率のステータスのflatは数値にパーセントを付けて表示する():
 	var sources := [{"label": "鋭い目", "effects": [{"type": "flat", "stat": "crit_chance", "value": 3}]}]
 
-	assert_eq(Stats.breakdown("crit_chance", sources), ["基礎 5%", "鋭い目　+3%"])
+	assert_eq(Stats.breakdown("crit_chance", sources), ["鋭い目　+3%"])
+
+
+func test_武器を渡すと武器の値を元にして計算する():
+	var effects := [{"type": "flat", "stat": "attack", "value": 3}]
+
+	var stats := Stats.calculate(effects, {}, {"attack": 20, "pierce": 2})
+
+	assert_eq(stats["attack"], 23.0)
+	assert_eq(stats["pierce"], 2.0)
+	assert_eq(stats["range"], float(Stats.BASE["range"]), "武器に書いていないものは基本の値")
+
+
+func test_武器に加わるステータスは一覧では上乗せの分だけを出しほかは値をそのまま出す():
+	assert_eq(Stats.panel_value("attack", 13.0), "+3")
+	assert_eq(Stats.panel_value("attack", 10.0), "0")
+	assert_eq(Stats.panel_value("speed", 8.0), "-2")
+	assert_eq(Stats.panel_value("crit_chance", 13.0), "+8%")
+	assert_eq(Stats.panel_value("defense", 18.0), "18")
+	assert_eq(Stats.panel_value("drop_rate", 12.0), "12%")
+
+
+func test_一覧の分類には弾の数と貫通のほかのすべてのステータスが1回ずつ入る():
+	var grouped := []
+	for group in Stats.GROUPS:
+		grouped.append_array(group["stats"])
+
+	for stat in Stats.NAMES:
+		assert_eq(grouped.count(stat), 0 if stat in ["projectile_count", "pierce"] else 1, stat)
+	assert_eq(Stats.GROUPS.map(func(g): return g["label"]), ["生存", "火力", "機動", "成長"])

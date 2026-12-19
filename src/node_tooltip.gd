@@ -107,14 +107,11 @@ func show_item(item: Item, equipment: Equipment, tree_effects := [], comparing :
 	_header.show()
 	var kind := "%s　%s" % [Item.RARITY_LABELS[item.rarity], Item.SLOT_LABELS[item.slot]]
 	_set_header(item.base_name, color, kind + ("　装備中" if comparing else ""), COLOR_LABEL)
-	if item.slot != "weapon":
-		_show_body(_effect_lines(item.effects))
-		return
 	var lines: Array[String] = []
-	var stats := Stats.calculate(tree_effects + equipment.effects_if_equipped(item))
-	for line in StatInfo.weapon_lines(stats, Stats.calculate(item.effects)):
-		lines.append(_field(line["label"], _paint(line["text"], _trend_color(line["trend"]))))
-	lines.append_array(_effect_lines(item.effects.filter(func(e: Dictionary): return not StatInfo.is_in_weapon_lines(e))))
+	if item.slot == "weapon":
+		for line in StatInfo.weapon_lines(item.weapon, tree_effects + equipment.effects_if_equipped(item)):
+			lines.append(_field(line["label"], _paint(line["text"], _trend_color(line["trend"]))))
+	lines.append_array(_effect_lines(item.effects))
 	_show_body(lines)
 
 
@@ -127,13 +124,19 @@ func show_stat(stat: String, allocation: SkillAllocation) -> void:
 	var value: float = allocation.stats()[stat]
 	picture.show_icon(load(Stats.icon_path(stat)))
 	_header.show()
-	var trend := Stats.compare_to_base(stat, value)
-	_set_header("%s %s" % [Stats.LABELS[stat], Stats.format_value(stat, value)], Color.WHITE,
-		StatInfo.change(stat, value), COLOR_NOTE if trend == 0 else _trend_color(trend))
+	var title := "%s %s" % [Stats.LABELS[stat], Stats.panel_value(stat, value)]
+	if Stats.is_bonus(stat):
+		# 見出しの値がそのまま上乗せの分なので、変化は書かない
+		_set_header(title, Color.WHITE, Stats.group_label(stat), COLOR_LABEL)
+	else:
+		var trend := Stats.compare_to_base(stat, value)
+		_set_header(title, Color.WHITE, StatInfo.change(stat, value), COLOR_NOTE if trend == 0 else _trend_color(trend))
 	var lines: Array[String] = []
 	lines.append_array(StatInfo.meaning(stat, value))
-	lines.append("")
-	for line in Stats.breakdown(stat, allocation.sources()):
+	var breakdown := Stats.breakdown(stat, allocation.sources())
+	if not breakdown.is_empty():
+		lines.append("")
+	for line in breakdown:
 		# 「基礎 10」「革の鎧　+8」を、項目名と値に分ける
 		var separator := "　" if line.contains("　") else " "
 		lines.append(_field(line.get_slice(separator, 0), _color_numbers(line.substr(line.find(separator) + 1))))

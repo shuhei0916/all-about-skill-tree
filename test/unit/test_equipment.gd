@@ -218,19 +218,17 @@ func _equip(base_id: String) -> Item:
 	return item
 
 
-func test_武器の攻撃の効果は武器ごとに分け体の効果だけを全体の出どころにする():
+func test_武器の値は武器ごとに渡し装備の効果は全体の出どころにする():
 	inventory = Inventory.new()
 	var shield := _equip("shield_bow")
 	var bow := _equip("short_bow")
 	_equip("ruby_ring")
 
-	assert_eq(equipment.weapons(), [shield.weapon_effects(), bow.weapon_effects()])
+	assert_eq(equipment.weapons(), [shield.weapon, bow.weapon])
 	assert_eq(equipment.sources(), [
 		{"label": "大盾弩", "effects": [{"type": "flat", "stat": "defense", "value": 6}]},
 		{"label": "紅玉の指輪", "effects": [{"type": "flat", "stat": "attack", "value": 2}]},
 	])
-	for effect in shield.weapon_effects():
-		assert_ne(effect["stat"], "defense")
 
 
 func test_武器を装備したときにその武器の攻撃に効く効果を返す():
@@ -238,9 +236,9 @@ func test_武器を装備したときにその武器の攻撃に効く効果を�
 	_equip("shield_bow")
 	var needle := ItemGenerator.create("keen_needle", "common")
 
-	var stats := Stats.calculate(equipment.effects_if_equipped(needle))
+	var stats := Stats.calculate(equipment.effects_if_equipped(needle), {}, needle.weapon)
 
-	assert_eq(stats["attack"], 11.0, "もう1つの武器の攻撃力は足さない")
+	assert_eq(stats["attack"], float(needle.weapon["attack"]), "もう1つの武器の攻撃力は足さない")
 	assert_eq(stats["defense"], 16.0, "もう1つの武器の防御力は体に効くので足す")
 
 

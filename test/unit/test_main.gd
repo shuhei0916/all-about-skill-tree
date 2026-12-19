@@ -132,3 +132,12 @@ func test_次のウェーブに装備中の武器を2つとも渡す():
 
 	assert_eq(main._stage_view.stage.weapons, main._equipment.weapons())
 	assert_eq(main._stage_view.stage.weapons.size(), 2)
+
+
+func test_分類したステータスの行とレアリティの確率がすべて画面に収まる():
+	var controls: Array = main._odds_labels.values()
+	for group in Stats.GROUPS:
+		for stat in group["stats"]:
+			controls.append_array(main._stat_panel.row_controls(stat))
+	for control in controls:
+		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(control.get_global_rect()), str(control.get_global_rect()))

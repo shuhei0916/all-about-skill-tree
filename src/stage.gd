@@ -17,6 +17,10 @@ const PROJECTILE_SPREAD := deg_to_rad(12.0)
 const ACTION_GAUGE := 100.0
 ## 武器を2つ持つときの、弾が出る位置の左右の間隔。同時に撃っても弾が重ならないようにする
 const MUZZLE_GAP := 16.0
+## ノックバック 1 につき敵を押す距離（ピクセル）と、続けて当てたときに溜まる距離の上限、押す速さ（毎秒、残りの何倍か）
+const KNOCKBACK_DISTANCE := 2.0
+const KNOCKBACK_LIMIT := 120.0
+const KNOCKBACK_RATE := 12.0
 ## HPがこの割合以下なら low_hp の条件が成立する
 const LOW_HP_RATIO := 0.5
 ## 盲目: 敵はプレイヤーを見失ってうろつき、接触ダメージも一定確率で外れる。突進や射撃もしない
@@ -69,8 +73,6 @@ const COUNT_GROWTH := 0.3
 const DURATION_START := 20.0
 const DURATION_GROWTH := 5.0
 const DURATION_MAX := 60.0
-## 敵を倒したときにアイテムが落ちる確率
-const DROP_CHANCE := 0.12
 ## 落ちたアイテムを拾える、プレイヤーの縁からの距離
 const PICKUP_RADIUS := 24.0
 
@@ -95,8 +97,6 @@ var history: Array[Dictionary] = []
 ## このウェーブで得たEXPと倒した敵の数
 var exp := 0
 var kills := 0
-## 敵を倒したときにアイテムが落ちる確率（テストで変えられる）
-var drop_chance := DROP_CHANCE
 ## 地面に落ちているアイテム
 var drops: Array[StageDrop] = []
 ## このウェーブで拾ったアイテム
@@ -104,7 +104,7 @@ var loot: Array[Item] = []
 ## クリアしたときに画面から消した敵（消える演出用）。倒したことにはしない
 var despawned: Array[StageEnemy] = []
 
-## 武器ごとの、その武器の攻撃だけに効く効果。何も持っていなければ、効果のない基本の攻撃1つ
+## 武器ごとの攻撃の値（Item.weapon）。何も持っていなければ、基本の攻撃（Stats.BASE）1つ
 var weapons: Array
 
 var _effects: Array
@@ -139,7 +139,7 @@ var _events: Array[String] = []
 
 func _init(player_effects: Array, seed: int, p_number := 1, p_level: PlayerLevel = null, p_weapons := []) -> void:
 	number = p_number
-	weapons = p_weapons if not p_weapons.is_empty() else [[]]
+	weapons = p_weapons if not p_weapons.is_empty() else [{}]
 	_gauges.resize(weapons.size())
 	_gauges.fill(0.0)
 	_level = p_level if p_level != null else PlayerLevel.new()
@@ -231,8 +231,8 @@ func _heal(amount: float) -> void:
 
 ## いまの状況でのプレイヤーのステータス。enemy は相手にしている敵（いなければ null）。
 ## weapon（weapons の要素）を渡すと、その武器で攻撃するときのもの。
-func _stats(enemy: StageEnemy = null, weapon := []) -> Dictionary:
-	return Stats.calculate(_effects + weapon, _context(enemy))
+func _stats(enemy: StageEnemy = null, weapon := {}) -> Dictionary:
+	return Stats.calculate(_effects, _context(enemy), weapon)
 
 
 ## 予定の累計（四捨五入）に追いつくまで湧かせる。
@@ -281,7 +281,7 @@ func _random_edge_position() -> Vector2:
 func _player_attack(delta: float) -> void:
 	for i in weapons.size():
 		var reach: float = _stats(null, weapons[i])["range"]
-		_gauges[i] += _stats(_nearest_enemy_within(reach), weapons[i])["speed"] * 10.0 * delta
+		_gauges[i] += _stats(_nearest_enemy_within(reach), weapons[i])["speed"] * 10.0 * delta / weapons[i].get("interval", 1.0)
 		while _gauges[i] >= ACTION_GAUGE:
 			var target := _nearest_enemy_within(reach)
 			if target == null:
@@ -327,7 +327,7 @@ func _hit_enemies_on_path(projectile: StageProjectile, from: Vector2) -> bool:
 		if hit == null:
 			return false
 		projectile.hit_enemies.append(hit)
-		_hit(hit, projectile.weapon)
+		_hit(hit, projectile)
 		if projectile.pierce_left <= 0:
 			return true
 		projectile.pierce_left -= 1
@@ -351,9 +351,9 @@ func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEne
 	return first
 
 
-## weapon の弾が当たった敵にダメージと on_hit を与える。条件付き効果はその敵の状態で判定する。
-func _hit(enemy: StageEnemy, weapon: Array) -> void:
-	var stats := _stats(enemy, weapon)
+## 弾が当たった敵にダメージと on_hit を与え、弾の向きに押す。条件付き効果はその敵の状態で判定する。
+func _hit(enemy: StageEnemy, projectile: StageProjectile) -> void:
+	var stats := _stats(enemy, projectile.weapon)
 	var damage: float = stats["attack"]
 	var crit: bool = _rng.randf() * 100.0 < stats["crit_chance"]
 	if crit:
@@ -364,6 +364,8 @@ func _hit(enemy: StageEnemy, weapon: Array) -> void:
 	_heal(stolen)
 	enemy.hp -= dealt
 	_hits.append({"position": enemy.position, "damage": dealt, "crit": crit})
+	var pushed: float = stats["knockback"] * KNOCKBACK_DISTANCE * (1.0 - enemy.knockback_resistance)
+	enemy.push = (enemy.push + projectile.velocity.normalized() * pushed).limit_length(KNOCKBACK_LIMIT)
 	_events.append("crit" if crit else "hit")
 	for on_hit in _on_hits:
 		if _rng.randf() * 100.0 < on_hit["chance"]:
@@ -392,7 +394,7 @@ func _burst(center: Vector2, percent: int) -> void:
 		return
 	_bursting = true
 	_bursts.append(center)
-	var attack: float = weapons.map(func(w: Array): return _stats(null, w)["attack"]).max() * percent / 100.0
+	var attack: float = weapons.map(func(w: Dictionary): return _stats(null, w)["attack"]).max() * percent / 100.0
 	for enemy in enemies.duplicate():
 		if enemy.position.distance_to(center) > BURST_RADIUS + enemy.radius:
 			continue
@@ -434,7 +436,7 @@ func _defeat(enemy: StageEnemy) -> void:
 	exp += whole
 	_exp_fraction -= whole
 	kills += 1
-	if _loot_rng.randf() < drop_chance:
+	if _loot_rng.randf() * 100.0 < _stats()["drop_rate"]:
 		# ウェーブ中に溜めた EXP で上がった分も含めた、画面に出ているレベルで決める
 		var level: int = _level.preview(exp)["level"]
 		drops.append(StageDrop.new(enemy.position, ItemGenerator.generate(_loot_rng, level)))
@@ -485,7 +487,7 @@ func take_events() -> Array[String]:
 
 ## いちばん射程の長い武器の射程。この距離以内の敵を狙う
 func attack_range() -> float:
-	return weapons.map(func(w: Array): return _stats(null, w)["range"]).max()
+	return weapons.map(func(w: Dictionary): return _stats(null, w)["range"]).max()
 
 
 func _nearest_enemy_within(reach: float) -> StageEnemy:
@@ -526,8 +528,12 @@ func _enemies_act(delta: float) -> void:
 	_separate_enemies(delta)
 
 
-## 種類と状態異常に応じて敵を動かす。
+## ノックバックで押してから、種類と状態異常に応じて敵を動かす。
 func _move_enemy(enemy: StageEnemy, delta: float) -> void:
+	var pushed := enemy.push * minf(KNOCKBACK_RATE * delta, 1.0)
+	enemy.push -= pushed
+	if not pushed.is_zero_approx():
+		enemy.position = _clamp_to_arena(enemy.position + pushed, enemy.radius)
 	var speed := enemy.move_speed * (POISON_SLOW if enemy.statuses.has("poison") else 1.0)
 	enemy.cooldown = maxf(enemy.cooldown - delta, 0.0)
 	if enemy.statuses.has("blind"):

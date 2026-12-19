@@ -1,6 +1,6 @@
 class_name Equipment
 extends RefCounted
-## 装備欄: 武器×2・防具・指輪×2。武器の攻撃の効果は武器ごとに（weapons）、ほかの効果は
+## 装備欄: 武器×2・防具・指輪×2。武器の攻撃の値は武器ごとに（weapons）、装備の効果は
 ## スキルツリーの効果に足して（sources）ウェーブに渡す。
 
 const SLOTS: Array[String] = ["weapon1", "weapon2", "armor", "ring1", "ring2"]
@@ -94,23 +94,23 @@ func unequip(slot: String, inventory: Inventory, cell := Vector2i(-1, -1)) -> bo
 	return true
 
 
-## 装備中の武器ごとの、その武器の攻撃だけに効く効果。
+## 装備中の武器ごとの、攻撃の値（Item.weapon）。
 func weapons() -> Array:
 	var result := []
 	for slot in SLOTS:
 		var item := get_item(slot)
 		if item != null and item.slot == "weapon":
-			result.append(item.weapon_effects())
+			result.append(item.weapon)
 	return result
 
 
-## 装備中のアイテムごとの名前と、体に効く効果。ステータスの内訳に使う。
+## 装備中のアイテムごとの名前と効果。ステータスの内訳に使う。
 func sources() -> Array:
 	var result := []
 	for slot in SLOTS:
 		var item := get_item(slot)
-		if item != null and not item.player_effects().is_empty():
-			result.append({"label": item.base_name, "effects": item.player_effects()})
+		if item != null and not item.effects.is_empty():
+			result.append({"label": item.base_name, "effects": item.effects})
 	return result
 
 
@@ -126,7 +126,7 @@ func compare_targets(item: Item) -> Array[Item]:
 	return result
 
 
-## item（武器）を default_slot に装備したときに、その攻撃に効く効果。装備中なら今のスロットのまま。
+## item を default_slot に装備したときの、装備全体の効果。装備中なら今のスロットのまま。
 func effects_if_equipped(item: Item) -> Array:
 	var target := slot_of(item)
 	if target == "":
@@ -134,5 +134,5 @@ func effects_if_equipped(item: Item) -> Array:
 	var result := item.effects.duplicate()
 	for slot in SLOTS:
 		if slot != target and get_item(slot) != null:
-			result.append_array(get_item(slot).player_effects())
+			result.append_array(get_item(slot).effects)
 	return result

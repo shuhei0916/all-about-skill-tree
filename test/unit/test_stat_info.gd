@@ -37,3 +37,8 @@ func test_武器の攻撃に効くステータスはどちらの武器にも効�
 	for stat in Stats.WEAPON_STATS:
 		assert_string_contains(_meaning(stat, Stats.BASE[stat]), "どちらの武器", stat)
 	assert_eq(_meaning("crit_chance", 13), "どちらの武器のクリティカル率にも加わる")
+
+
+func test_素早さとドロップ率が実際に何をするかを書く():
+	assert_string_contains(_meaning("speed", 13), "1 につき、どちらの武器も 10% 速く撃つ")
+	assert_string_contains(_meaning("drop_rate", 12), "12%")

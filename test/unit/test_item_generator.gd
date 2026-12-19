@@ -19,6 +19,7 @@ func test_同じシードと同じレベルからは同じアイテムができ�
 		assert_eq(a.base_id, b.base_id)
 		assert_eq(a.rarity, b.rarity)
 		assert_eq(a.effects, b.effects)
+		assert_eq(a.weapon, b.weapon)
 
 
 func test_種類とレアリティが同じならどのレベルで落ちても性能は同じ():
@@ -57,17 +58,20 @@ func test_レアリティが1つ上がるとどの種類も性能が上がり下
 			assert_true(grew, "%s の %s と %s が同じ" % [base["name"], rarities[i - 1], rarities[i]])
 
 
-## 効果 -> 強さ。「N 増えるごとに V」は、N が小さいほど強いので V / N で比べる
+## 効果や武器の値 -> 強さ
 func _values(item: Item) -> Dictionary:
 	var result := {}
 	for effect in item.effects:
-		result["%s %s" % [effect["type"], effect["stat"]]] = effect["value"] / float(effect.get("unit", 1))
+		result["%s %s" % [effect["type"], effect["stat"]]] = float(effect["value"])
+	for key in item.weapon:
+		# 攻撃間隔は短いほど強い
+		result[key] = 1.0 / item.weapon[key] if key == "interval" else float(item.weapon[key])
 	return result
 
 
 func _dps(item: Item) -> float:
-	var s := Stats.calculate(item.effects)
-	return s["attack"] * s["speed"] * s["projectile_count"] * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
+	var s := Stats.calculate([], {}, item.weapon)
+	return s["attack"] / item.weapon["interval"] * s["projectile_count"] * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
 
 
 func test_武器の威力はレアリティが1つ上がるごとに2割以上上がる():
@@ -150,11 +154,22 @@ func test_アイテムのスロットは種類で決まり武器と防具と指�
 	assert_eq(slots.size(), 3)
 
 
-func test_威力の元になるステータスがそれぞれ違う武器が8種ある():
-	var sources := {}
-	for base in _weapons():
-		for effect in base["effects"]:
-			if effect["type"] == "per":
-				sources[effect["from"]] = base["name"]
 
-	assert_eq(sources.size(), 8)
+
+func test_どの武器も攻撃の値をひと通り自分で持ち装備の効果では攻撃を変えない():
+	for base in _weapons():
+		var item := ItemGenerator.create(base["id"], "legendary")
+		for key in ["attack", "interval", "crit_chance", "crit_damage", "range", "knockback", "projectile_count", "pierce", "life_steal"]:
+			assert_has(item.weapon, key, base["name"])
+		for effect in item.effects:
+			assert_false(Stats.is_bonus(effect["stat"]), base["name"])
+
+
+func test_防具と指輪は武器の値を持たない():
+	assert_eq(ItemGenerator.create("iron_ring", "common").weapon, {})
+
+
+func test_アイテムにステータスに応じて別のステータスが伸びる効果はない():
+	for base in ItemGenerator.BASES:
+		for effect in base.get("effects", []):
+			assert_ne(effect["type"], "per", base["name"])

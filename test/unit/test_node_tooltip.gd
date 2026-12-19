@@ -188,10 +188,8 @@ func test_ステータスの内訳を表示する():
 	tooltip.show_stat("attack", allocation)
 
 	assert_true(tooltip.visible)
-	assert_string_contains(tooltip.text, "攻撃力 17")
-	assert_string_contains(tooltip.text, "攻撃力が 7 上昇している")
+	assert_string_contains(tooltip.text, "攻撃力 +7")
 	assert_string_contains(tooltip.text, "どちらの武器のダメージにも加わる")
-	assert_string_contains(tooltip.text, "基礎：10")
 	assert_string_contains(tooltip.text, "スキルツリー：+3")
 	assert_string_contains(tooltip.text, "鋭い短弓：+4")
 	assert_eq(tooltip.picture.icon, load(Stats.icon_path("attack")))
@@ -275,12 +273,17 @@ func test_アイテムには絵を出し名前のないノードには絵も見�
 	assert_false(tooltip._header.visible)
 
 
-func test_ステータスは基礎値からの変化を見出しのすぐ下に出す():
+func test_ステータスは見出しのすぐ下に上乗せなら分類をほかは基礎値からの変化を出す():
 	allocation.unlock(a.id)
 
 	tooltip.show_stat("attack", allocation)
 
-	assert_true(tooltip.text.begins_with("攻撃力 13\n攻撃力が 3 上昇している\n"), tooltip.text)
+	assert_true(tooltip.text.begins_with("攻撃力 +3\n火力\n"), tooltip.text)
+
+	allocation.extra_sources = [{"label": "革の鎧", "effects": [{"type": "flat", "stat": "defense", "value": 8}]}]
+	tooltip.show_stat("defense", allocation)
+	assert_true(tooltip.text.begins_with("防御力 18\n防御力が 8 上昇している\n"), tooltip.text)
+	assert_string_contains(tooltip.text, "基礎：10")
 
 
 func test_枠の外に出す説明は枠に重ならず高さを行に合わせる():
@@ -296,20 +299,9 @@ func test_武器は最終的な性能を1つにまとめ足し引きの行や空
 	tooltip.show_item(ItemGenerator.create("throwing_knives", "uncommon"), Equipment.new(),
 		[{"type": "flat", "stat": "attack", "value": 8}])
 
-	# (10 + ナイフ 2 + ツリー 8) × 0.7 = 14 を2発
-	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "ダメージ：14 × 2",
-		"クリティカル：×1.5（確率 5%）", "攻撃間隔：1 秒", "射程：300"]))
-
-
-func test_性能の数字にまとめられない武器の効果は続けて書く():
-	tooltip.show_item(ItemGenerator.create("blood_sickle", "common"), Equipment.new())
-
-	assert_string_contains(tooltip.text, "射程：220\nライフスティール：4%\n")
-	assert_string_contains(tooltip.text, "ライフスティールが 2% 増えるごとに攻撃力 +1")
-	assert_false(tooltip.text.contains("射程 -80"))
-
-	tooltip.show_item(ItemGenerator.create("shield_bow", "common"), Equipment.new())
-	assert_string_contains(tooltip.text, "防御力 +6")
+	# ナイフ 7 + ツリー 8 = 15 を2発
+	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "ダメージ：15 × 2",
+		"クリティカル：×2（確率 10%）", "攻撃間隔：0.95 秒", "射程：260", "ノックバック：3"]))
 
 
 func test_武器の数字はその武器だけのときより良くなっていれば緑にする():
@@ -329,3 +321,18 @@ func test_比較で横に出す説明にだけ装備中と書く():
 
 	tooltip.show_item(ring, Equipment.new(), [], true)
 	assert_string_contains(tooltip.text, "コモン　指輪　装備中")
+
+
+func test_武器に付いた体への効果は性能に続けて書く():
+	tooltip.show_item(ItemGenerator.create("shield_bow", "common"), Equipment.new())
+	assert_true(tooltip.text.ends_with("防御力 +6"), tooltip.text)
+
+	tooltip.show_item(ItemGenerator.create("blood_sickle", "common"), Equipment.new())
+	assert_string_contains(tooltip.text, "ライフスティール：6%")
+	assert_false(tooltip.text.contains("ごとに"))
+
+
+func test_何も上乗せしていないステータスの説明は空行で終わらない():
+	tooltip.show_stat("knockback", allocation)
+
+	assert_false(tooltip.text.ends_with("\n"), tooltip.text)

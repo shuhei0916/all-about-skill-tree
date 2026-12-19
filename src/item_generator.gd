@@ -5,64 +5,53 @@ extends RefCounted
 
 ## アイテムの種類。slot はどの装備欄に入るか（weapon / armor / ring）、size はインベントリで使うマス（横×縦）。
 ## from_rarity はいちばん低いレアリティ。これより低いレアリティでは出ない。
-## effects の数値を配列にすると、from_rarity から順のレアリティごとの値になる。配列でなければどのレアリティでも同じ。
+## weapon は武器の攻撃の値（Stats.WEAPON_STATS と、攻撃間隔の秒数 interval）、effects は装備している間の効果。
+## 数値を配列にすると、from_rarity から順のレアリティごとの値になる。配列でなければどのレアリティでも同じ。
 const BASES := [
-	{"id": "short_bow", "name": "短弓", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
-		{"type": "flat", "stat": "range", "value": [60, 75, 90, 110, 130]},
-		{"type": "flat", "stat": "attack", "value": [0, 4, 9, 17, 28]}]},
-	{"id": "wand", "name": "ワンド", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "effects": [
-		{"type": "increased", "stat": "speed", "value": [15, 25, 35, 50, 65]},
-		{"type": "flat", "stat": "attack", "value": [0, 2, 5, 9, 14]}]},
-	{"id": "crossbow", "name": "クロスボウ", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
-		{"type": "flat", "stat": "attack", "value": [6, 11, 18, 29, 42]},
-		{"type": "flat", "stat": "pierce", "value": [1, 1, 2, 3, 4]},
-		{"type": "more", "stat": "speed", "value": -25}]},
-	{"id": "throwing_knives", "name": "投げナイフ", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(1, 2), "effects": [
-		{"type": "flat", "stat": "projectile_count", "value": 1},
-		{"type": "flat", "stat": "attack", "value": [2, 7, 14, 21]},
-		{"type": "more", "stat": "attack", "value": -30}]},
-	{"id": "long_bow", "name": "長弓", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 4), "effects": [
-		{"type": "flat", "stat": "attack", "value": [6, 12, 21, 31]},
-		{"type": "flat", "stat": "range", "value": [120, 150, 190, 230]}]},
-	# ここから8つは、攻撃の強さの元になるステータスがそれぞれ違う武器
-	{"id": "shield_bow", "name": "大盾弩", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
-		{"type": "flat", "stat": "attack", "value": [5, 10, 16, 25, 32]},
-		{"type": "flat", "stat": "defense", "value": [6, 8, 11, 15, 20]},
-		{"type": "flat", "stat": "speed", "value": -3},
-		{"type": "per", "from": "defense", "unit": [6, 5, 4, 3, 2], "stat": "attack", "value": 1}]},
-	{"id": "wind_ring", "name": "風切り輪", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "effects": [
-		{"type": "flat", "stat": "move_speed", "value": [20, 30, 40, 55, 75]},
-		{"type": "flat", "stat": "attack", "value": [1, 2, 5, 9, 15]},
-		{"type": "flat", "stat": "range", "value": -60},
-		{"type": "per", "from": "move_speed", "unit": [12, 10, 8, 6, 5], "stat": "attack", "value": 1}]},
-	{"id": "pulse_staff", "name": "脈打つ杖", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "effects": [
-		{"type": "flat", "stat": "hp_regen", "value": [20, 30, 45, 65, 90]},
-		{"type": "flat", "stat": "attack", "value": [0, 2, 4, 7, 8]},
-		{"type": "per", "from": "hp_regen", "unit": [8, 7, 6, 5, 4], "stat": "attack", "value": 1}]},
-	{"id": "mist_dagger", "name": "霞の短剣", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 2), "effects": [
-		{"type": "flat", "stat": "dodge", "value": [4, 6, 8, 11, 15]},
-		{"type": "flat", "stat": "attack", "value": [2, 5, 10, 17, 25]},
-		{"type": "flat", "stat": "range", "value": -60},
-		{"type": "per", "from": "dodge", "unit": 3, "stat": "crit_chance", "value": [2, 3, 4, 5, 6]}]},
-	{"id": "blood_sickle", "name": "血吸いの鎌", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "effects": [
-		{"type": "flat", "stat": "life_steal", "value": [4, 5, 6, 8, 11]},
-		{"type": "flat", "stat": "attack", "value": [1, 2, 5, 8, 10]},
-		{"type": "flat", "stat": "range", "value": -80},
-		{"type": "per", "from": "life_steal", "unit": 2, "stat": "attack", "value": [1, 2, 2, 3, 4]}]},
-	{"id": "giant_sling", "name": "巨人の投石器", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
-		{"type": "flat", "stat": "hp", "value": [20, 30, 45, 65, 90]},
-		{"type": "flat", "stat": "attack", "value": [6, 10, 15, 21, 31]},
-		{"type": "flat", "stat": "speed", "value": -3},
-		{"type": "per", "from": "hp", "unit": [15, 12, 10, 8, 6], "stat": "attack", "value": 1}]},
-	{"id": "far_bow", "name": "千里弓", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 4), "effects": [
-		{"type": "flat", "stat": "range", "value": [140, 180, 230, 290]},
-		{"type": "flat", "stat": "attack", "value": [6, 11, 19, 28]},
-		{"type": "flat", "stat": "speed", "value": -2},
-		{"type": "per", "from": "range", "unit": [40, 35, 30, 25], "stat": "attack", "value": 1}]},
-	{"id": "keen_needle", "name": "見切りの針", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 2), "effects": [
-		{"type": "flat", "stat": "crit_chance", "value": [8, 12, 17, 25, 35]},
-		{"type": "flat", "stat": "attack", "value": [1, 3, 5, 8, 10]},
-		{"type": "per", "from": "crit_chance", "unit": 5, "stat": "speed", "value": 1}]},
+	{"id": "short_bow", "name": "短弓", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
+		"attack": [10, 14, 19, 27, 38], "interval": 1.0, "crit_chance": 5, "crit_damage": 150, "range": [360, 375, 390, 410, 430],
+		"knockback": 5, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
+	{"id": "wand", "name": "ワンド", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "weapon": {
+		"attack": [7, 9, 12, 16, 21], "interval": [0.6, 0.56, 0.52, 0.48, 0.44], "crit_chance": 3, "crit_damage": 150, "range": 300,
+		"knockback": 2, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
+	{"id": "crossbow", "name": "クロスボウ", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
+		"attack": [16, 21, 28, 39, 52], "interval": 1.33, "crit_chance": [10, 12, 15, 18, 22], "crit_damage": 175, "range": 320,
+		"knockback": 8, "projectile_count": 1, "pierce": [1, 1, 2, 3, 4], "life_steal": 0}},
+	{"id": "throwing_knives", "name": "投げナイフ", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(1, 2), "weapon": {
+		"attack": [7, 10, 14, 19], "interval": [0.95, 0.92, 0.88, 0.82], "crit_chance": 10, "crit_damage": 200, "range": 260,
+		"knockback": 3, "projectile_count": 2, "pierce": 0, "life_steal": 0}},
+	{"id": "long_bow", "name": "長弓", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 4), "weapon": {
+		"attack": [18, 25, 35, 47], "interval": 1.15, "crit_chance": 10, "crit_damage": 200, "range": [420, 450, 490, 530],
+		"knockback": 8, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
+	{"id": "shield_bow", "name": "大盾弩", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
+		"attack": [16, 22, 31, 43, 58], "interval": 1.4, "crit_chance": 3, "crit_damage": 150, "range": 300,
+		"knockback": [20, 22, 24, 26, 28], "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
+		{"type": "flat", "stat": "defense", "value": [6, 8, 11, 15, 20]}]},
+	{"id": "wind_ring", "name": "風切り輪", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "weapon": {
+		"attack": [8, 11, 15, 21, 29], "interval": 0.7, "crit_chance": 5, "crit_damage": 150, "range": 240,
+		"knockback": 0, "projectile_count": 1, "pierce": [1, 1, 1, 2, 2], "life_steal": 0}, "effects": [
+		{"type": "flat", "stat": "move_speed", "value": [20, 30, 40, 55, 75]}]},
+	{"id": "pulse_staff", "name": "脈打つ杖", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "weapon": {
+		"attack": [10, 14, 20, 27, 38], "interval": 0.9, "crit_chance": 5, "crit_damage": 150, "range": 320,
+		"knockback": 4, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
+		{"type": "flat", "stat": "hp_regen", "value": [20, 30, 45, 65, 90]}]},
+	{"id": "mist_dagger", "name": "霞の短剣", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 2), "weapon": {
+		"attack": [6, 8, 10, 14, 19], "interval": 0.6, "crit_chance": [15, 18, 22, 26, 30], "crit_damage": [200, 215, 230, 250, 275], "range": 240,
+		"knockback": 1, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
+		{"type": "flat", "stat": "dodge", "value": [4, 6, 8, 11, 15]}]},
+	{"id": "blood_sickle", "name": "血吸いの鎌", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "weapon": {
+		"attack": [9, 12, 17, 23, 32], "interval": 0.8, "crit_chance": 5, "crit_damage": 150, "range": 220,
+		"knockback": 4, "projectile_count": 1, "pierce": 0, "life_steal": [6, 7, 9, 11, 14]}},
+	{"id": "giant_sling", "name": "巨人の投石器", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
+		"attack": [20, 27, 38, 53, 72], "interval": 1.7, "crit_chance": 3, "crit_damage": 150, "range": 320,
+		"knockback": [15, 17, 20, 24, 30], "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
+		{"type": "flat", "stat": "hp", "value": [20, 30, 45, 65, 90]}]},
+	{"id": "far_bow", "name": "千里弓", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 4), "weapon": {
+		"attack": [23, 31, 43, 58], "interval": 1.7, "crit_chance": [15, 18, 21, 25], "crit_damage": 250, "range": [460, 500, 550, 610],
+		"knockback": 6, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
+	{"id": "keen_needle", "name": "見切りの針", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 2), "weapon": {
+		"attack": [7, 9, 12, 16, 22], "interval": 0.75, "crit_chance": [20, 24, 28, 34, 40], "crit_damage": [200, 210, 225, 240, 260], "range": 300,
+		"knockback": 0, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "leather_armor", "name": "革の鎧", "slot": "armor", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
 		{"type": "flat", "stat": "defense", "value": [8, 13, 20, 30, 44]}]},
 	{"id": "robe", "name": "ローブ", "slot": "armor", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
@@ -104,6 +93,7 @@ static func create(base_id: String, rarity: String) -> Item:
 	item.size = base["size"]
 	item.rarity = rarity
 	item.effects = _effects_for(base, rarity)
+	item.weapon = _at_rarity(base.get("weapon", {}), base, rarity)
 	return item
 
 
@@ -112,17 +102,19 @@ static func rarities_of(base: Dictionary) -> Array:
 	return Item.RARITIES.slice(Item.RARITIES.find(base["from_rarity"]))
 
 
-## base の効果の、レアリティごとの配列から rarity の値を選んだもの。0 になった効果は除く。
+## base の効果の、rarity での値。0 になった効果は除く。
 static func _effects_for(base: Dictionary, rarity: String) -> Array:
+	return base.get("effects", []).map(func(e: Dictionary): return _at_rarity(e, base, rarity)) \
+		.filter(func(e: Dictionary): return e["value"] != 0)
+
+
+## values の、レアリティごとの配列から rarity の値を選んだもの。
+static func _at_rarity(values: Dictionary, base: Dictionary, rarity: String) -> Dictionary:
 	var index := rarities_of(base).find(rarity)
-	var result := []
-	for template in base["effects"]:
-		var effect: Dictionary = template.duplicate()
-		for key in effect:
-			if effect[key] is Array:
-				effect[key] = effect[key][index]
-		if effect["value"] != 0:
-			result.append(effect)
+	var result := values.duplicate()
+	for key in result:
+		if result[key] is Array:
+			result[key] = result[key][index]
 	return result
 
 
