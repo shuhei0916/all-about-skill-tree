@@ -307,3 +307,28 @@ func test_未知の系統はエラーになる():
 
 	assert_null(tree)
 	assert_string_contains(" ".join(serializer.errors), "archetype")
+
+
+func test_遺伝子と見えない親の遺伝子を保存して読み込める():
+	var tree := _make_tree()
+	tree.get_node(1).genes.assign(["attack", "hp"])
+	tree.get_node(1).partner_genes.assign(["crit_chance", "attack"])
+
+	var data := serializer.to_dict(tree)
+	var loaded := serializer.from_dict(data)
+
+	assert_false(data["nodes"][0].has("genes"), "遺伝子のないノードには書かない")
+	assert_false(data["nodes"][0].has("partner_genes"))
+	assert_eq(loaded.get_node(1).genes, tree.get_node(1).genes)
+	assert_eq(loaded.get_node(1).partner_genes, tree.get_node(1).partner_genes)
+	assert_eq(loaded.get_node(2).genes.size(), 0)
+
+
+func test_遺伝子が知っているステータス2つでなければエラーになる():
+	for key in ["genes", "partner_genes"]:
+		for wrong in [["attack"], ["attack", "magic"], "attack", [1, 2]]:
+			var entry := _entry(1, 0)
+			entry[key] = wrong
+
+			assert_null(serializer.from_dict({"version": 2, "nodes": [_root_entry(), entry]}), "%s: %s" % [key, wrong])
+			assert_string_contains(" ".join(serializer.errors), key)

@@ -131,6 +131,9 @@ func _describe(node: SkillNode, allocation: SkillAllocation) -> String:
 	if node.name != "":
 		lines.append("【%s】" % node.name)
 	lines.append_array(_effect_lines(node.effects))
+	if not node.genes.is_empty():
+		lines.append("[color=#8a90a0]遺伝子：%s%s[/color]" % ["・".join(node.genes.map(func(g): return Stats.LABELS[g])),
+			"（純系）" if Genetics.is_pure(node.genes) else ""])
 	if allocation.is_unlocked(node.id):
 		lines.append("取得済み")
 	return "\n".join(lines)

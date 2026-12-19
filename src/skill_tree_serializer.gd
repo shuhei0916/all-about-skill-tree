@@ -20,6 +20,10 @@ func to_dict(tree: SkillTree) -> Dictionary:
 			entry["name"] = node.name
 		if node.archetype != "":
 			entry["archetype"] = node.archetype
+		if not node.genes.is_empty():
+			entry["genes"] = node.genes.duplicate()
+		if not node.partner_genes.is_empty():
+			entry["partner_genes"] = node.partner_genes.duplicate()
 		nodes.append(entry)
 	return {"version": VERSION, "nodes": nodes}
 
@@ -128,9 +132,16 @@ func _validate_entry(index: int, entry: Variant) -> bool:
 		errors.append("nodes[%d] の kind %s は未知の種類です（使えるのは %s）" % [index, entry["kind"], ", ".join(KINDS)])
 	if entry.has("archetype") and not Archetype.NAMES.has(entry["archetype"]):
 		errors.append("nodes[%d] の archetype %s は未知の系統です（使えるのは %s）" % [index, entry["archetype"], ", ".join(Archetype.NAMES)])
+	for key in ["genes", "partner_genes"]:
+		if entry.has(key) and not _is_gene_pair(entry[key]):
+			errors.append("nodes[%d] の %s はステータス名2つの配列にしてください: %s" % [index, key, entry[key]])
 	if entry.has("effects"):
 		_validate_effects(index, entry["effects"])
 	return errors.size() == error_count
+
+
+func _is_gene_pair(genes: Variant) -> bool:
+	return genes is Array and genes.size() == 2 and genes.all(func(g): return g is String and Stats.NAMES.has(g))
 
 
 func _validate_effects(index: int, effects: Variant) -> void:
@@ -229,6 +240,8 @@ func _build(entries: Array, root_entry: Dictionary) -> SkillTree:
 			node.kind = entry["kind"]
 		node.name = entry.get("name", "")
 		node.archetype = entry.get("archetype", "")
+		node.genes.assign(entry.get("genes", []))
+		node.partner_genes.assign(entry.get("partner_genes", []))
 		for effect in entry["effects"]:
 			node.effects.append(_normalize_effect(effect))
 	return tree

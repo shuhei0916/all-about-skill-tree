@@ -236,3 +236,20 @@ func test_ステータスが空なら隠れる():
 	tooltip.show_stat("", allocation)
 
 	assert_false(tooltip.visible)
+
+
+func test_ノードの遺伝子を表示し純系ならそう書く():
+	a.genes.assign(["attack", "crit_chance"])
+	tooltip.show_node(a, allocation)
+	assert_string_contains(tooltip.text, "遺伝子：攻撃力・クリティカル率")
+	assert_false(tooltip.text.contains("純系"))
+
+	a.genes.assign(["attack", "attack"])
+	tooltip.show_node(a, allocation)
+	assert_string_contains(tooltip.text, "遺伝子：攻撃力・攻撃力（純系）")
+
+
+func test_遺伝子のないノードでは遺伝子の行を出さない():
+	tooltip.show_node(a, allocation)
+
+	assert_false(tooltip.text.contains("遺伝子"))

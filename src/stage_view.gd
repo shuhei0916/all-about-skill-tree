@@ -141,6 +141,9 @@ func _update_damage_numbers(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# ツリー画面の F3 を横取りしない
+	if is_inside_tree() and not is_visible_in_tree():
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
 		debug_visible = not debug_visible
 		queue_redraw()

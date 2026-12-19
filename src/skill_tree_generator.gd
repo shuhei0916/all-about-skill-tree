@@ -1,17 +1,17 @@
 class_name SkillTreeGenerator
 extends RefCounted
 ## シードからスキルツリーを生成する。
-## まず木の形を作り、その後で種類と効果を割り当てる。
+## まず木の形を作り、枝の系統と遺伝子（Genetics）を決め、その後で種類と効果を割り当てる。
 ## keystone は遠い末端に置き、notable は末端と道中の両方に置く（PoE2の配置に倣う）。
 
 var max_depth := 5
 var min_branches := 3
 var max_branches := 6
 var max_children := 2
-## 子ノードが親と違う系統に変わる確率（親子1組ごと）
-const MUTATION_CHANCE := 0.1
-## 小ノードがその系統のステータスを伸ばす確率。残りはどのステータスにもなりうる
-const ARCHETYPE_STAT_CHANCE := 0.9
+## 値の範囲から決めた値に掛ける倍率。純系は1つの効果、雑種は2つの効果になるので、合計がだいたいそろうようにする
+const SMALL_PURE_SCALE := 1.4
+const SMALL_HYBRID_SCALE := 0.6
+const NOTABLE_PURE_SCALE := 2.0
 ## 1つのツリーに置くキーストーンの数 [最小, 最大]
 var keystone_count := [1, 2]
 ## 枝の途中・末端のノードがnotableになる確率
@@ -34,7 +34,7 @@ const FLAT_RANGE := {
 	"exp_gain": [5, 10],
 	"pierce": [1, 1],
 }
-## 名前のないノータブルの flat の値の範囲。小ノードの上限以上にする。貫通は小ノードだけに出す
+## 名前のないノータブルの flat の値の範囲。小ノードの範囲の上限以上にする
 const NOTABLE_FLAT_RANGE := {
 	"hp": [30, 50],
 	"attack": [5, 8],
@@ -47,39 +47,40 @@ const NOTABLE_FLAT_RANGE := {
 	"dodge": [5, 8],
 	"hp_regen": [15, 25],
 	"exp_gain": [10, 20],
+	"pierce": [1, 1],
 }
 
 ## キーストーンの候補。大きな利得と、それに見合う代償を持つ。
 const KEYSTONES := [
-	{"name": "狂戦士の誓い", "archetype": "warrior", "effects": [
+	{"name": "狂戦士の誓い", "archetype": "warrior", "gene": "attack", "effects": [
 		{"type": "flat", "stat": "attack", "value": 8},
 		{"type": "flat", "stat": "defense", "value": -8}]},
-	{"name": "不動の構え", "archetype": "warrior", "effects": [
+	{"name": "不動の構え", "archetype": "warrior", "gene": "defense", "effects": [
 		{"type": "flat", "stat": "defense", "value": 15},
 		{"type": "flat", "stat": "speed", "value": -3}]},
-	{"name": "研ぎ澄まされた刃", "archetype": "assassin", "effects": [
+	{"name": "研ぎ澄まされた刃", "archetype": "assassin", "gene": "crit_chance", "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": 15},
 		{"type": "flat", "stat": "hp", "value": -30}]},
-	{"name": "疾風", "archetype": "assassin", "effects": [
+	{"name": "疾風", "archetype": "assassin", "gene": "speed", "effects": [
 		{"type": "flat", "stat": "speed", "value": 5},
 		{"type": "flat", "stat": "attack", "value": -3}]},
-	{"name": "巨人の血", "archetype": "warrior", "effects": [
+	{"name": "巨人の血", "archetype": "warrior", "gene": "hp", "effects": [
 		{"type": "flat", "stat": "hp", "value": 80},
 		{"type": "flat", "stat": "speed", "value": -3}]},
-	{"name": "一撃必殺", "archetype": "assassin", "effects": [
+	{"name": "一撃必殺", "archetype": "assassin", "gene": "crit_damage", "effects": [
 		{"type": "flat", "stat": "crit_damage", "value": 100},
 		{"type": "flat", "stat": "crit_chance", "value": -3}]},
-	{"name": "散弾", "archetype": "ranger", "effects": [
+	{"name": "散弾", "archetype": "ranger", "gene": "range", "effects": [
 		{"type": "flat", "stat": "projectile_count", "value": 2},
 		{"type": "flat", "stat": "attack", "value": -4}]},
-	{"name": "ガラスの大砲", "archetype": "warrior", "effects": [
+	{"name": "ガラスの大砲", "archetype": "warrior", "gene": "attack", "effects": [
 		{"type": "flat", "stat": "attack", "value": 10},
 		{"type": "flat", "stat": "hp", "value": -50}]},
 	# ここから下は数値ではなくルールを変えるもの（PoE2の Resolute Technique・Iron Reflexes に倣う）
-	{"name": "確実な一撃", "archetype": "warrior", "effects": [
+	{"name": "確実な一撃", "archetype": "warrior", "gene": "attack", "effects": [
 		{"type": "override", "stat": "crit_chance", "value": 0},
 		{"type": "flat", "stat": "attack", "value": 6}]},
-	{"name": "鉄の反射", "archetype": "ranger", "effects": [
+	{"name": "鉄の反射", "archetype": "ranger", "gene": "dodge", "effects": [
 		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 200}]},
 ]
 
@@ -128,6 +129,7 @@ func generate(seed: int) -> SkillTree:
 	for i in rng.randi_range(min_branches, max_branches):
 		_grow(tree, rng, tree.add_node(root.id, 1))
 	_assign_archetypes(tree, rng)
+	_assign_genes(tree, rng)
 	_assign_kinds(tree, rng)
 	_assign_themes(tree, rng)
 	RadialTreeLayout.new().apply(tree)
@@ -143,8 +145,7 @@ func _grow(tree: SkillTree, rng: RandomNumberGenerator, node: SkillNode) -> void
 		_grow(tree, rng, tree.add_node(node.id, node.depth + 1))
 
 
-## ルート直下の枝に系統を、円周上でひとかたまりずつ並ぶように割り当てる。
-## それより深いノードは親の系統を受け継ぎ、MUTATION_CHANCE の確率で別の系統に変わる。
+## ルート直下の枝に系統を、円周上でひとかたまりずつ並ぶように割り当てる。それより深いノードは根元と同じ系統にする。
 func _assign_archetypes(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 	var names := Archetype.NAMES
 	var branches := tree.children_of(tree.root().id)
@@ -153,13 +154,27 @@ func _assign_archetypes(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 		branches[i].archetype = names[(i * names.size() / branches.size() + offset) % names.size()]
 	# 親は子より先に追加されているので、順に見れば親の系統は決まっている
 	for node in tree.nodes:
-		if node.depth < 2:
+		if node.depth >= 2:
+			node.archetype = tree.get_node(node.parent_id).archetype
+
+
+## 枝の根元を家系のステータスの純系にし、そこから先へ遺伝子を受け継がせる。
+func _assign_genes(tree: SkillTree, rng: RandomNumberGenerator) -> void:
+	var stats := FLAT_RANGE.keys()
+	# 貫通は重なると強すぎるので家系にはしない。家系は枝ごとに違うものにする
+	var families := stats.filter(func(s): return s != "pierce")
+	for node in tree.nodes:
+		if node.kind == "root":
 			continue
-		var inherited := tree.get_node(node.parent_id).archetype
-		node.archetype = inherited
-		if rng.randf() < MUTATION_CHANCE:
-			var others := names.filter(func(a): return a != inherited)
-			node.archetype = _pick(others, rng)
+		if node.depth == 1:
+			var family := Archetype.pick_stat(node.archetype, families, rng)
+			families.erase(family)
+			node.genes.assign([family, family])
+		else:
+			var parent := tree.get_node(node.parent_id)
+			node.genes = Genetics.cross(parent.genes, parent.partner_genes, rng)
+		if not tree.children_of(node.id).is_empty():
+			node.partner_genes = Genetics.make_partner(_branch_of(tree, node).genes[0], node.archetype, stats, rng)
 
 
 func _assign_kinds(tree: SkillTree, rng: RandomNumberGenerator) -> void:
@@ -174,14 +189,16 @@ func _assign_kinds(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 		else:
 			_make_small(node, rng)
 
-	# キーストーンはなるべく遠い末端に置く
-	leaves.sort_custom(func(a: SkillNode, b: SkillNode): return a.depth > b.depth)
+	# キーストーンは純系の末端に優先して置き、その中ではなるべく遠いところにする
+	leaves.sort_custom(func(a: SkillNode, b: SkillNode):
+		var a_pure := Genetics.is_pure(a.genes)
+		return a.depth > b.depth if a_pure == Genetics.is_pure(b.genes) else a_pure)
 	var keystones := KEYSTONES.duplicate()
 	_shuffle(keystones, rng)
 	var count := mini(rng.randi_range(keystone_count[0], keystone_count[1]), leaves.size())
 	for i in leaves.size():
 		if i < count:
-			_make_keystone(leaves[i], _take_keystone(keystones, leaves[i].archetype))
+			_make_keystone(leaves[i], _take_keystone(keystones, leaves[i]))
 		elif rng.randf() < notable_chance_at_leaf:
 			_make_notable(leaves[i], rng)
 		else:
@@ -235,10 +252,14 @@ func _branch_of(tree: SkillTree, node: SkillNode) -> SkillNode:
 	return node
 
 
-## まだ使っていないキーストーンのうち、archetype のものを取り出す。なければ系統を問わず取り出す。
-func _take_keystone(keystones: Array, archetype: String) -> Dictionary:
+## まだ使っていないキーストーンを1つ取り出す。純系ならその遺伝子のもの、なければ同じ系統のもの、それもなければどれでもよい。
+func _take_keystone(keystones: Array, node: SkillNode) -> Dictionary:
+	if Genetics.is_pure(node.genes):
+		for i in keystones.size():
+			if keystones[i]["gene"] == node.genes[0]:
+				return keystones.pop_at(i)
 	for i in keystones.size():
-		if keystones[i]["archetype"] == archetype:
+		if keystones[i]["archetype"] == node.archetype:
 			return keystones.pop_at(i)
 	return keystones.pop_front()
 
@@ -257,22 +278,25 @@ func _make_themed_notable(node: SkillNode, template: Dictionary, rng: RandomNumb
 
 func _make_small(node: SkillNode, rng: RandomNumberGenerator) -> void:
 	node.kind = "small"
-	var stat: String
-	if rng.randf() < ARCHETYPE_STAT_CHANCE:
-		stat = Archetype.pick_stat(node.archetype, FLAT_RANGE.keys(), rng)
-	else:
-		stat = _pick(FLAT_RANGE.keys(), rng)
-	node.effects.append({"type": "flat", "stat": stat, "value": _roll(FLAT_RANGE[stat], rng)})
+	_express_genes(node, FLAT_RANGE, SMALL_PURE_SCALE, SMALL_HYBRID_SCALE, rng)
 
 
 func _make_notable(node: SkillNode, rng: RandomNumberGenerator) -> void:
 	node.kind = "notable"
-	# 系統のステータスから、違うものを2つ選ぶ
-	var allowed: Array = NOTABLE_FLAT_RANGE.keys()
-	for i in 2:
-		var stat := Archetype.pick_stat(node.archetype, allowed, rng)
-		allowed.erase(stat)
-		node.effects.append({"type": "flat", "stat": stat, "value": _roll(NOTABLE_FLAT_RANGE[stat], rng)})
+	_express_genes(node, NOTABLE_FLAT_RANGE, NOTABLE_PURE_SCALE, 1.0, rng)
+
+
+## 遺伝子を効果にする。純系は1つのステータスを大きく、雑種は2つのステータスを少しずつ伸ばす。
+func _express_genes(node: SkillNode, ranges: Dictionary, pure_scale: float, hybrid_scale: float, rng: RandomNumberGenerator) -> void:
+	if Genetics.is_pure(node.genes):
+		_add_flat(node, node.genes[0], ceili(_roll(ranges[node.genes[0]], rng) * pure_scale))
+		return
+	for gene in node.genes:
+		_add_flat(node, gene, maxi(roundi(_roll(ranges[gene], rng) * hybrid_scale), 1))
+
+
+func _add_flat(node: SkillNode, stat: String, value: int) -> void:
+	node.effects.append({"type": "flat", "stat": stat, "value": value})
 
 
 func _make_keystone(node: SkillNode, template: Dictionary) -> void:

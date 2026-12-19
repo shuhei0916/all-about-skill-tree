@@ -154,20 +154,39 @@ func test_ツリーには掛け算の効果がない():
 			assert_does_not_have(["increased", "more"], effect["type"], "seed %d: %s" % [seed, effect])
 
 
-func test_smallはflatを1つ持つ():
-	var tree := generator.generate(1)
+func test_smallは遺伝子のステータスを伸ばし純系は1つ雑種は2つの効果を持つ():
+	for seed in 20:
+		for node in _nodes_of_kind(generator.generate(seed), "small"):
+			assert_eq(node.effects.map(func(e): return e["stat"]), _expressed(node.genes))
+			for effect in node.effects:
+				assert_eq(effect["type"], "flat")
+				assert_gt(effect["value"], 0)
 
-	for node in _nodes_of_kind(tree, "small"):
-		assert_eq(node.effects.size(), 1)
-		assert_eq(node.effects[0]["type"], "flat")
-		assert_gt(node.effects[0]["value"], 0)
+
+## 遺伝子のうち、効果として現れるステータス（純系は1つ、雑種は両方）
+func _expressed(genes: Array) -> Array:
+	return [genes[0]] if Genetics.is_pure(genes) else [genes[0], genes[1]]
+
+
+func test_純系の小ノードは雑種より1つのステータスを大きく伸ばす():
+	var sums := {true: 0.0, false: 0.0}
+	var counts := {true: 0, false: 0}
+	for seed in 60:
+		for node in _nodes_of_kind(generator.generate(seed), "small"):
+			for effect in node.effects:
+				if effect["stat"] == "hp":
+					sums[Genetics.is_pure(node.genes)] += effect["value"]
+					counts[Genetics.is_pure(node.genes)] += 1
+
+	assert_gt(sums[true] / counts[true], 1.8 * sums[false] / counts[false])
 
 
 func test_smallのflatにはすべてのステータスが出るが投射物の数は出ない():
 	var flat_stats := {}
 	for seed in 30:
 		for node in _nodes_of_kind(generator.generate(seed), "small"):
-			flat_stats[node.effects[0]["stat"]] = true
+			for effect in node.effects:
+				flat_stats[effect["stat"]] = true
 
 	for stat in Stats.NAMES:
 		if stat == "projectile_count":
@@ -176,14 +195,12 @@ func test_smallのflatにはすべてのステータスが出るが投射物の�
 			assert_has(flat_stats, stat)
 
 
-func test_テーマのないnotableは違うステータスのflatを2つ持ち小ノードより値が大きい():
+func test_テーマのないnotableは遺伝子のステータスを小ノードの上限以上に伸ばす():
 	var checked := 0
 	for seed in 20:
-		var tree := generator.generate(seed)
-		for node in _nodes_of_kind(tree, "notable").filter(func(n: SkillNode): return n.name == ""):
+		for node in _nodes_of_kind(generator.generate(seed), "notable").filter(func(n: SkillNode): return n.name == ""):
 			checked += 1
-			assert_eq(node.effects.size(), 2)
-			assert_ne(node.effects[0]["stat"], node.effects[1]["stat"])
+			assert_eq(node.effects.map(func(e): return e["stat"]), _expressed(node.genes))
 			for effect in node.effects:
 				assert_eq(effect["type"], "flat")
 				assert_gte(effect["value"], SkillTreeGenerator.FLAT_RANGE[effect["stat"]][1])
@@ -304,45 +321,85 @@ func test_ルート直下の枝には3つの系統がひとかたまりずつ並
 		assert_eq(changes, 3, "seed %d: %s" % [seed, order])
 
 
-func test_子ノードはたいてい親の系統を受け継ぎときどき変わる():
-	var inherited := 0
-	var total := 0
-	for seed in 40:
+func test_枝のノードはすべて根元と同じ系統():
+	for seed in 20:
+		var tree := generator.generate(seed)
+		for node in tree.nodes:
+			if node.depth >= 2:
+				assert_eq(node.archetype, _branch_of(tree, node).archetype)
+
+
+func test_枝の根元は家系のステータスの純系で同じ系統の枝どうしは家系が違う():
+	for seed in 20:
+		var tree := generator.generate(seed)
+		var families := []
+		for branch in tree.children_of(tree.root().id):
+			assert_true(Genetics.is_pure(branch.genes))
+			assert_has(Archetype.STAT_WEIGHTS[branch.archetype], branch.genes[0])
+			assert_ne(branch.genes[0], "pierce", "貫通の家系は強すぎるので作らない")
+			assert_does_not_have(families, branch.genes[0], "seed %d" % seed)
+			families.append(branch.genes[0])
+
+
+func test_子は見えている親と見えない親から遺伝子を1つずつ受け継いでいる():
+	for seed in 20:
 		var tree := generator.generate(seed)
 		for node in tree.nodes:
 			if node.depth < 2:
 				continue
-			total += 1
-			if node.archetype == tree.get_node(node.parent_id).archetype:
-				inherited += 1
-	var ratio := float(inherited) / total
-
-	assert_almost_eq(ratio, 1.0 - SkillTreeGenerator.MUTATION_CHANCE, 0.05)
-	assert_lt(inherited, total, "突然変異も起きる")
+			var parent := tree.get_node(node.parent_id)
+			assert_has(parent.genes, node.genes[0])
+			assert_has(parent.partner_genes, node.genes[1])
 
 
-func test_小ノードのステータスはたいていその系統のステータス():
-	var matched := 0
+func test_見えない親は子のいるノードにだけいる():
+	var tree := generator.generate(1)
+
+	for node in tree.nodes:
+		var has_partner := node.kind != "root" and not tree.children_of(node.id).is_empty()
+		assert_eq(node.partner_genes.size(), 2 if has_partner else 0, "node %d" % node.id)
+
+
+func test_いちばん深いノードの7割以上は家系の遺伝子を持つ():
+	var kept := 0
 	var total := 0
-	for seed in 40:
-		for node in generator.generate(seed).nodes:
-			if node.kind != "small":
-				continue
-			total += 1
-			if Archetype.STAT_WEIGHTS[node.archetype].has(node.effects[0]["stat"]):
-				matched += 1
+	for seed in 100:
+		var tree := generator.generate(seed)
+		for node in tree.nodes:
+			if node.depth == generator.max_depth:
+				total += 1
+				if node.genes.has(_branch_of(tree, node).genes[0]):
+					kept += 1
 
-	assert_gt(float(matched) / total, 0.8)
+	assert_gt(float(kept) / total, 0.7)
 
 
-func test_名前のないノータブルのステータスはその系統のステータス():
-	for seed in 20:
-		for node in generator.generate(seed).nodes:
-			if node.kind != "notable" or node.name != "":
-				continue
-			for effect in node.effects:
-				assert_true(Archetype.STAT_WEIGHTS[node.archetype].has(effect["stat"]),
-					"seed %d: %s の %s" % [seed, node.archetype, effect["stat"]])
+func test_純系の末端のキーストーンは遺伝子に合うものがあれば必ずそれになる():
+	var gene_of := {}
+	for template in SkillTreeGenerator.KEYSTONES:
+		gene_of[template["name"]] = template["gene"]
+	var checked := 0
+	for seed in 60:
+		var keystones := _nodes_of_kind(generator.generate(seed), "keystone")
+		var genes_in_tree := keystones.map(func(n: SkillNode): return gene_of[n.name])
+		for node in keystones:
+			var gene: String = node.genes[0]
+			if Genetics.is_pure(node.genes) and gene in gene_of.values():
+				checked += 1
+				assert_has(genes_in_tree, gene, "seed %d: %s" % [seed, node.name])
+
+	assert_gt(checked, 0)
+
+
+func test_キーストーンは純系の末端に優先して置く():
+	for seed in 60:
+		var tree := generator.generate(seed)
+		var keystones := _nodes_of_kind(tree, "keystone")
+		var pure_leaves := tree.nodes.filter(func(n: SkillNode):
+			return tree.children_of(n.id).is_empty() and Genetics.is_pure(n.genes))
+		var pure_keystones := keystones.filter(func(n: SkillNode): return Genetics.is_pure(n.genes))
+
+		assert_eq(pure_keystones.size(), mini(keystones.size(), pure_leaves.size()), "seed %d" % seed)
 
 
 func test_キーストーンはたいていその枝の系統のもの():

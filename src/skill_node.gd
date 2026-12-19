@@ -10,6 +10,10 @@ var kind: String
 var name := ""
 ## 系統（Archetype.NAMES のどれか）。ルートと、系統のない古いツリーのノードは ""
 var archetype := ""
+## 遺伝子（ステータス名2つ）。1つ目は見えている親、2つ目は見えない親から受け継いだもの。ルートと古いツリーのノードは空
+var genes: Array[String] = []
+## このノードの相手（子のもう片方の親）の遺伝子。画面には出さない。子のないノードは空
+var partner_genes: Array[String] = []
 var position := Vector2.ZERO
 ## 効果の配列。各要素は {"type": "flat"|"increased"|"more", "stat": ステータス名, "value": 整数}
 var effects: Array[Dictionary] = []

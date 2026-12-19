@@ -104,3 +104,45 @@ func test_系統の名前はルート直下の枝の系統ごとに1つその枝
 
 func test_系統のないツリーでは系統の名前を出さない():
 	assert_eq(view.archetype_labels(), [])
+
+
+func _press_f3() -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_F3
+	event.pressed = true
+	view._unhandled_input(event)
+
+
+func test_F3で見えない親の表示を切り替える():
+	assert_false(view.debug_visible)
+
+	_press_f3()
+	assert_true(view.debug_visible)
+
+	_press_f3()
+	assert_false(view.debug_visible)
+
+
+func test_画面に出ていないときはF3に反応しない():
+	add_child(view)
+	view.hide()
+
+	_press_f3()
+
+	assert_false(view.debug_visible)
+
+
+func test_見えない親は相手のノードに重ならない隣に出す():
+	node.partner_genes.assign(["attack", "hp"])
+
+	var distance := view.partner_position(node).distance_to(view.to_screen(node.position))
+
+	assert_gt(distance, SkillTreeView.NODE_RADIUS + SkillTreeView.PARTNER_RADIUS)
+	assert_lt(distance, 40.0)
+
+
+func test_見えない親は相手の遺伝子のアイコンを隠さないよう上側に出す():
+	for i in 8:
+		node.position = Vector2.from_angle(TAU * i / 8 + 0.1) * 100.0
+
+		assert_lt(view.partner_position(node).y, view.to_screen(node.position).y, "向き %d" % i)

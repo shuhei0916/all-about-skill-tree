@@ -38,9 +38,16 @@ const ARCHETYPE_TINT := 0.3
 const LABEL_RADIUS_RATIO := 0.62
 const LABEL_FONT_SIZE := 30
 const LABEL_ALPHA := 0.32
+## F3 で見せる、見えない親（ノードの相手）の印
+const PARTNER_RADIUS := 6.0
+const PARTNER_GAP := 8.0
+const COLOR_PARTNER := Color("f08cc0")
+const GENE_ICON_SIZE := 12.0
 
 var tree: SkillTree
 var allocation: SkillAllocation
+## F3 で切り替えるデバッグ表示（見えない親と、全員の遺伝子）
+var debug_visible := false
 var _hovered: SkillNode
 var _time := 0.0
 
@@ -121,6 +128,45 @@ func _draw() -> void:
 		draw_circle(center, _radius_of(node), _color_of(node))
 		if node == _hovered:
 			draw_arc(center, _radius_of(node) + 3.0, 0.0, TAU, 32, COLOR_HOVER, 2.0, true)
+	if debug_visible:
+		_draw_family()
+
+
+## 見えない親を描く画面上の位置。相手のノードの、中心から見て横の隣に出す。
+## 遺伝子のアイコンは、相手は下、見えない親は上に並べるので、隠さないよう上側を選ぶ。
+func partner_position(node: SkillNode) -> Vector2:
+	var side := node.position.normalized().orthogonal()
+	if side.y > 0.0:
+		side = -side
+	return to_screen(node.position) + side * (_radius_of(node) + PARTNER_GAP + PARTNER_RADIUS)
+
+
+## 見えない親と子をつなぐ線、見えない親の印、全員の遺伝子のアイコンを描く。
+func _draw_family() -> void:
+	for node in tree.nodes:
+		if node.partner_genes.is_empty():
+			continue
+		var partner := partner_position(node)
+		draw_line(to_screen(node.position), partner, COLOR_PARTNER, 2.0, true)
+		for child in tree.children_of(node.id):
+			draw_line(partner, to_screen(child.position), Color(COLOR_PARTNER, 0.45), 1.5, true)
+	for node in tree.nodes:
+		_draw_genes(node.genes, to_screen(node.position), _radius_of(node) + 1.0)
+		if not node.partner_genes.is_empty():
+			var partner := partner_position(node)
+			draw_circle(partner, PARTNER_RADIUS, COLOR_PARTNER)
+			_draw_genes(node.partner_genes, partner, -PARTNER_RADIUS - 1.0 - GENE_ICON_SIZE)
+	draw_string(get_theme_default_font(), Vector2(8, size.y - 8),
+		"デバッグ（F3）　ピンク：見えない親　アイコン：遺伝子（左が見えている親、右が見えない親から）",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COLOR_PARTNER)
+
+
+## 遺伝子のアイコンを2つ、center から縦に top だけずらした高さに並べる。
+func _draw_genes(genes: Array[String], center: Vector2, top: float) -> void:
+	for i in genes.size():
+		var rect := Rect2(center + Vector2((i - 1) * GENE_ICON_SIZE, top), Vector2.ONE * GENE_ICON_SIZE)
+		draw_rect(rect, Color(0, 0, 0, 0.6))
+		draw_texture_rect(load(Stats.icon_path(genes[i])), rect, false)
 
 
 ## 取得可能なノードかどうか。光の輪を付けて、ほかのノードと見分けられるようにする。
@@ -171,6 +217,16 @@ func _draw_archetype_labels() -> void:
 		var center := to_screen(label["position"])
 		draw_string(font, center + Vector2(-width / 2.0, LABEL_FONT_SIZE / 3.0), text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE, color)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_inside_tree() and not is_visible_in_tree():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		debug_visible = not debug_visible
+		queue_redraw()
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
 
 
 func _gui_input(event: InputEvent) -> void:

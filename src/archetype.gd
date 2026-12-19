@@ -1,7 +1,7 @@
 class_name Archetype
 extends RefCounted
 ## スキルツリーの枝の系統（大まかなビルドの方向性）。Enshrouded のツリーのように、系統ごとに枝の背景を色分けする。
-## ルート直下の枝に系統を割り当て、子ノードは親の系統を受け継ぐ（ときどき別の系統に変わる）。
+## ルート直下の枝ごとに1つ割り当てる。枝の色と、見えない親の遺伝子の選ばれやすさ（Genetics）を決める。
 
 const NAMES := ["warrior", "ranger", "assassin"]
 const LABELS := {
