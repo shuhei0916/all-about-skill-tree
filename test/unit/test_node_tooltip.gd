@@ -222,6 +222,8 @@ func test_ステータスの内訳を表示する():
 
 	assert_true(tooltip.visible)
 	assert_string_contains(tooltip.text, "攻撃力 17")
+	assert_string_contains(tooltip.text, "攻撃力が 7 上昇している")
+	assert_string_contains(tooltip.text, "17 ダメージ")
 	assert_string_contains(tooltip.text, "基礎 10")
 	assert_string_contains(tooltip.text, "スキルツリー　+3")
 	assert_string_contains(tooltip.text, "鋭い短弓　+4")

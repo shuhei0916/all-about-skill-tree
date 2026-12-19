@@ -73,16 +73,18 @@ func show_item(item: Item, equipment: Equipment, mergeable := false) -> void:
 	_show_text("\n".join(lines))
 
 
-## stat の値と、それが何によって上がっているか（出どころごとの内訳）を表示する。stat が "" なら隠れる。
+## stat の値と、何に効くか、基礎値からの変化、それが何によるものか（出どころごとの内訳）を表示する。stat が "" なら隠れる。
 func show_stat(stat: String, allocation: SkillAllocation) -> void:
 	if stat == "":
 		hide()
 		return
 	_style.border_color = BORDER_COLOR
-	var lines: Array[String] = [
-		"%s%s %s" % [_icon(stat), Stats.LABELS[stat], Stats.format_value(stat, allocation.stats()[stat])],
-		"――――――――",
-	]
+	var value: float = allocation.stats()[stat]
+	var lines: Array[String] = ["%s%s %s" % [_icon(stat), Stats.LABELS[stat], Stats.format_value(stat, value)]]
+	lines.append_array(StatInfo.meaning(stat, value))
+	var color: Color = {1: StatPanel.COLOR_UP, 0: BORDER_COLOR.lightened(0.3), -1: StatPanel.COLOR_DOWN}[Stats.compare_to_base(stat, value)]
+	lines.append("[color=#%s]%s[/color]" % [color.to_html(false), StatInfo.change(stat, value)])
+	lines.append("――――――――")
 	lines.append_array(Stats.breakdown(stat, allocation.sources()))
 	_show_text("\n".join(lines))
 
