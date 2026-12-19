@@ -39,10 +39,6 @@ const COLOR_HOVER := Color.WHITE
 const ARCHETYPE_GLOW_LAYERS := [[52.0, 0.012], [44.0, 0.016], [36.0, 0.02], [28.0, 0.026], [20.0, 0.034], [13.0, 0.045]]
 ## 未取得のノードと線を系統の色に寄せる割合
 const ARCHETYPE_TINT := 0.3
-## 系統の名前を出す距離（ツリーの半径に対する割合）
-const LABEL_RADIUS_RATIO := 0.62
-const LABEL_FONT_SIZE := 30
-const LABEL_ALPHA := 0.32
 ## F3 で見せる、見えない親（ノードの相手）の印
 const PARTNER_RADIUS := 6.0
 const PARTNER_GAP := 8.0
@@ -121,39 +117,10 @@ func _radius_of(node: SkillNode) -> float:
 	return RADIUS_BY_KIND[node.kind] * zoom
 
 
-## 系統の名前を出す位置（ツリーの座標）。ルート直下の枝の系統ごとに1つ、その系統の枝のノードの平均の方向に出す。
-## [{"archetype": 系統, "position": 位置}] を、ルート直下の枝の順に返す。
-func archetype_labels() -> Array:
-	var sums := {}
-	var max_radius := 0.0
-	for branch in tree.children_of(tree.root().id):
-		if branch.archetype == "":
-			continue
-		if not sums.has(branch.archetype):
-			sums[branch.archetype] = Vector2.ZERO
-		for node in _subtree(branch):
-			sums[branch.archetype] += node.position
-	for node in tree.nodes:
-		max_radius = maxf(max_radius, node.position.length())
-	var labels := []
-	for archetype in sums:
-		labels.append({"archetype": archetype,
-			"position": sums[archetype].normalized() * max_radius * LABEL_RADIUS_RATIO})
-	return labels
-
-
-func _subtree(node: SkillNode) -> Array:
-	var nodes := [node]
-	for child in tree.children_of(node.id):
-		nodes.append_array(_subtree(child))
-	return nodes
-
-
 func _draw() -> void:
 	if tree == null:
 		return
 	_draw_archetype_glow()
-	_draw_archetype_labels()
 	for node in tree.nodes:
 		if node.parent_id == -1:
 			continue
@@ -241,19 +208,6 @@ func _draw_archetype_glow() -> void:
 			var color: Color = Archetype.COLORS[node.archetype]
 			color.a = layer[1]
 			draw_circle(to_screen(node.position), layer[0] * zoom, color)
-
-
-func _draw_archetype_labels() -> void:
-	var font := get_theme_default_font()
-	var font_size := roundi(LABEL_FONT_SIZE * zoom)
-	for label in archetype_labels():
-		var text: String = Archetype.LABELS[label["archetype"]]
-		var color: Color = Archetype.COLORS[label["archetype"]]
-		color.a = LABEL_ALPHA
-		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var center := to_screen(label["position"])
-		draw_string(font, center + Vector2(-width / 2.0, font_size / 3.0), text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _unhandled_input(event: InputEvent) -> void:

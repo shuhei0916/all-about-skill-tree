@@ -67,45 +67,6 @@ func test_取得可能なノードだけに光の輪を付ける():
 	assert_false(view.is_highlighted(tree.get_node(0)), "取得済み")
 
 
-# root ─┬ 戦士の枝（右へ2つ）
-#       ├ 戦士の枝（右下）
-#       └ 狩人の枝（左）
-func _archetype_tree() -> SkillTree:
-	var t := SkillTree.new()
-	t.add_node(-1, 0)
-	var w1 := t.add_node(0, 1)
-	w1.archetype = "warrior"
-	w1.position = Vector2(80, 0)
-	var w1b := t.add_node(w1.id, 2)
-	w1b.archetype = "ranger"
-	w1b.position = Vector2(160, 0)
-	var w2 := t.add_node(0, 1)
-	w2.archetype = "warrior"
-	w2.position = Vector2(0, 80)
-	var r := t.add_node(0, 1)
-	r.archetype = "ranger"
-	r.position = Vector2(-80, 0)
-	return t
-
-
-func test_系統の名前はルート直下の枝の系統ごとに1つその枝の方向に出す():
-	var t := _archetype_tree()
-	view.set_tree(t, SkillAllocation.new(t, 5))
-
-	var labels := view.archetype_labels()
-
-	assert_eq(labels.map(func(l): return l["archetype"]), ["warrior", "ranger"], "途中で変わった系統には出さない")
-	var warrior: Vector2 = labels[0]["position"]
-	assert_gt(warrior.x, 0.0, "戦士の枝は右と下")
-	assert_gt(warrior.y, 0.0)
-	assert_lt(labels[1]["position"].x, 0.0, "狩人の枝は左")
-	assert_almost_eq(warrior.length(), 160.0 * SkillTreeView.LABEL_RADIUS_RATIO, 0.01, "ツリーの半径に対して決まった距離")
-
-
-func test_系統のないツリーでは系統の名前を出さない():
-	assert_eq(view.archetype_labels(), [])
-
-
 func _press_f3() -> void:
 	var event := InputEventKey.new()
 	event.keycode = KEY_F3
