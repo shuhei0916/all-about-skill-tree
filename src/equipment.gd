@@ -11,11 +11,11 @@ const STARTER_BASES := {"weapon": "short_bow", "armor": "leather_armor"}
 var _items := {}
 
 
-## 初期装備（ノーマルの短弓と革の鎧）を装備した状態。
+## 初期装備（コモンの短弓と革の鎧）を装備した状態。
 static func starter() -> Equipment:
 	var equipment := Equipment.new()
 	for slot in STARTER_BASES:
-		equipment._items[slot] = ItemGenerator.create(STARTER_BASES[slot])
+		equipment._items[slot] = ItemGenerator.create(STARTER_BASES[slot], "common")
 	return equipment
 
 
@@ -92,7 +92,7 @@ func effects() -> Array:
 	var result := []
 	for slot in SLOTS:
 		if get_item(slot) != null:
-			result.append_array(get_item(slot).effects())
+			result.append_array(get_item(slot).effects)
 	return result
 
 
@@ -102,7 +102,7 @@ func sources() -> Array:
 	for slot in SLOTS:
 		var item := get_item(slot)
 		if item != null:
-			result.append({"label": item.display_name(), "effects": item.effects()})
+			result.append({"label": item.base_name, "effects": item.effects})
 	return result
 
 
@@ -127,5 +127,5 @@ func effects_if_equipped(item: Item) -> Array:
 	for slot in SLOTS:
 		var equipped := item if slot == target else get_item(slot)
 		if equipped != null:
-			result.append_array(equipped.effects())
+			result.append_array(equipped.effects)
 	return result

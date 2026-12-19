@@ -15,13 +15,13 @@ func run(scene: Node) -> void:
 	stage.state = Stage.State.CLEARED
 	stage.exp = 5
 	for i in count:
-		stage.loot.append(ItemGenerator.generate(rng, number, ["normal", "magic", "rare"][i % 3]))
+		stage.loot.append(ItemGenerator.generate(rng, number, Item.RARITIES[i % 4]))
 	await scene._on_stage_finished(stage)
 	print("[scenario] メッセージ: %s" % scene._message_label.text)
 	print("[scenario] インベントリ: %d個" % scene._inventory.items.size())
 	for item in scene._inventory.items:
-		print("[scenario] %s（%s）at %s: %s" % [item.display_name(), item.base_name, scene._inventory.position_of(item),
-			Stats.describe(item.effects()).replace("\n", " / ")])
+		print("[scenario] %s（%s）at %s: %s" % [item.base_name, Item.RARITY_LABELS[item.rarity], scene._inventory.position_of(item),
+			Stats.describe(item.effects).replace("\n", " / ")])
 	if OS.get_environment("EQUIP") == "1":
 		var view: InventoryView = scene._inventory_view
 		await scene.get_tree().process_frame
@@ -38,7 +38,7 @@ func run(scene: Node) -> void:
 		for slot in Equipment.SLOTS:
 			var equipped: Item = scene._equipment.get_item(slot)
 			if equipped != null:
-				print("[scenario] 装備（%s）: %s" % [slot, equipped.display_name()])
+				print("[scenario] 装備（%s）: %s" % [slot, equipped.base_name])
 		for stat in Stats.NAMES:
 			if roundi(before[stat]) != roundi(after[stat]):
 				print("[scenario]   %s %s → %s" % [Stats.LABELS[stat], before[stat], after[stat]])

@@ -107,34 +107,32 @@ func test_どちらに出してもはみ出すときは画面の内側に収め�
 	assert_eq(pos.y, 0.0)
 
 
-func _magic_bow() -> Item:
+func _rare_bow() -> Item:
 	var item := Item.new()
 	item.base_name = "短弓"
-	item.rarity = "magic"
-	item.item_level = 3
-	item.implicits = [{"type": "flat", "stat": "range", "value": 60}]
-	item.affixes = [{"id": "attack_flat", "kind": "prefix", "name": "鋭い", "level": 1,
-		"effect": {"type": "flat", "stat": "attack", "value": 3}}]
+	item.rarity = "rare"
+	item.effects = [{"type": "flat", "stat": "range", "value": 60}, {"type": "flat", "stat": "attack", "value": 3}]
 	return item
 
 
 func test_アイテムの名前と種類と効果を表示し装備したときの変化は出さない():
 	var equipment := Equipment.new()
 
-	tooltip.show_item(_magic_bow(), equipment)
+	tooltip.show_item(_rare_bow(), equipment)
 
 	assert_true(tooltip.visible)
-	assert_string_contains(tooltip.text, "【鋭い短弓】")
-	assert_string_contains(tooltip.text, "短弓　マジック　アイテムレベル 3")
+	assert_string_contains(tooltip.text, "【短弓】\nレア\n")
 	assert_string_contains(tooltip.text, "射程 +60")
 	assert_string_contains(tooltip.text, "攻撃力 +3")
+	assert_false(tooltip.text.contains("アイテムレベル"))
+	assert_false(tooltip.text.contains("――"), "追加効果がないので区切り線もない")
 	assert_false(tooltip.text.contains("装備すると"))
 	assert_false(tooltip.text.contains("→"))
 
 
 func test_長い行も途中で折り返さず説明の幅を広げる():
 	add_child(tooltip)
-	var item := _magic_bow()
+	var item := _rare_bow()
 	item.base_name = "とても長い名前の紅玉の指輪"
 
 	tooltip.show_item(item, Equipment.new())
@@ -157,7 +155,7 @@ func test_短い説明でも幅は最小の幅より狭くならない():
 func test_同じ欄に装備しているアイテムがあればShiftで比較できると案内する():
 	var inventory := Inventory.new()
 	var equipment := Equipment.new()
-	var old := _magic_bow()
+	var old := _rare_bow()
 	inventory.add(old)
 	equipment.equip(old, inventory)
 	var wand := Item.new()
@@ -169,7 +167,7 @@ func test_同じ欄に装備しているアイテムがあればShiftで比較�
 
 
 func test_比較する装備がなければShiftの案内を出さない():
-	tooltip.show_item(_magic_bow(), Equipment.new())
+	tooltip.show_item(_rare_bow(), Equipment.new())
 
 	assert_false(tooltip.text.contains("Shift"))
 
@@ -177,7 +175,7 @@ func test_比較する装備がなければShiftの案内を出さない():
 func test_装備中のアイテムには装備中と表示しShiftの案内は出さない():
 	var inventory := Inventory.new()
 	var equipment := Equipment.new()
-	var bow := _magic_bow()
+	var bow := _rare_bow()
 	inventory.add(bow)
 	equipment.equip(bow, inventory)
 

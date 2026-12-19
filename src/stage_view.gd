@@ -371,11 +371,11 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 
 
 ## 落ちているアイテム。PoE のように、レアリティの色の名前を黒い札に乗せて上に出す。
-## レアは光の柱を立てて目立たせる。
+## レア以上は光の柱を立てて目立たせる。
 func _draw_drop(drop: StageDrop, view_scale: float) -> void:
 	var center := to_screen(drop.position)
 	var color: Color = Item.RARITY_COLORS[drop.item.rarity]
-	if drop.item.rarity == "rare":
+	if drop.item.rarity in ["rare", "legendary"]:
 		var beam := color
 		beam.a = 0.25
 		draw_rect(Rect2(center + Vector2(-4, -90) * view_scale, Vector2(8, 90) * view_scale), beam)
@@ -385,7 +385,7 @@ func _draw_drop(drop: StageDrop, view_scale: float) -> void:
 	draw_polyline(diamond + PackedVector2Array([diamond[0]]), COLOR_OUTLINE, 2.0)
 	var font := ThemeDB.fallback_font
 	var font_size := 14
-	var text := drop.item.display_name()
+	var text := drop.item.base_name
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var label := Rect2(center + Vector2(-text_size.x / 2.0 - 4, -s - 8 - text_size.y), text_size + Vector2(8, 4))
 	draw_rect(label, COLOR_LABEL_BACK)

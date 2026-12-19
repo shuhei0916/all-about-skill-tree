@@ -60,13 +60,10 @@ func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false
 func show_item(item: Item, equipment: Equipment) -> void:
 	_style.border_color = Item.RARITY_COLORS[item.rarity]
 	var lines: Array[String] = [
-		"【%s】" % item.display_name(),
-		"%s　%s　アイテムレベル %d" % [item.base_name, Item.RARITY_LABELS[item.rarity], item.item_level],
+		"【%s】" % item.base_name,
+		"[color=#%s]%s[/color]" % [Item.RARITY_COLORS[item.rarity].to_html(false), Item.RARITY_LABELS[item.rarity]],
 	]
-	lines.append_array(_effect_lines(item.implicits))
-	if not item.affixes.is_empty():
-		lines.append("――――――――")
-		lines.append_array(_effect_lines(item.affixes.map(func(a: Dictionary): return a["effect"])))
+	lines.append_array(_effect_lines(item.effects))
 	if equipment.slot_of(item) != "":
 		lines.append("[color=#f2c14e]装備中[/color]")
 	elif not equipment.compare_targets(item).is_empty():

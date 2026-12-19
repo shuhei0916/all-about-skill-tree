@@ -13,7 +13,7 @@ func _item(slot: String, size: Vector2i, attack := 1) -> Item:
 	var item := Item.new()
 	item.slot = slot
 	item.size = size
-	item.implicits = [{"type": "flat", "stat": "attack", "value": attack}]
+	item.effects = [{"type": "flat", "stat": "attack", "value": attack}]
 	return item
 
 
@@ -194,11 +194,11 @@ func test_あるアイテムを装備した場合の効果を返す():
 	assert_eq(equipment.effects_if_equipped(bow), equipment.effects())
 
 
-func test_初期装備はノーマルの短弓と革の鎧で指輪欄は空き():
+func test_初期装備はコモンの短弓と革の鎧で指輪欄は空き():
 	var starter := Equipment.starter()
 
 	assert_eq(starter.get_item("weapon").base_id, "short_bow")
-	assert_eq(starter.get_item("weapon").rarity, "normal")
+	assert_eq(starter.get_item("weapon").rarity, "common")
 	assert_eq(starter.get_item("armor").base_id, "leather_armor")
 	assert_null(starter.get_item("ring1"))
 	assert_null(starter.get_item("ring2"))
@@ -218,14 +218,14 @@ func test_装備中のアイテムの名前と効果を出どころとして返�
 func test_比べる相手は同じ欄に装備しているアイテムで指輪なら両方の指輪():
 	var inventory := Inventory.new()
 	var equipment := Equipment.new()
-	var bow := ItemGenerator.create("short_bow")
+	var bow := ItemGenerator.create("short_bow", "common")
 	var ring_a := _ring()
 	var ring_b := _ring()
 	for item in [bow, ring_a, ring_b]:
 		inventory.add(item)
 		equipment.equip(item, inventory)
 
-	assert_eq(equipment.compare_targets(ItemGenerator.create("short_bow")), [bow])
+	assert_eq(equipment.compare_targets(ItemGenerator.create("short_bow", "common")), [bow])
 	assert_eq(equipment.compare_targets(_ring()), [ring_a, ring_b])
 	assert_eq(equipment.compare_targets(bow), [], "装備中のアイテムは比べない")
 	assert_eq(Equipment.new().compare_targets(bow), [], "何も装備していなければ比べない")

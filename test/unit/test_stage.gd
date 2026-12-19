@@ -457,7 +457,7 @@ func test_毒のダメージは当たりとして記録しない():
 	assert_true(stage.take_hits().is_empty())
 
 
-func test_敵を倒すとドロップ率の確率でアイテムが落ちアイテムレベルはウェーブの番号():
+func test_敵を倒すとドロップ率の確率でアイテムが落ちる():
 	var stage := Stage.new([NO_CRIT], 1, 4)
 	stage.spawning = false
 	stage.drop_chance = 1.0
@@ -468,7 +468,7 @@ func test_敵を倒すとドロップ率の確率でアイテムが落ちアイ�
 
 	assert_eq(stage.drops.size(), 1)
 	assert_eq(stage.drops[0].position, enemy.position)
-	assert_eq(stage.drops[0].item.item_level, 4)
+	assert_ne(stage.drops[0].item.effects, [])
 
 
 func test_ドロップ率が0ならアイテムは落ちない():
