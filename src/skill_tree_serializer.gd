@@ -6,7 +6,7 @@ extends RefCounted
 const VERSION := 2
 const REQUIRED_KEYS := ["id", "parent", "kind", "effects"]
 const KINDS := ["root", "small", "notable", "keystone"]
-const EFFECT_TYPES := ["flat", "increased", "more", "on_hit", "override", "convert"]
+const EFFECT_TYPES := ["flat", "increased", "more", "on_hit", "override", "convert", "per", "grow", "trigger"]
 
 ## 直前の読み込みで見つかった問題。AIに修正を依頼するときにもそのまま渡せる文言にする。
 var errors: Array[String] = []
@@ -159,6 +159,8 @@ func _validate_effects(index: int, effects: Variant) -> void:
 			_validate_on_hit(index, effect)
 		elif type == "convert":
 			_validate_convert(index, effect)
+		elif type == "trigger":
+			_validate_trigger(index, effect)
 		else:
 			_validate_stat_effect(index, effect)
 
@@ -173,6 +175,14 @@ func _validate_on_hit(index: int, effect: Dictionary) -> void:
 
 func _validate_stat_effect(index: int, effect: Dictionary) -> void:
 	var type = effect.get("type")
+	if type == "per":
+		if not Stats.NAMES.has(effect.get("from")) or effect.get("from") == effect.get("stat"):
+			errors.append("nodes[%d] の per の from は、stat と違う既知のステータスにしてください: %s" % [index, effect.get("from")])
+		_validate_positive(index, effect, "unit")
+	elif type == "grow":
+		if not Stats.GROW_LABELS.has(effect.get("by")):
+			errors.append("nodes[%d] の grow の by %s は未知です（使えるのは %s）" % [index, effect.get("by"), ", ".join(Stats.GROW_LABELS.keys())])
+		_validate_positive(index, effect, "every")
 	var stat = effect.get("stat")
 	var value = effect.get("value")
 	if effect.has("condition") and not Stats.CONDITION_LABELS.has(effect["condition"]):
@@ -186,8 +196,22 @@ func _validate_stat_effect(index: int, effect: Dictionary) -> void:
 	elif type == "override" and value < 0:
 		errors.append("nodes[%d] の %s の override は0以上にしてください: %s" % [index, stat, value])
 	# マイナスはキーストーンの代償に使う
-	elif (type == "flat" or type == "increased") and value == 0:
+	elif type in ["flat", "increased", "per", "grow"] and value == 0:
 		errors.append("nodes[%d] の %s の %s は0以外にしてください: %s" % [index, stat, type, value])
+
+
+func _validate_positive(index: int, effect: Dictionary, key: String) -> void:
+	var value = effect.get(key)
+	if not _is_integer(value) or value <= 0:
+		errors.append("nodes[%d] の %s の %s は正の整数にしてください: %s" % [index, effect["type"], key, value])
+
+
+func _validate_trigger(index: int, effect: Dictionary) -> void:
+	for pair in [["on", Stats.TRIGGER_LABELS], ["do", Stats.TRIGGER_ACTIONS]]:
+		if not pair[1].has(effect.get(pair[0])):
+			errors.append("nodes[%d] の trigger の %s %s は未知です（使えるのは %s）" % [index, pair[0], effect.get(pair[0]), ", ".join(pair[1].keys())])
+	_validate_positive(index, effect, "value")
+	_validate_positive(index, effect, "chance")
 
 
 func _validate_convert(index: int, effect: Dictionary) -> void:
@@ -250,7 +274,7 @@ func _build(entries: Array, root_entry: Dictionary) -> SkillTree:
 ## JSON由来の小数を整数に戻す。
 func _normalize_effect(effect: Dictionary) -> Dictionary:
 	var normalized := effect.duplicate()
-	for key in ["value", "chance", "ratio"]:
+	for key in ["value", "chance", "ratio", "unit", "every"]:
 		if normalized.has(key):
 			normalized[key] = int(normalized[key])
 	return normalized

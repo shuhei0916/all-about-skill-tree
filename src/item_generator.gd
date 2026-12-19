@@ -4,31 +4,77 @@ extends RefCounted
 ## 接辞の段階（ティア）は、アイテムレベル以下のものから等しい確率で選ぶ。
 
 ## アイテムのベース。slot はどの装備欄に入るか（weapon / armor / ring）、level はこのアイテムレベルから出る、
-## size はインベントリで使うマス（横×縦）
+## size はインベントリで使うマス（横×縦）。implicits の per_level は、出始めのレベルから1つ上がるごとに value に足す値。
 const BASES := [
-	{"id": "short_bow", "name": "短弓", "slot": "weapon", "level": 1, "size": Vector2i(2, 3),
-		"implicits": [{"type": "flat", "stat": "range", "value": 60}]},
-	{"id": "wand", "name": "ワンド", "slot": "weapon", "level": 1, "size": Vector2i(1, 3),
-		"implicits": [{"type": "increased", "stat": "speed", "value": 15}]},
-	{"id": "crossbow", "name": "クロスボウ", "slot": "weapon", "level": 3, "size": Vector2i(2, 3),
-		"implicits": [{"type": "flat", "stat": "attack", "value": 6}, {"type": "flat", "stat": "pierce", "value": 1},
-			{"type": "more", "stat": "speed", "value": -25}]},
-	{"id": "throwing_knives", "name": "投げナイフ", "slot": "weapon", "level": 4, "size": Vector2i(1, 2),
-		"implicits": [{"type": "flat", "stat": "projectile_count", "value": 1}, {"type": "more", "stat": "attack", "value": -30}]},
-	{"id": "long_bow", "name": "長弓", "slot": "weapon", "level": 6, "size": Vector2i(2, 4),
-		"implicits": [{"type": "flat", "stat": "attack", "value": 3}, {"type": "flat", "stat": "range", "value": 120}]},
-	{"id": "leather_armor", "name": "革の鎧", "slot": "armor", "level": 1, "size": Vector2i(2, 3),
-		"implicits": [{"type": "flat", "stat": "defense", "value": 8}]},
-	{"id": "robe", "name": "ローブ", "slot": "armor", "level": 2, "size": Vector2i(2, 3),
-		"implicits": [{"type": "flat", "stat": "dodge", "value": 8}]},
-	{"id": "chainmail", "name": "鎖帷子", "slot": "armor", "level": 4, "size": Vector2i(2, 3),
-		"implicits": [{"type": "flat", "stat": "defense", "value": 20}, {"type": "more", "stat": "move_speed", "value": -10}]},
-	{"id": "iron_ring", "name": "鉄の指輪", "slot": "ring", "level": 1, "size": Vector2i(1, 1),
-		"implicits": [{"type": "flat", "stat": "hp", "value": 10}]},
-	{"id": "ruby_ring", "name": "紅玉の指輪", "slot": "ring", "level": 1, "size": Vector2i(1, 1),
-		"implicits": [{"type": "flat", "stat": "attack", "value": 2}]},
-	{"id": "gold_ring", "name": "金の指輪", "slot": "ring", "level": 3, "size": Vector2i(1, 1),
-		"implicits": [{"type": "increased", "stat": "exp_gain", "value": 10}]},
+	{"id": "short_bow", "name": "短弓", "slot": "weapon", "level": 1, "size": Vector2i(2, 3), "implicits": [
+		{"type": "flat", "stat": "range", "value": 60, "per_level": 5},
+		{"type": "flat", "stat": "attack", "value": 0, "per_level": 1}]},
+	{"id": "wand", "name": "ワンド", "slot": "weapon", "level": 1, "size": Vector2i(1, 3), "implicits": [
+		{"type": "increased", "stat": "speed", "value": 15, "per_level": 2},
+		{"type": "flat", "stat": "attack", "value": 0, "per_level": 0.5}]},
+	{"id": "crossbow", "name": "クロスボウ", "slot": "weapon", "level": 3, "size": Vector2i(2, 3), "implicits": [
+		{"type": "flat", "stat": "attack", "value": 6, "per_level": 2},
+		{"type": "flat", "stat": "pierce", "value": 1},
+		{"type": "more", "stat": "speed", "value": -25}]},
+	{"id": "throwing_knives", "name": "投げナイフ", "slot": "weapon", "level": 4, "size": Vector2i(1, 2), "implicits": [
+		{"type": "flat", "stat": "projectile_count", "value": 1},
+		{"type": "flat", "stat": "attack", "value": 1, "per_level": 1},
+		{"type": "more", "stat": "attack", "value": -30}]},
+	{"id": "long_bow", "name": "長弓", "slot": "weapon", "level": 6, "size": Vector2i(2, 4), "implicits": [
+		{"type": "flat", "stat": "attack", "value": 6, "per_level": 1},
+		{"type": "flat", "stat": "range", "value": 120, "per_level": 10}]},
+	# ここから8つは、攻撃の強さの元になるステータスがそれぞれ違う武器
+	{"id": "shield_bow", "name": "大盾弩", "slot": "weapon", "level": 2, "size": Vector2i(2, 3), "implicits": [
+		{"type": "flat", "stat": "attack", "value": 4, "per_level": 1},
+		{"type": "flat", "stat": "defense", "value": 6, "per_level": 1},
+		{"type": "flat", "stat": "speed", "value": -3},
+		{"type": "per", "from": "defense", "unit": 5, "stat": "attack", "value": 1}]},
+	{"id": "wind_ring", "name": "風切り輪", "slot": "weapon", "level": 2, "size": Vector2i(2, 2), "implicits": [
+		{"type": "flat", "stat": "move_speed", "value": 20, "per_level": 5},
+		{"type": "flat", "stat": "attack", "value": 0, "per_level": 1},
+		{"type": "flat", "stat": "range", "value": -60},
+		{"type": "per", "from": "move_speed", "unit": 15, "stat": "attack", "value": 1}]},
+	{"id": "pulse_staff", "name": "脈打つ杖", "slot": "weapon", "level": 3, "size": Vector2i(1, 3), "implicits": [
+		{"type": "flat", "stat": "hp_regen", "value": 20, "per_level": 3},
+		{"type": "flat", "stat": "attack", "value": 1, "per_level": 1},
+		{"type": "per", "from": "hp_regen", "unit": 8, "stat": "attack", "value": 1}]},
+	{"id": "mist_dagger", "name": "霞の短剣", "slot": "weapon", "level": 3, "size": Vector2i(1, 2), "implicits": [
+		{"type": "flat", "stat": "dodge", "value": 4, "per_level": 1},
+		{"type": "flat", "stat": "attack", "value": 2, "per_level": 1},
+		{"type": "flat", "stat": "range", "value": -60},
+		{"type": "per", "from": "dodge", "unit": 3, "stat": "crit_chance", "value": 2}]},
+	{"id": "blood_sickle", "name": "血吸いの鎌", "slot": "weapon", "level": 4, "size": Vector2i(2, 2), "implicits": [
+		{"type": "flat", "stat": "life_steal", "value": 4, "per_level": 0.5},
+		{"type": "flat", "stat": "attack", "value": 2, "per_level": 1},
+		{"type": "flat", "stat": "range", "value": -80},
+		{"type": "per", "from": "life_steal", "unit": 2, "stat": "attack", "value": 1}]},
+	{"id": "giant_sling", "name": "巨人の投石器", "slot": "weapon", "level": 4, "size": Vector2i(2, 3), "implicits": [
+		{"type": "flat", "stat": "hp", "value": 20, "per_level": 5},
+		{"type": "flat", "stat": "attack", "value": 6, "per_level": 1},
+		{"type": "flat", "stat": "speed", "value": -3},
+		{"type": "per", "from": "hp", "unit": 15, "stat": "attack", "value": 1}]},
+	{"id": "far_bow", "name": "千里弓", "slot": "weapon", "level": 5, "size": Vector2i(2, 4), "implicits": [
+		{"type": "flat", "stat": "range", "value": 140, "per_level": 15},
+		{"type": "flat", "stat": "attack", "value": 2, "per_level": 1},
+		{"type": "flat", "stat": "speed", "value": -2},
+		{"type": "per", "from": "range", "unit": 35, "stat": "attack", "value": 1}]},
+	{"id": "keen_needle", "name": "見切りの針", "slot": "weapon", "level": 5, "size": Vector2i(1, 2), "implicits": [
+		{"type": "flat", "stat": "crit_chance", "value": 8, "per_level": 1},
+		{"type": "flat", "stat": "attack", "value": 2, "per_level": 0.5},
+		{"type": "per", "from": "crit_chance", "unit": 5, "stat": "speed", "value": 1}]},
+	{"id": "leather_armor", "name": "革の鎧", "slot": "armor", "level": 1, "size": Vector2i(2, 3), "implicits": [
+		{"type": "flat", "stat": "defense", "value": 8, "per_level": 2}]},
+	{"id": "robe", "name": "ローブ", "slot": "armor", "level": 2, "size": Vector2i(2, 3), "implicits": [
+		{"type": "flat", "stat": "dodge", "value": 8, "per_level": 1}]},
+	{"id": "chainmail", "name": "鎖帷子", "slot": "armor", "level": 4, "size": Vector2i(2, 3), "implicits": [
+		{"type": "flat", "stat": "defense", "value": 20, "per_level": 3},
+		{"type": "more", "stat": "move_speed", "value": -10}]},
+	{"id": "iron_ring", "name": "鉄の指輪", "slot": "ring", "level": 1, "size": Vector2i(1, 1), "implicits": [
+		{"type": "flat", "stat": "hp", "value": 10, "per_level": 4}]},
+	{"id": "ruby_ring", "name": "紅玉の指輪", "slot": "ring", "level": 1, "size": Vector2i(1, 1), "implicits": [
+		{"type": "flat", "stat": "attack", "value": 2, "per_level": 0.5}]},
+	{"id": "gold_ring", "name": "金の指輪", "slot": "ring", "level": 3, "size": Vector2i(1, 1), "implicits": [
+		{"type": "increased", "stat": "exp_gain", "value": 10, "per_level": 2}]},
 ]
 
 ## 接辞。slots はその接辞が付く装備欄の種類。type が on_hit のものは apply の状態異常を、値の確率（%）で付与する。
@@ -70,6 +116,9 @@ const AFFIXES := [
 		{"level": 5, "name": "貫きの", "min": 1, "max": 1}]},
 	{"id": "poison_on_hit", "kind": "suffix", "slots": ["weapon"], "type": "on_hit", "apply": "poison", "tiers": [
 		{"level": 3, "name": "毒蛇の", "min": 10, "max": 20}]},
+	{"id": "life_steal_flat", "kind": "suffix", "slots": ["weapon", "ring"], "type": "flat", "stat": "life_steal", "tiers": [
+		{"level": 2, "name": "渇きの", "min": 1, "max": 3},
+		{"level": 6, "name": "吸血の", "min": 4, "max": 6}]},
 	{"id": "dodge_flat", "kind": "suffix", "slots": ["armor", "ring"], "type": "flat", "stat": "dodge", "tiers": [
 		{"level": 1, "name": "猫の", "min": 2, "max": 4},
 		{"level": 5, "name": "影の", "min": 5, "max": 8}]},
@@ -111,7 +160,19 @@ static func _apply_base(item: Item, base: Dictionary) -> void:
 	item.slot = base["slot"]
 	item.base_name = base["name"]
 	item.size = base["size"]
-	item.implicits = base["implicits"].duplicate(true)
+	item.implicits = implicits_for(base, item.item_level)
+
+
+## base のアイテムがアイテムレベル item_level で落ちたときの、ベースの効果。レベルが高いほど強い。
+static func implicits_for(base: Dictionary, item_level: int) -> Array:
+	var result := []
+	for template in base["implicits"]:
+		var effect: Dictionary = template.duplicate()
+		effect["value"] += floori(effect.get("per_level", 0) * maxi(item_level - base["level"], 0))
+		effect.erase("per_level")
+		if effect["value"] != 0:
+			result.append(effect)
+	return result
 
 
 ## アイテムレベル item_level のアイテムを1つ作る。rarity を省くと RARITY_WEIGHTS で決める。

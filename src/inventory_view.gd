@@ -259,7 +259,12 @@ func _draw_glyph(base_id: String, rect: Rect2, alpha: float) -> void:
 			# 弓: 左に張り出した弧と、まっすぐな弦
 			var top := Vector2(c.x + w * 0.15, rect.position.y)
 			var bottom := Vector2(c.x + w * 0.15, rect.end.y)
-			draw_arc(Vector2(top.x + h * 0.1, c.y), h * 0.55, PI * 0.62, PI * 1.38, 24, glyph, 4.0)
+			# 縦長の弓でもマスからはみ出さないよう、張り出しは幅に合わせる
+			var limb := PackedVector2Array()
+			for i in 25:
+				var t := PI * i / 24.0
+				limb.append(Vector2(top.x - w * 0.6 * sin(t), c.y - h * 0.5 * cos(t)))
+			draw_polyline(limb, glyph, 4.0, true)
 			draw_line(top, bottom, glyph, 1.5)
 		"wand":
 			draw_line(Vector2(c.x, rect.end.y), Vector2(c.x, rect.position.y + 10), glyph, 5.0)
@@ -273,6 +278,35 @@ func _draw_glyph(base_id: String, rect: Rect2, alpha: float) -> void:
 				draw_colored_polygon(PackedVector2Array([
 					Vector2(x, rect.position.y), Vector2(x + 6, c.y), Vector2(x - 6, c.y)]), glyph)
 				draw_line(Vector2(x, c.y), Vector2(x, rect.end.y), Color(Color("8a6a4a"), alpha), 4.0)
+		"far_bow":
+			_draw_glyph("long_bow", rect, alpha)
+			draw_circle(c, 4.0, Color(Color("9fd3ff"), alpha))
+		"shield_bow":
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(c.x - w * 0.4, rect.position.y + h * 0.15), Vector2(c.x + w * 0.4, rect.position.y + h * 0.15),
+				Vector2(c.x + w * 0.35, c.y + h * 0.1), Vector2(c.x, rect.end.y), Vector2(c.x - w * 0.35, c.y + h * 0.1)]),
+				Color(Color("7a8aa0"), alpha))
+			draw_line(Vector2(c.x, rect.position.y), Vector2(c.x, rect.end.y), glyph, 4.0)
+		"wind_ring":
+			draw_arc(c, minf(w, h) * 0.42, 0.0, TAU, 32, Color(Color("8fe0c0"), alpha), 5.0)
+			draw_arc(c, minf(w, h) * 0.26, 0.3, PI, 16, glyph, 2.0)
+		"pulse_staff":
+			draw_line(Vector2(c.x, rect.end.y), Vector2(c.x, rect.position.y + 10), glyph, 5.0)
+			draw_circle(Vector2(c.x, rect.position.y + 8), 8.0, Color(Color("5fcf6f"), alpha))
+		"mist_dagger", "keen_needle":
+			var blade := Color("b9a8e8") if base_id == "mist_dagger" else Color("ffd27a")
+			var half := w * (0.22 if base_id == "mist_dagger" else 0.1)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(c.x, rect.position.y), Vector2(c.x + half, c.y + h * 0.15), Vector2(c.x - half, c.y + h * 0.15)]), Color(blade, alpha))
+			draw_line(Vector2(c.x, c.y + h * 0.15), Vector2(c.x, rect.end.y), Color(Color("8a6a4a"), alpha), 5.0)
+		"blood_sickle":
+			draw_arc(c, minf(w, h) * 0.4, PI, TAU + 0.4, 24, Color(Color("d0405a"), alpha), 6.0)
+			draw_line(Vector2(c.x - w * 0.4, c.y), Vector2(c.x - w * 0.1, rect.end.y), glyph, 5.0)
+		"giant_sling":
+			draw_line(Vector2(c.x, rect.end.y), c, glyph, 6.0)
+			draw_line(c, Vector2(c.x - w * 0.35, rect.position.y + h * 0.15), glyph, 5.0)
+			draw_line(c, Vector2(c.x + w * 0.35, rect.position.y + h * 0.15), glyph, 5.0)
+			draw_circle(Vector2(c.x, rect.position.y + h * 0.2), w * 0.18, Color(Color("8d8577"), alpha))
 		"leather_armor", "robe", "chainmail":
 			# 鎧: 肩のある胴の形
 			var color: Color = {"leather_armor": Color("a0764a"), "robe": Color("6a7fc0"), "chainmail": Color("9aa3ad")}[base_id]

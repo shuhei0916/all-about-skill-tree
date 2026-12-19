@@ -13,7 +13,7 @@ const LABELS := {
 const STAT_WEIGHTS := {
 	"warrior": {"attack": 3, "hp": 3, "defense": 3, "hp_regen": 2},
 	"ranger": {"range": 3, "move_speed": 3, "dodge": 3, "pierce": 1},
-	"assassin": {"crit_chance": 3, "crit_damage": 3, "speed": 3},
+	"assassin": {"crit_chance": 3, "crit_damage": 3, "speed": 3, "life_steal": 2},
 }
 const COLORS := {
 	"warrior": Color("d9643a"),

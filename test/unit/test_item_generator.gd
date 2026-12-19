@@ -25,7 +25,7 @@ func test_ノーマルは接辞を持たずベースの暗黙の効果だけを�
 	for seed in 20:
 		var item := ItemGenerator.generate(_rng(seed), 10, "normal")
 		assert_eq(item.affixes, [])
-		assert_eq(item.effects(), ItemGenerator.find_base(item.base_id)["implicits"])
+		assert_eq(item.effects(), ItemGenerator.implicits_for(ItemGenerator.find_base(item.base_id), 10))
 
 
 func test_マジックは接辞を1から2個持ちプレフィックスとサフィックスは各1個まで():
@@ -172,3 +172,49 @@ func test_ベースを指定して接辞のないノーマルのアイテムを�
 	# ベースの定義を書き換えないよう、効果は複製する
 	item.implicits[0]["value"] = 99
 	assert_eq(ItemGenerator.find_base("leather_armor")["implicits"][0]["value"], 8)
+
+
+func test_武器は出始めてからアイテムレベルが1つ上がるたびに効果が強くなる():
+	for base in ItemGenerator.BASES.filter(func(b: Dictionary): return b["slot"] == "weapon"):
+		for level in range(base["level"], StageRoute.LENGTH):
+			_assert_stronger(base, level, level + 1)
+
+
+func test_防具と指輪もアイテムレベルが上がると効果が強くなる():
+	for base in ItemGenerator.BASES.filter(func(b: Dictionary): return b["slot"] != "weapon"):
+		_assert_stronger(base, base["level"], StageRoute.LENGTH)
+
+
+## low から high に上がると、どれかの効果の値が増え、減る効果はない
+func _assert_stronger(base: Dictionary, low: int, high: int) -> void:
+	var before := _values(ItemGenerator.implicits_for(base, low))
+	var after := _values(ItemGenerator.implicits_for(base, high))
+	var grew := false
+	for key in after:
+		assert_gte(after[key], before.get(key, 0), "%s: %s" % [base["name"], key])
+		grew = grew or after[key] > before.get(key, 0)
+	assert_true(grew, "%s はレベル %d と %d で同じ" % [base["name"], low, high])
+
+
+func _values(implicits: Array) -> Dictionary:
+	var result := {}
+	for effect in implicits:
+		result["%s %s" % [effect["type"], effect["stat"]]] = effect["value"]
+	return result
+
+
+func test_落ちたアイテムの効果に内部用の伸び幅や0の効果は残らない():
+	for base in ItemGenerator.BASES:
+		for effect in ItemGenerator.implicits_for(base, base["level"]):
+			assert_false(effect.has("per_level"), base["name"])
+			assert_ne(effect["value"], 0, base["name"])
+
+
+func test_威力の元になるステータスがそれぞれ違う武器が8種ある():
+	var sources := {}
+	for base in ItemGenerator.BASES:
+		for effect in base["implicits"]:
+			if base["slot"] == "weapon" and effect["type"] == "per":
+				sources[effect["from"]] = base["name"]
+
+	assert_eq(sources.size(), 8)

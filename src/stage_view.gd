@@ -64,6 +64,10 @@ var debug_visible := false
 var _route_bar: RouteBar
 ## 浮いているダメージの数値: {position（アリーナの座標）, text, crit, age}
 var _damage_numbers: Array[Dictionary] = []
+## 広がって消える衝撃波の輪: {position（アリーナの座標）, age}
+var _burst_rings: Array[Dictionary] = []
+const BURST_LIFETIME := 0.3
+const COLOR_BURST := Color("ffd27a")
 ## 地面の模様: {position, kind, size, angle}
 var _ground: Array[Dictionary] = []
 ## プレイヤーの目の向き（最後に動いた向き）
@@ -84,6 +88,7 @@ func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
 	stage = p_stage
 	level = p_level if p_level != null else PlayerLevel.new()
 	_damage_numbers.clear()
+	_burst_rings.clear()
 	_end_time = -1.0
 	_finished_emitted = false
 	_route_bar.current = stage.number
@@ -116,6 +121,7 @@ func _physics_process(delta: float) -> void:
 			finished.emit(stage)
 			return
 	_update_damage_numbers(delta)
+	_update_burst_rings(delta)
 	queue_redraw()
 
 
@@ -130,6 +136,22 @@ func ending_text() -> String:
 	if stage == null or _end_time < 0.0:
 		return ""
 	return "ステージクリア！" if stage.state == Stage.State.CLEARED else "力尽きた…"
+
+
+func _update_burst_rings(delta: float) -> void:
+	for ring in _burst_rings:
+		ring["age"] += delta
+	_burst_rings = _burst_rings.filter(func(r: Dictionary): return r["age"] < BURST_LIFETIME)
+	for center in stage.take_bursts():
+		_burst_rings.append({"position": center, "age": 0.0})
+
+
+func _draw_burst_rings(view_scale: float) -> void:
+	for ring in _burst_rings:
+		var t: float = ring["age"] / BURST_LIFETIME
+		var radius := Stage.BURST_RADIUS * view_scale * lerpf(0.4, 1.0, t)
+		draw_circle(to_screen(ring["position"]), radius, Color(COLOR_BURST, 0.2 * (1.0 - t)))
+		draw_arc(to_screen(ring["position"]), radius, 0.0, TAU, 40, Color(COLOR_BURST, 1.0 - t), 3.0, true)
 
 
 func _update_damage_numbers(delta: float) -> void:
@@ -238,6 +260,7 @@ func _draw() -> void:
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
+	_draw_burst_rings(view_scale)
 	_draw_player(player, view_scale)
 	for projectile in stage.enemy_projectiles:
 		var center := to_screen(projectile.position)

@@ -4,7 +4,7 @@ extends RefCounted
 
 const NAMES: Array[String] = [
 	"hp", "attack", "defense", "speed", "crit_chance", "crit_damage", "move_speed", "range",
-	"dodge", "hp_regen", "exp_gain", "projectile_count", "pierce",
+	"dodge", "hp_regen", "life_steal", "exp_gain", "projectile_count", "pierce",
 ]
 
 const LABELS := {
@@ -18,6 +18,7 @@ const LABELS := {
 	"range": "射程",
 	"dodge": "回避率",
 	"hp_regen": "毎分のHP回復",
+	"life_steal": "ライフスティール",
 	"exp_gain": "EXP獲得量",
 	"projectile_count": "投射物の数",
 	"pierce": "貫通",
@@ -38,6 +39,8 @@ const BASE := {
 	"dodge": 0,
 	## 1分あたりに回復するHP
 	"hp_regen": 0,
+	## 弾で与えたダメージのうち、HPとして回復する割合（%）
+	"life_steal": 0,
 	## 倒した敵のEXPに掛ける倍率（%）
 	"exp_gain": 100,
 	## 1回の攻撃で撃つ弾の数
@@ -51,15 +54,40 @@ const INTEGER_STATS: Array[String] = ["projectile_count", "pierce"]
 
 ## ステータスの上限。計算の時点でこの値に収める
 const CAPS := {"dodge": 60.0}
+## ステータスの下限。代償が重なっても、動けない・攻撃できない状態にはしない
+const MINIMUMS := {
+	"hp": 1.0, "attack": 1.0, "speed": 1.0, "move_speed": 50.0, "range": 50.0, "projectile_count": 1.0,
+	"crit_chance": 0.0, "dodge": 0.0, "hp_regen": 0.0, "life_steal": 0.0, "pierce": 0.0,
+}
 
 ## 百分率で表示するステータス
-const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage", "dodge", "exp_gain"]
+const PERCENT_STATS: Array[String] = ["crit_chance", "crit_damage", "dodge", "life_steal", "exp_gain"]
 
 ## 条件付き効果の条件。戦闘中の状況（context）に同じキーで true が入っていれば成立する。
 const CONDITION_LABELS := {
 	"enemy_blinded": "敵が盲目のとき",
 	"enemy_poisoned": "敵が毒のとき",
 	"low_hp": "HPが半分以下のとき",
+	"standing_still": "立ち止まっている間",
+	"moving": "動いている間",
+}
+
+## grow（ステージ中に育つ効果）が数えるもの。context の同じキーの値を every で割った回数だけ育つ
+const GROW_LABELS := {
+	"time": "%d秒ごとに",
+	"kills": "%d体倒すごとに",
+}
+
+## trigger（きっかけで発動する効果）のきっかけと、起こすこと
+const TRIGGER_LABELS := {
+	"dodge": "回避したとき",
+	"hurt": "ダメージを受けたとき",
+	"kill": "敵を倒したとき",
+	"crit": "クリティカルのとき",
+}
+const TRIGGER_ACTIONS := {
+	"heal": "HPを %d 回復",
+	"burst": "衝撃波（攻撃力の%d%%）",
 }
 
 ## on_hit で敵に付与する状態異常
@@ -74,12 +102,12 @@ static func icon_path(stat: String) -> String:
 	return "res://assets/icons/%s.svg" % stat
 
 
-## 効果がかかるステータス。変換は変換先、状態異常の付与は ""。
+## 効果がかかるステータス。変換は変換先、状態異常の付与ときっかけで発動する効果は ""。
 static func effect_stat(effect: Dictionary) -> String:
 	match effect["type"]:
 		"convert":
 			return effect["to"]
-		"on_hit":
+		"on_hit", "trigger":
 			return ""
 	return effect["stat"]
 
@@ -108,6 +136,9 @@ static func describe(effects: Array) -> String:
 static func _describe_one(effect: Dictionary) -> String:
 	if effect["type"] == "on_hit":
 		return "攻撃時 %d%%で%sを付与" % [effect["chance"], STATUS_LABELS[effect["apply"]]]
+	if effect["type"] == "trigger":
+		var chance := "" if effect["chance"] >= 100 else "%d%%で" % effect["chance"]
+		return "%s %s%s" % [TRIGGER_LABELS[effect["on"]], chance, TRIGGER_ACTIONS[effect["do"]] % effect["value"]]
 	if effect["type"] == "convert":
 		var unit := "%" if PERCENT_STATS.has(effect["from"]) else ""
 		return "%sを%sに変換する（1%sにつき%s +%s）" % [LABELS[effect["from"]], LABELS[effect["to"]],
@@ -117,16 +148,24 @@ static func _describe_one(effect: Dictionary) -> String:
 	var label: String = LABELS[effect["stat"]]
 	var text := ""
 	match effect["type"]:
-		"flat":
-			var unit := "%" if PERCENT_STATS.has(effect["stat"]) else ""
-			text = "%s +%d%s" % [label, effect["value"], unit]
+		"flat", "per", "grow":
+			text = "%s %s%s" % [label, _signed(effect["value"]), _unit(effect["stat"])]
 		"increased":
-			text = "%s +%d%%" % [label, effect["value"]]
+			text = "%s %s%%" % [label, _signed(effect["value"])]
 		"more":
 			text = "%s ×%s" % [label, snappedf(1.0 + effect["value"] / 100.0, 0.01)]
+	match effect["type"]:
+		"per":
+			text = "%sが %d%s 増えるごとに%s" % [LABELS[effect["from"]], effect["unit"], _unit(effect["from"]), text]
+		"grow":
+			text = "%s%s（ステージ終了まで）" % [GROW_LABELS[effect["by"]] % effect["every"], text]
 	if effect.has("condition"):
 		text = "%s %s" % [CONDITION_LABELS[effect["condition"]], text]
 	return text
+
+
+static func _unit(stat: String) -> String:
+	return "%" if PERCENT_STATS.has(stat) else ""
 
 
 ## stat の内訳を「基礎 10」「出どころの名前　+5、+10%」の行にする。sources は {"label", "effects"} の配列。
@@ -176,7 +215,7 @@ static func _is_plain(stat: String, effect: Dictionary) -> bool:
 ## まとめられない効果の内訳での表し方。stat に効かないかまとめられる効果なら ""。
 static func _breakdown_piece(stat: String, effect: Dictionary) -> String:
 	match effect["type"]:
-		"on_hit":
+		"on_hit", "trigger":
 			return ""
 		"convert":
 			if effect["from"] == stat:
@@ -189,6 +228,8 @@ static func _breakdown_piece(stat: String, effect: Dictionary) -> String:
 		return ""
 	if effect["type"] == "override":
 		return "常に%s" % format_value(stat, effect["value"])
+	if effect["type"] == "per" or effect["type"] == "grow":
+		return _describe_one(effect).replace("%s " % LABELS[stat], " ")
 	if effect.has("condition"):
 		# 「敵が毒のとき 防御力 +20%」からステータス名を除く
 		return _describe_one(effect).replace("%s " % LABELS[stat], "")
@@ -212,18 +253,34 @@ static func _format_number(value: float) -> String:
 ## convert は from の値（上限を掛ける前）の ratio% を to の flat に足し、from を0にする。
 ## override はほかの効果に関係なく、そのステータスを指定の値にする。
 ## 条件付き効果は、context でその条件が true のときだけ含める。
+## grow は、context の time（秒）や kills（倒した数）に応じて flat を足す。
+## per は、ほかの効果をすべて計算したあとの from が基礎値から増えた分を見て flat を足す。per どうしは連鎖しない。
 static func calculate(effects: Array, context := {}) -> Dictionary:
+	var pers := effects.filter(func(e: Dictionary): return e["type"] == "per" \
+		and (not e.has("condition") or context.get(e["condition"], false)))
+	var result := _combine(effects, context, {})
+	if pers.is_empty():
+		return result
+	var extra := {}
+	for per in pers:
+		var gained: float = result[per["from"]] - BASE[per["from"]]
+		extra[per["stat"]] = extra.get(per["stat"], 0.0) + maxf(floorf(gained / per["unit"] + 0.0001), 0.0) * per["value"]
+	return _combine(effects, context, extra)
+
+
+## per 以外の効果を集計する。extra はステータスごとに flat に足す値。
+static func _combine(effects: Array, context: Dictionary, extra: Dictionary) -> Dictionary:
 	var flat := {}
 	var increased := {}
 	var more := {}
 	var overrides := {}
 	var converts := []
 	for stat in NAMES:
-		flat[stat] = float(BASE[stat])
+		flat[stat] = float(BASE[stat]) + extra.get(stat, 0.0)
 		increased[stat] = 1.0
 		more[stat] = 1.0
 	for effect in effects:
-		if effect["type"] == "on_hit":
+		if effect["type"] in ["on_hit", "trigger", "per"]:
 			continue
 		if effect.has("condition") and not context.get(effect["condition"], false):
 			continue
@@ -234,6 +291,8 @@ static func calculate(effects: Array, context := {}) -> Dictionary:
 		match effect["type"]:
 			"flat":
 				flat[stat] += effect["value"]
+			"grow":
+				flat[stat] += effect["value"] * floorf(context.get(effect["by"], 0.0) / effect["every"] + 0.0001)
 			"increased":
 				increased[stat] += effect["value"] / 100.0
 			"more":
@@ -257,4 +316,6 @@ static func calculate(effects: Array, context := {}) -> Dictionary:
 			result[stat] = floorf(result[stat] + 0.0001)
 		if CAPS.has(stat):
 			result[stat] = minf(result[stat], CAPS[stat])
+		if MINIMUMS.has(stat):
+			result[stat] = maxf(result[stat], MINIMUMS[stat])
 	return result

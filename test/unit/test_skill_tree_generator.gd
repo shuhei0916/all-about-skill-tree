@@ -215,7 +215,7 @@ func test_keystoneは名前を持ちプラスの足し算とマイナスの足�
 			if node.effects.any(func(e): return e["type"] in ["override", "convert"]):
 				continue
 			var flats: Array = node.effects.filter(func(e): return e["type"] == "flat").map(func(e): return e["value"])
-			assert_true(flats.any(func(v): return v > 0), "%s に利得がない" % node.name)
+			assert_true(flats.any(func(v): return v > 0) or node.effects.any(func(e): return e["type"] == "per"), "%s に利得がない" % node.name)
 			assert_true(flats.any(func(v): return v < 0), "%s に代償がない" % node.name)
 
 

@@ -26,6 +26,10 @@ const BLIND_WANDER_TIME := Vector2(0.4, 1.0)
 const POISON_SLOW := 0.6
 ## 毒: 付与時の攻撃力に対するこの割合のダメージを毎秒与える
 const POISON_DAMAGE_RATIO := 0.3
+## ライフスティールで1秒に回復できる量の上限（最大HPに対する割合）。弾や貫通を増やしても不死身にならないようにする
+const LIFE_STEAL_LIMIT := 0.1
+## 衝撃波が届く半径
+const BURST_RADIUS := 90.0
 ## 状態異常の持続時間（秒）。重ねがけすると持続時間が戻る。
 const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
@@ -100,6 +104,16 @@ var despawned: Array[StageEnemy] = []
 
 var _effects: Array
 var _on_hits: Array
+## きっかけで発動する効果
+var _triggers: Array
+## このステップでプレイヤーが動いているか
+var _moving := false
+## ライフスティールで、いま回復できる残りの量
+var _steal_left := 0.0
+## 衝撃波のダメージを与えている途中か（衝撃波で倒した敵から次の衝撃波を出さないため）
+var _bursting := false
+## 表示用に記録した衝撃波の中心。take_bursts で取り出す
+var _bursts: Array[Vector2] = []
 var _rng := RandomNumberGenerator.new()
 ## ドロップ用の乱数。戦闘の乱数とは分け、ドロップの有無で戦闘の結果が変わらないようにする
 var _loot_rng := RandomNumberGenerator.new()
@@ -120,10 +134,12 @@ func _init(player_effects: Array, seed: int, p_number := 1) -> void:
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_effects = player_effects
 	_on_hits = player_effects.filter(func(e: Dictionary): return e["type"] == "on_hit")
+	_triggers = player_effects.filter(func(e: Dictionary): return e["type"] == "trigger")
 	_rng.seed = seed
 	_loot_rng.seed = seed + 1
 	player_max_hp = Stats.calculate(_effects)["hp"]
 	player_hp = player_max_hp
+	_steal_left = player_max_hp * LIFE_STEAL_LIMIT
 
 
 func spawn_enemy(position: Vector2, kind := "chaser") -> StageEnemy:
@@ -166,7 +182,8 @@ func step(delta: float, move: Vector2) -> void:
 	if state != State.PLAYING:
 		return
 	time += delta
-	player_position += move.limit_length(1.0) * Stats.calculate(_effects)["move_speed"] * delta
+	_moving = not move.is_zero_approx()
+	player_position += move.limit_length(1.0) * _stats()["move_speed"] * delta
 	player_position = player_position.clamp(Vector2.ONE * PLAYER_RADIUS, ARENA_SIZE - Vector2.ONE * PLAYER_RADIUS)
 	_pick_up()
 	_regenerate(delta)
@@ -191,8 +208,18 @@ func step(delta: float, move: Vector2) -> void:
 
 
 func _regenerate(delta: float) -> void:
-	var per_minute: float = Stats.calculate(_effects)["hp_regen"]
-	player_hp = minf(player_hp + per_minute / 60.0 * delta, player_max_hp)
+	_heal(_stats()["hp_regen"] / 60.0 * delta)
+	var limit := player_max_hp * LIFE_STEAL_LIMIT
+	_steal_left = minf(_steal_left + limit * delta, limit)
+
+
+func _heal(amount: float) -> void:
+	player_hp = minf(player_hp + amount, player_max_hp)
+
+
+## いまの状況でのプレイヤーのステータス。enemy は相手にしている敵（いなければ null）。
+func _stats(enemy: StageEnemy = null) -> Dictionary:
+	return Stats.calculate(_effects, _context(enemy))
 
 
 ## 予定の累計（四捨五入）に追いつくまで湧かせる。
@@ -238,7 +265,7 @@ func _random_edge_position() -> Vector2:
 
 
 func _player_attack(delta: float) -> void:
-	_attack_gauge += Stats.calculate(_effects)["speed"] * 10.0 * delta
+	_attack_gauge += _stats(_nearest_enemy_in_range())["speed"] * 10.0 * delta
 	while _attack_gauge >= ACTION_GAUGE:
 		var target := _nearest_enemy_in_range()
 		if target == null:
@@ -252,12 +279,13 @@ func _player_attack(delta: float) -> void:
 ## 狙った方向を中心に、投射物の数だけ扇状に弾を撃つ。
 func _fire(direction: Vector2) -> void:
 	_events.append("shoot")
-	var count := int(Stats.calculate(_effects)["projectile_count"])
+	var stats := _stats()
+	var count := int(stats["projectile_count"])
 	for i in count:
 		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
 		var projectile := StageProjectile.new(player_position, direction.rotated(angle) * PROJECTILE_SPEED)
-		projectile.max_distance = attack_range() * PROJECTILE_RANGE_RATIO
-		projectile.pierce_left = int(Stats.calculate(_effects)["pierce"])
+		projectile.max_distance = stats["range"] * PROJECTILE_RANGE_RATIO
+		projectile.pierce_left = int(stats["pierce"])
 		projectiles.append(projectile)
 
 
@@ -305,12 +333,15 @@ func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEne
 
 ## 弾が当たった敵にダメージと on_hit を与える。条件付き効果はその敵の状態で判定する。
 func _hit(enemy: StageEnemy) -> void:
-	var stats := Stats.calculate(_effects, _context(enemy))
+	var stats := _stats(enemy)
 	var damage: float = stats["attack"]
 	var crit: bool = _rng.randf() * 100.0 < stats["crit_chance"]
 	if crit:
 		damage *= stats["crit_damage"] / 100.0
 	var dealt := _damage(damage, enemy.defense)
+	var stolen := minf(minf(dealt, enemy.hp) * stats["life_steal"] / 100.0, _steal_left)
+	_steal_left -= stolen
+	_heal(stolen)
 	enemy.hp -= dealt
 	_hits.append({"position": enemy.position, "damage": dealt, "crit": crit})
 	_events.append("crit" if crit else "hit")
@@ -319,6 +350,38 @@ func _hit(enemy: StageEnemy) -> void:
 			_apply_status(enemy, on_hit["apply"], stats)
 	if enemy.hp <= 0.0:
 		_defeat(enemy)
+	if crit:
+		_trigger("crit", enemy.position)
+
+
+## きっかけ on が position で起きたときの効果を、それぞれの確率で発動する。
+func _trigger(on: String, position: Vector2) -> void:
+	for trigger in _triggers:
+		if trigger["on"] != on or _rng.randf() * 100.0 >= trigger["chance"]:
+			continue
+		match trigger["do"]:
+			"heal":
+				_heal(trigger["value"])
+			"burst":
+				_burst(position, trigger["value"])
+
+
+## center の近くの敵すべてに、攻撃力の percent% のダメージを与える。衝撃波で倒した敵からは次の衝撃波は出ない。
+func _burst(center: Vector2, percent: int) -> void:
+	if _bursting:
+		return
+	_bursting = true
+	_bursts.append(center)
+	var attack: float = _stats()["attack"] * percent / 100.0
+	for enemy in enemies.duplicate():
+		if enemy.position.distance_to(center) > BURST_RADIUS + enemy.radius:
+			continue
+		var dealt := _damage(attack, enemy.defense)
+		enemy.hp -= dealt
+		_hits.append({"position": enemy.position, "damage": dealt, "crit": false})
+		if enemy.hp <= 0.0:
+			_defeat(enemy)
+	_bursting = false
 
 
 ## 条件付き効果の判定に使う状況。敵の状態は、いま相手にしている敵で判定する。
@@ -328,6 +391,10 @@ func _context(enemy: StageEnemy) -> Dictionary:
 		"enemy_blinded": enemy != null and enemy.statuses.has("blind"),
 		"enemy_poisoned": enemy != null and enemy.statuses.has("poison"),
 		"low_hp": player_hp <= player_max_hp * LOW_HP_RATIO,
+		"standing_still": not _moving,
+		"moving": _moving,
+		"time": time,
+		"kills": kills,
 	}
 
 
@@ -342,13 +409,14 @@ func _defeat(enemy: StageEnemy) -> void:
 	enemies.erase(enemy)
 	_events.append("kill")
 	# EXP獲得量の倍率を掛ける。整数にならない分は次の撃破に持ち越す
-	_exp_fraction += enemy.exp * Stats.calculate(_effects)["exp_gain"] / 100.0
+	_exp_fraction += enemy.exp * _stats()["exp_gain"] / 100.0
 	var whole := floori(_exp_fraction + 0.0001)
 	exp += whole
 	_exp_fraction -= whole
 	kills += 1
 	if _loot_rng.randf() < drop_chance:
 		drops.append(StageDrop.new(enemy.position, ItemGenerator.generate(_loot_rng, number)))
+	_trigger("kill", enemy.position)
 
 
 ## プレイヤーの近くに落ちているアイテムを拾う。
@@ -379,6 +447,13 @@ func take_hits() -> Array[Dictionary]:
 	return hits
 
 
+## 前回取り出してから出た衝撃波の中心を返し、記録を空にする（表示用）。
+func take_bursts() -> Array[Vector2]:
+	var bursts := _bursts
+	_bursts = []
+	return bursts
+
+
 ## 前回取り出してから起きた出来事を起きた順に返し、記録を空にする（効果音用）。
 func take_events() -> Array[String]:
 	var events := _events
@@ -388,7 +463,7 @@ func take_events() -> Array[String]:
 
 ## いまのプレイヤーの射程。この距離以内の敵を狙う
 func attack_range() -> float:
-	return Stats.calculate(_effects)["range"]
+	return _stats()["range"]
 
 
 func _nearest_enemy_in_range() -> StageEnemy:
@@ -405,6 +480,9 @@ func _nearest_enemy_in_range() -> StageEnemy:
 func _enemies_act(delta: float) -> void:
 	# 倒した敵はリストから消えるので、複製を回す
 	for enemy in enemies.duplicate():
+		# この途中で衝撃波に倒された敵は、もう動かない
+		if enemy.hp <= 0.0:
+			continue
 		if enemy.statuses.has("poison"):
 			enemy.hp -= enemy.poison_dps * delta
 			if enemy.hp <= 0.0:
@@ -512,6 +590,7 @@ func _move_enemy_projectiles(delta: float) -> void:
 func _hurt_player(attack: float, context: Dictionary) -> void:
 	var stats := Stats.calculate(_effects, context)
 	if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < stats["dodge"]:
+		_trigger("dodge", player_position)
 		return
 	player_hp -= _damage(attack, stats["defense"])
 	_events.append("hurt")
@@ -519,6 +598,8 @@ func _hurt_player(attack: float, context: Dictionary) -> void:
 		player_hp = 0.0
 		state = State.FAILED
 		_events.append("fail")
+		return
+	_trigger("hurt", player_position)
 
 
 ## 重なった敵どうしを押し離す。一度に全部は戻さないので、群れると多少は重なる。

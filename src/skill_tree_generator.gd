@@ -17,6 +17,8 @@ var keystone_count := [1, 2]
 ## 枝の途中・末端のノードがnotableになる確率
 var notable_chance_on_path := 0.15
 var notable_chance_at_leaf := 0.45
+## ノータブルが、遺伝子に合う名前付きのもの（Notables）になる確率。残りは遺伝子のステータスをそのまま伸ばす
+var named_notable_chance := 0.75
 
 ## ステータスはすべて足し算（flat）で伸ばす。Brotato のアイテムに倣い、掛け算（increased・more）は使わない。
 ## 小ノードの flat の値の範囲 [最小, 最大]。投射物の数は +1 で火力がほぼ倍になるので、小ノードには出さずキーストーンで扱う。
@@ -31,6 +33,7 @@ const FLAT_RANGE := {
 	"range": [20, 50],
 	"dodge": [2, 5],
 	"hp_regen": [5, 15],
+	"life_steal": [1, 3],
 	"exp_gain": [5, 10],
 	"pierce": [1, 1],
 }
@@ -46,6 +49,7 @@ const NOTABLE_FLAT_RANGE := {
 	"range": [50, 80],
 	"dodge": [5, 8],
 	"hp_regen": [15, 25],
+	"life_steal": [3, 5],
 	"exp_gain": [10, 20],
 	"pierce": [1, 1],
 }
@@ -76,6 +80,16 @@ const KEYSTONES := [
 	{"name": "ガラスの大砲", "archetype": "warrior", "gene": "attack", "effects": [
 		{"type": "flat", "stat": "attack", "value": 10},
 		{"type": "flat", "stat": "hp", "value": -50}]},
+	# 合う遺伝子を育てるほど強くなるもの
+	{"name": "風読み", "archetype": "ranger", "gene": "move_speed", "effects": [
+		{"type": "per", "from": "move_speed", "unit": 12, "stat": "attack", "value": 1},
+		{"type": "flat", "stat": "hp", "value": -25}]},
+	{"name": "尽きぬ泉", "archetype": "warrior", "gene": "hp_regen", "effects": [
+		{"type": "per", "from": "hp_regen", "unit": 8, "stat": "attack", "value": 1},
+		{"type": "flat", "stat": "move_speed", "value": -20}]},
+	{"name": "血の契り", "archetype": "assassin", "gene": "life_steal", "effects": [
+		{"type": "flat", "stat": "life_steal", "value": 15},
+		{"type": "flat", "stat": "hp", "value": -30}]},
 	# ここから下は数値ではなくルールを変えるもの（PoE2の Resolute Technique・Iron Reflexes に倣う）
 	{"name": "確実な一撃", "archetype": "warrior", "gene": "attack", "effects": [
 		{"type": "override", "stat": "crit_chance", "value": 0},
@@ -179,13 +193,15 @@ func _assign_genes(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 
 func _assign_kinds(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 	var leaves: Array[SkillNode] = []
+	var named := Notables.ALL.duplicate()
+	_shuffle(named, rng)
 	for node in tree.nodes:
 		if node.kind == "root":
 			continue
 		if tree.children_of(node.id).is_empty():
 			leaves.append(node)
 		elif node.depth >= 2 and rng.randf() < notable_chance_on_path:
-			_make_notable(node, rng)
+			_make_notable(node, named, rng)
 		else:
 			_make_small(node, rng)
 
@@ -200,7 +216,7 @@ func _assign_kinds(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 		if i < count:
 			_make_keystone(leaves[i], _take_keystone(keystones, leaves[i]))
 		elif rng.randf() < notable_chance_at_leaf:
-			_make_notable(leaves[i], rng)
+			_make_notable(leaves[i], named, rng)
 		else:
 			_make_small(leaves[i], rng)
 
@@ -281,8 +297,16 @@ func _make_small(node: SkillNode, rng: RandomNumberGenerator) -> void:
 	_express_genes(node, FLAT_RANGE, SMALL_PURE_SCALE, SMALL_HYBRID_SCALE, rng)
 
 
-func _make_notable(node: SkillNode, rng: RandomNumberGenerator) -> void:
+## named はまだ使っていない名前付きノータブル。遺伝子に合うものがあれば、そこから取り出して使う。
+func _make_notable(node: SkillNode, named: Array, rng: RandomNumberGenerator) -> void:
 	node.kind = "notable"
+	if rng.randf() < named_notable_chance:
+		for i in named.size():
+			if node.genes.has(named[i]["gene"]):
+				var template: Dictionary = named.pop_at(i)
+				node.name = template["name"]
+				node.effects.assign(template["effects"].duplicate(true))
+				return
 	_express_genes(node, NOTABLE_FLAT_RANGE, NOTABLE_PURE_SCALE, 1.0, rng)
 
 
