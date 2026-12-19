@@ -85,7 +85,7 @@ func test_装備のようなツリーの外の効果もステータスに含め�
 	allocation.extra_sources = [{"label": "短弓", "effects": [{"type": "flat", "stat": "attack", "value": 4}]}]
 
 	assert_eq(allocation.stats()["attack"], 14.0)
-	# ステージに渡す効果にも含める
+	# ウェーブに渡す効果にも含める
 	assert_true(allocation.all_effects().has({"type": "flat", "stat": "attack", "value": 4}))
 
 

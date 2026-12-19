@@ -1,6 +1,6 @@
 class_name Equipment
 extends RefCounted
-## 装備欄: 武器・防具・指輪×2。装備したアイテムの効果は、スキルツリーの効果に足してステージに渡す。
+## 装備欄: 武器・防具・指輪×2。装備したアイテムの効果は、スキルツリーの効果に足してウェーブに渡す。
 
 const SLOTS: Array[String] = ["weapon", "armor", "ring1", "ring2"]
 const SLOT_LABELS := {"weapon": "武器", "armor": "防具", "ring1": "指輪", "ring2": "指輪"}

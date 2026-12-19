@@ -79,8 +79,8 @@ func test_取り出すとマスが空く():
 	assert_true(inventory.add(_item(Vector2i(2, 2))))
 
 
-func test_既定の大きさはPoEと同じ12かける5():
+func test_既定の大きさは画面の右の列に収まる8かける8():
 	var inventory := Inventory.new()
 
-	assert_eq(inventory.columns, 12)
-	assert_eq(inventory.rows, 5)
+	assert_eq(inventory.columns, 8)
+	assert_eq(inventory.rows, 8)

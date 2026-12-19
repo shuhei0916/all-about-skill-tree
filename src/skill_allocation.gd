@@ -54,7 +54,7 @@ func stats() -> Dictionary:
 	return Stats.calculate(all_effects())
 
 
-## アンロック済みノードの効果と、ツリーの外の効果。ステージにはこれを渡す。
+## アンロック済みノードの効果と、ツリーの外の効果。ウェーブにはこれを渡す。
 func all_effects() -> Array:
 	var effects := unlocked_effects()
 	for source in extra_sources:

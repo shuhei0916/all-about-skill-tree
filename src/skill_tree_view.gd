@@ -2,6 +2,7 @@ class_name SkillTreeView
 extends Control
 ## スキルツリーを描画し、クリックでノードをアンロックする。
 ## ツリーは表示領域に収まるよう、中心を原点として拡大縮小して描く。
+## マウスホイールでさらに拡大でき、拡大中は何もない所の左ドラッグか、右・中ボタンのドラッグで動かせる。
 
 signal node_unlocked(node: SkillNode)
 signal node_hovered(node: SkillNode)
@@ -17,6 +18,10 @@ const RADIUS_BY_KIND := {
 }
 ## 表示領域の短辺に対して、ツリーの半径が占める割合
 const FIT_RATIO := 0.45
+## ツリー全体が収まる大きさを1としたときの、拡大の上限
+const MAX_ZOOM := 4.0
+## ホイール1目盛りで拡大する倍率
+const ZOOM_STEP := 1.15
 
 const COLOR_UNLOCKED := Color("f2c14e")
 const COLOR_AVAILABLE := Color("4ee06a")
@@ -48,19 +53,33 @@ var tree: SkillTree
 var allocation: SkillAllocation
 ## F3 で切り替えるデバッグ表示（見えない親と、全員の遺伝子）
 var debug_visible := false
+## 拡大の倍率。1 でツリー全体が収まる
+var zoom := 1.0
+## 拡大中に、ツリーの中心を表示領域の中央からずらした量（画面上）
+var _pan := Vector2.ZERO
+## ドラッグで表示位置を動かしている途中か
+var _panning := false
 var _hovered: SkillNode
 var _time := 0.0
+
+
+func _init() -> void:
+	# 拡大したツリーが左右の欄にはみ出さないようにする
+	clip_contents = true
 
 
 func set_tree(p_tree: SkillTree, p_allocation: SkillAllocation) -> void:
 	tree = p_tree
 	allocation = p_allocation
 	_hovered = null
+	zoom = 1.0
+	_pan = Vector2.ZERO
+	_panning = false
 	queue_redraw()
 
 
 func to_screen(world_pos: Vector2) -> Vector2:
-	return size / 2.0 + world_pos * _view_scale()
+	return size / 2.0 + _pan + world_pos * _view_scale()
 
 
 func node_at(screen_pos: Vector2) -> SkillNode:
@@ -76,11 +95,30 @@ func _view_scale() -> float:
 	var max_radius := 1.0
 	for node in tree.nodes:
 		max_radius = maxf(max_radius, node.position.length())
-	return minf(size.x, size.y) * FIT_RATIO / max_radius
+	return _fit_radius() * zoom / max_radius
+
+
+## 拡大していないときの、画面上のツリーの半径
+func _fit_radius() -> float:
+	return minf(size.x, size.y) * FIT_RATIO
+
+
+## cursor の下にあるものを動かさずに、倍率を factor 倍にする。
+func _zoom_at(cursor: Vector2, factor: float) -> void:
+	var before := zoom
+	zoom = clampf(zoom * factor, 1.0, MAX_ZOOM)
+	var from_center := cursor - size / 2.0
+	_move_to(from_center + (_pan - from_center) * zoom / before)
+
+
+## ツリーの中心を pan だけずらす。ツリーの端が、拡大していないときの端より内側に来ない範囲に収める。
+func _move_to(pan: Vector2) -> void:
+	_pan = pan.limit_length(_fit_radius() * (zoom - 1.0))
+	queue_redraw()
 
 
 func _radius_of(node: SkillNode) -> float:
-	return RADIUS_BY_KIND[node.kind]
+	return RADIUS_BY_KIND[node.kind] * zoom
 
 
 ## 系統の名前を出す位置（ツリーの座標）。ルート直下の枝の系統ごとに1つ、その系統の枝のノードの平均の方向に出す。
@@ -120,7 +158,7 @@ func _draw() -> void:
 		if node.parent_id == -1:
 			continue
 		var color := COLOR_EDGE_UNLOCKED if allocation.is_unlocked(node.id) else _tinted(COLOR_EDGE_LOCKED, node)
-		draw_line(to_screen(tree.get_node(node.parent_id).position), to_screen(node.position), color, 3.0, true)
+		draw_line(to_screen(tree.get_node(node.parent_id).position), to_screen(node.position), color, 3.0 * zoom, true)
 	for node in tree.nodes:
 		var center := to_screen(node.position)
 		if is_highlighted(node):
@@ -132,39 +170,37 @@ func _draw() -> void:
 		_draw_family()
 
 
-## 見えない親を描く画面上の位置。相手のノードの、中心から見て横の隣に出す。
+## 見えない親（ノードの相手）を描く画面上の位置。相手のノードの、中心から見て横の隣に出す。
 ## 遺伝子のアイコンは、相手は下、見えない親は上に並べるので、隠さないよう上側を選ぶ。
 func partner_position(node: SkillNode) -> Vector2:
 	var side := node.position.normalized().orthogonal()
 	if side.y > 0.0:
 		side = -side
-	return to_screen(node.position) + side * (_radius_of(node) + PARTNER_GAP + PARTNER_RADIUS)
+	return to_screen(node.position) + side * (_radius_of(node) + (PARTNER_GAP + PARTNER_RADIUS) * zoom)
 
 
-## 見えない親と子をつなぐ線、見えない親の印、全員の遺伝子のアイコンを描く。
+## 見えない親の印と相手をつなぐ線、全員の遺伝子のアイコンを描く。子とは線でつながない（線が増えて読めなくなるため）。
 func _draw_family() -> void:
 	for node in tree.nodes:
 		if node.partner_genes.is_empty():
 			continue
-		var partner := partner_position(node)
-		draw_line(to_screen(node.position), partner, COLOR_PARTNER, 2.0, true)
-		for child in tree.children_of(node.id):
-			draw_line(partner, to_screen(child.position), Color(COLOR_PARTNER, 0.45), 1.5, true)
+		draw_line(to_screen(node.position), partner_position(node), COLOR_PARTNER, 2.0 * zoom, true)
 	for node in tree.nodes:
 		_draw_genes(node.genes, to_screen(node.position), _radius_of(node) + 1.0)
 		if not node.partner_genes.is_empty():
 			var partner := partner_position(node)
-			draw_circle(partner, PARTNER_RADIUS, COLOR_PARTNER)
-			_draw_genes(node.partner_genes, partner, -PARTNER_RADIUS - 1.0 - GENE_ICON_SIZE)
+			draw_circle(partner, PARTNER_RADIUS * zoom, COLOR_PARTNER)
+			_draw_genes(node.partner_genes, partner, -(PARTNER_RADIUS + GENE_ICON_SIZE) * zoom - 1.0)
 	draw_string(get_theme_default_font(), Vector2(8, size.y - 8),
-		"デバッグ（F3）　ピンク：見えない親　アイコン：遺伝子（左が見えている親、右が見えない親から）",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COLOR_PARTNER)
+		"F3　ピンク：見えない親　アイコン：遺伝子（左は見える親、右は見えない親から）",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_PARTNER)
 
 
 ## 遺伝子のアイコンを2つ、center から縦に top だけずらした高さに並べる。
 func _draw_genes(genes: Array[String], center: Vector2, top: float) -> void:
+	var icon_size := GENE_ICON_SIZE * zoom
 	for i in genes.size():
-		var rect := Rect2(center + Vector2((i - 1) * GENE_ICON_SIZE, top), Vector2.ONE * GENE_ICON_SIZE)
+		var rect := Rect2(center + Vector2((i - 1) * icon_size, top), Vector2.ONE * icon_size)
 		draw_rect(rect, Color(0, 0, 0, 0.6))
 		draw_texture_rect(load(Stats.icon_path(genes[i])), rect, false)
 
@@ -204,19 +240,20 @@ func _draw_archetype_glow() -> void:
 				continue
 			var color: Color = Archetype.COLORS[node.archetype]
 			color.a = layer[1]
-			draw_circle(to_screen(node.position), layer[0], color)
+			draw_circle(to_screen(node.position), layer[0] * zoom, color)
 
 
 func _draw_archetype_labels() -> void:
 	var font := get_theme_default_font()
+	var font_size := roundi(LABEL_FONT_SIZE * zoom)
 	for label in archetype_labels():
 		var text: String = Archetype.LABELS[label["archetype"]]
 		var color: Color = Archetype.COLORS[label["archetype"]]
 		color.a = LABEL_ALPHA
-		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE).x
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var center := to_screen(label["position"])
-		draw_string(font, center + Vector2(-width / 2.0, LABEL_FONT_SIZE / 3.0), text,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE, color)
+		draw_string(font, center + Vector2(-width / 2.0, font_size / 3.0), text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -225,20 +262,31 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
 		debug_visible = not debug_visible
 		queue_redraw()
+		# 遺伝子の有無が変わるので、出ている説明を出し直してもらう
+		if _hovered != null:
+			node_hovered.emit(_hovered)
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
 
 
 func _gui_input(event: InputEvent) -> void:
+	if tree == null:
+		return
 	if event is InputEventMouseMotion:
-		var hovered := node_at(event.position)
-		if hovered != _hovered:
-			_hovered = hovered
-			node_hovered.emit(hovered)
-			queue_redraw()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if _panning:
+			_move_to(_pan + event.relative)
+		_set_hovered(node_at(event.position))
+	elif event is InputEventMouseButton and not event.pressed:
+		_panning = false
+	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom_at(event.position, ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP)
+		_set_hovered(node_at(event.position))
+	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		_panning = true
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var clicked := node_at(event.position)
 		if clicked == null:
+			_panning = true
 			return
 		var reason := allocation.unlock_error(clicked.id)
 		if reason != "":
@@ -246,6 +294,13 @@ func _gui_input(event: InputEvent) -> void:
 		elif allocation.unlock(clicked.id):
 			node_unlocked.emit(clicked)
 			queue_redraw()
+
+
+func _set_hovered(node: SkillNode) -> void:
+	if node != _hovered:
+		_hovered = node
+		node_hovered.emit(node)
+		queue_redraw()
 
 
 ## 取得可能なノードがあるあいだは、光の輪を脈打たせるために描き直し続ける
@@ -258,4 +313,6 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
-		queue_redraw()
+		_move_to(_pan)
+	elif what == NOTIFICATION_MOUSE_EXIT:
+		_set_hovered(null)

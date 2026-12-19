@@ -1,14 +1,17 @@
 class_name RouteBar
 extends Control
-## 画面上部に、ラン（StageRoute）のステージのアイコンを並べて描く。guildrun のルート表示に倣う。
-## 戦闘は交差した剣、最後のステージは王冠で表し、今のステージは色を変えて上に ▼ を付ける。
-## time_left が0以上なら、パネルの下に残り時間を大きな数字で出す（ステージ画面用）。
+## 画面上部に、ラン（StageRoute）のウェーブのアイコンを並べて描く。guildrun のルート表示に倣う。
+## 戦闘は交差した剣、最後のウェーブは王冠で表し、今のウェーブは色を変えて上に ▼ を付ける。
+## time_left が0以上なら、パネルの下に残り時間を大きな数字で出す（ウェーブ画面用）。
 
 const PANEL_HEIGHT := 44.0
+## アイコンの間隔。画面の幅が足りなければ詰める
 const ICON_SPACING := 46.0
+## 台形のパネルの、左右の斜めの部分の幅
+const SLANT := 28.0
 const ICON_SIZE := 10.0
 ## 左端に「3 / 10」を書く分の幅
-const LABEL_WIDTH := 64.0
+const LABEL_WIDTH := 78.0
 const TIMER_FONT_SIZE := 44
 const COLOR_PANEL := Color("14151a")
 const COLOR_BORDER := Color("8a7a4a")
@@ -17,7 +20,7 @@ const COLOR_CURRENT := Color("8fd694")
 const COLOR_UPCOMING := Color("a3a7b3")
 const COLOR_TEXT := Color("e8e2cf")
 
-## 今のステージの番号
+## 今のウェーブの番号
 var current := 1:
 	set(value):
 		current = value
@@ -36,8 +39,9 @@ func _init() -> void:
 
 func _draw() -> void:
 	var entries := StageRoute.entries(current)
-	var icons_width := ICON_SPACING * (entries.size() - 1)
-	var width := LABEL_WIDTH + icons_width + 48.0
+	var gaps := maxi(entries.size() - 1, 1)
+	var spacing := minf(ICON_SPACING, (size.x - 2.0 * SLANT - LABEL_WIDTH - 48.0) / gaps)
+	var width := LABEL_WIDTH + spacing * gaps + 48.0
 	var left := (size.x - width) / 2.0
 	_draw_panel(left, width)
 
@@ -49,7 +53,7 @@ func _draw() -> void:
 	var y := PANEL_HEIGHT / 2.0 + 2.0
 	for i in entries.size():
 		var entry: Dictionary = entries[i]
-		var center := Vector2(first_x + ICON_SPACING * i, y)
+		var center := Vector2(first_x + spacing * i, y)
 		var color: Color = {"cleared": COLOR_CLEARED, "current": COLOR_CURRENT, "upcoming": COLOR_UPCOMING}[entry["state"]]
 		if entry["final"]:
 			_draw_crown(center, color)
@@ -59,7 +63,7 @@ func _draw() -> void:
 			var tip := center + Vector2(0, -ICON_SIZE - 4.0)
 			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-5, -6), tip + Vector2(5, -6)]), COLOR_CURRENT)
 		if i < entries.size() - 1:
-			draw_circle(center + Vector2(ICON_SPACING / 2.0, 0), 1.5, COLOR_CLEARED)
+			draw_circle(center + Vector2(spacing / 2.0, 0), 1.5, COLOR_CLEARED)
 
 	if time_left >= 0.0:
 		_draw_timer(font)
@@ -67,9 +71,8 @@ func _draw() -> void:
 
 ## 上辺が画面の端に付いた台形のパネル。
 func _draw_panel(left: float, width: float) -> void:
-	var slant := 28.0
 	var points := PackedVector2Array([
-		Vector2(left - slant, 0), Vector2(left + width + slant, 0),
+		Vector2(left - SLANT, 0), Vector2(left + width + SLANT, 0),
 		Vector2(left + width, PANEL_HEIGHT), Vector2(left, PANEL_HEIGHT)])
 	draw_colored_polygon(points, COLOR_PANEL)
 	draw_polyline(PackedVector2Array([points[0], points[3], points[2], points[1]]), COLOR_BORDER, 2.0)

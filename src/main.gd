@@ -1,8 +1,8 @@
 extends Control
-## ゲームの進行と画面の切り替え。ステージ（戦闘）から始まり、ステージの合間にツリー画面でノードを取得する。
-## ツリー画面は Brotato のショップ画面に倣い、左上に結果の見出し、右にステータス、右下に次のステージへ進むボタンを置く。
+## ゲームの進行と画面の切り替え。ウェーブ（戦闘）から始まり、ウェーブの合間にツリー画面でノードを取得する。
+## ツリー画面には、左にステータス、中央に結果の見出しとスキルツリー、右に装備とインベントリ、右下に次のウェーブへ進むボタンを置く。
+## 装備し忘れないよう、切り替えずにすべて1画面で見せる。
 ## シードの入力・ツリーの保存と読み込みは開発用なので、一時停止メニュー（Esc）に置く。
-## ツリー画面の左側は、タブ（または T / I キー）でスキルツリーとインベントリを切り替える。
 
 const TREES_DIR := "user://trees"
 
@@ -10,10 +10,10 @@ var _generator := SkillTreeGenerator.new()
 var _serializer := SkillTreeSerializer.new()
 var _allocation: SkillAllocation
 var _level: PlayerLevel
-## 次に挑むステージ
+## 次に挑むウェーブ
 var _stage_number := 1
 var _route_bar: RouteBar
-## ステージで拾ったアイテムと装備。ランをやり直すと空に戻る
+## ウェーブで拾ったアイテムと装備。ランをやり直すと空に戻る
 var _inventory := Inventory.new()
 var _equipment := Equipment.new()
 
@@ -22,12 +22,9 @@ var _stage_view: StageView
 var _start_button: Button
 var _pause_menu: Control
 var _view: SkillTreeView
-var _inventory_page: Control
 var _inventory_view: InventoryView
-var _tree_tab: Button
-var _inventory_tab: Button
 var _seed_edit: LineEdit
-## ツリー画面の左上の見出し（「ステージ 3 クリア！」など）と、その下の一言
+## ツリー画面の中央の上の見出し（「ウェーブ 3 クリア！」など）と、その下の一言
 var _title_label: Label
 var _level_label: Label
 var _points_label: Label
@@ -50,11 +47,11 @@ var _open_dialog: FileDialog
 
 
 func _ready() -> void:
-	# 一時停止中も Esc を受け取れるようにする。ステージだけは一時停止で止まる
+	# 一時停止中も Esc を受け取れるようにする。ウェーブだけは一時停止で止まる
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	_randomize_seed()
-	# ゲームはツリー画面ではなく、ステージ1の戦闘から始める
+	# ゲームはツリー画面ではなく、ウェーブ1の戦闘から始める
 	_start_stage()
 
 
@@ -72,38 +69,27 @@ func _build_ui() -> void:
 	add_child(layout)
 	_tree_screen = layout
 
-	# 左側は、上にラン（ルート）、その下にツリーを置く
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 0)
-	layout.add_child(left)
-	_route_bar = RouteBar.new()
-	left.add_child(_route_bar)
+	layout.add_theme_constant_override("separation", 0)
+	layout.add_child(_make_status_column())
 
-	var header := MarginContainer.new()
-	header.add_theme_constant_override("margin_left", 24)
-	left.add_child(header)
-	var header_lines := VBoxContainer.new()
-	header.add_child(header_lines)
+	# 中央は、上にラン（ルート）と結果、その下にツリーを置く
+	var center := VBoxContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.add_theme_constant_override("separation", 0)
+	layout.add_child(center)
+	_route_bar = RouteBar.new()
+	center.add_child(_route_bar)
+
 	_title_label = _make_label("")
 	_title_label.add_theme_font_size_override("font_size", 28)
-	header_lines.add_child(_title_label)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(_title_label)
 	_message_label = _make_label("")
 	_message_label.add_theme_color_override("font_color", Color("b8bcc8"))
-	header_lines.add_child(_message_label)
-
-	var tabs := HBoxContainer.new()
-	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	var tab_group := ButtonGroup.new()
-	_tree_tab = _make_button("スキルツリー（T）", func(): _show_page(false))
-	_inventory_tab = _make_button("", func(): _show_page(true))
-	for tab in [_tree_tab, _inventory_tab]:
-		tab.toggle_mode = true
-		tab.button_group = tab_group
-		tab.custom_minimum_size.x = 200
-		tabs.add_child(tab)
-	_tree_tab.button_pressed = true
-	left.add_child(tabs)
+	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 長い文で中央の列が広がって、左右の欄を押し出さないよう折り返す
+	_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	center.add_child(_message_label)
 
 	_view = SkillTreeView.new()
 	_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -113,26 +99,15 @@ func _build_ui() -> void:
 	_view.unlock_failed.connect(_on_unlock_failed)
 	_view.gui_input.connect(_on_view_gui_input.bind(_view))
 	_view.mouse_exited.connect(func(): _hide_tooltip())
-	left.add_child(_view)
+	center.add_child(_view)
 
-	_inventory_page = CenterContainer.new()
-	_inventory_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_inventory_page.hide()
-	left.add_child(_inventory_page)
-	_inventory_view = InventoryView.new()
-	_inventory_view.item_hovered.connect(_on_item_hovered)
-	_inventory_view.equipment_changed.connect(_on_equipment_changed)
-	_inventory_view.gui_input.connect(_on_view_gui_input.bind(_inventory_view))
-	_inventory_view.mouse_exited.connect(func(): _hide_tooltip())
-	_inventory_page.add_child(_inventory_view)
-
-	var hint := _make_label("ノードにカーソルを合わせると効果を表示　緑のノードをクリックで取得　T / I で切り替え　Esc でメニュー")
+	var hint := _make_label("緑のノードをクリックで取得　ホイールで拡縮　ドラッグで移動　Esc でメニュー")
 	hint.add_theme_color_override("font_color", Color("6f7483"))
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	left.add_child(hint)
+	center.add_child(hint)
 
-	layout.add_child(_make_side_panel())
+	layout.add_child(_make_inventory_column())
 
 	_save_dialog = _make_file_dialog(FileDialog.FILE_MODE_SAVE_FILE)
 	_save_dialog.file_selected.connect(_save_tree)
@@ -164,25 +139,34 @@ func _build_ui() -> void:
 	_floating_message.top_level = true
 
 
-## 右の列: 「ステータス」の枠（レベル・スキルポイント・ステータスの表）と、右下の次のステージへ進むボタン。
-func _make_side_panel() -> Control:
+## 左右の列の外枠。中身は縦に並べる。
+func _make_column(content: Array[Control]) -> Control:
 	var margin := MarginContainer.new()
-	margin.custom_minimum_size.x = 300
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
+	for control in content:
+		column.add_child(control)
+	return margin
 
+
+## 列の高さいっぱいに広がる、暗い色の枠。
+func _make_frame() -> PanelContainer:
 	var frame := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("14151a")
 	style.set_corner_radius_all(6)
-	style.set_content_margin_all(14)
+	style.set_content_margin_all(12)
 	frame.add_theme_stylebox_override("panel", style)
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(frame)
+	return frame
 
+
+## 左の列: レベル・スキルポイント・ステータスの表。
+func _make_status_column() -> Control:
+	var frame := _make_frame()
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 6)
 	frame.add_child(lines)
@@ -201,12 +185,26 @@ func _make_side_panel() -> Control:
 		for control: Control in _stat_panel.row_controls(stat):
 			control.gui_input.connect(_on_view_gui_input.bind(control))
 	lines.add_child(_stat_panel)
+	var column := _make_column([frame])
+	column.custom_minimum_size.x = 276
+	return column
+
+
+## 右の列: 装備とインベントリ、その下に次のウェーブへ進むボタン。
+func _make_inventory_column() -> Control:
+	var frame := _make_frame()
+	_inventory_view = InventoryView.new()
+	_inventory_view.item_hovered.connect(_on_item_hovered)
+	_inventory_view.equipment_changed.connect(_on_equipment_changed)
+	_inventory_view.gui_input.connect(_on_view_gui_input.bind(_inventory_view))
+	_inventory_view.mouse_exited.connect(func(): _hide_tooltip())
+	_inventory_view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	frame.add_child(_inventory_view)
 
 	_start_button = _make_button("", _start_stage)
 	_start_button.custom_minimum_size.y = 56
 	_start_button.add_theme_font_size_override("font_size", 24)
-	column.add_child(_start_button)
-	return margin
+	return _make_column([frame, _start_button])
 
 
 func _make_pause_menu() -> Control:
@@ -273,18 +271,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.keycode == KEY_ESCAPE:
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
-	elif _tree_screen.visible and not _pause_menu.visible and (event.keycode == KEY_I or event.keycode == KEY_T):
-		_show_page(event.keycode == KEY_I)
-		get_viewport().set_input_as_handled()
-
-
-## ツリー画面の左側を、インベントリ（inventory が true）かスキルツリーにする。
-func _show_page(inventory: bool) -> void:
-	_hide_tooltip()
-	_view.visible = not inventory
-	_inventory_page.visible = inventory
-	_inventory_tab.set_pressed_no_signal(inventory)
-	_tree_tab.set_pressed_no_signal(not inventory)
 
 
 func _toggle_pause() -> void:
@@ -327,7 +313,7 @@ func _generate() -> void:
 	_show_tree(_generator.generate(_seed_from_text(_seed_edit.text)))
 
 
-## ステージ1からやり直す。表示中のツリーはそのまま使う。
+## ウェーブ1からやり直す。表示中のツリーはそのまま使う。
 func _reset() -> void:
 	_show_tree(_allocation.tree)
 
@@ -379,18 +365,18 @@ func _start_stage() -> void:
 
 
 func _on_stage_finished(stage: Stage) -> void:
-	# 決着の演出（敵が消えて「ステージクリア！」が出る）は StageView が済ませてから finished を出す
+	# 決着の演出（敵が消えて「ウェーブクリア！」が出る）は StageView が済ませてから finished を出す
 	_show_tree_screen()
 	if stage.state == Stage.State.CLEARED:
 		if StageRoute.is_last(stage.number):
 			_reset()
 			_title_label.text = "ラン完走！"
-			_message_label.text = "全%dステージをクリア。ステージ1からやり直します（ツリーの形はそのまま）" % StageRoute.LENGTH
+			_message_label.text = "全%dウェーブをクリア。ウェーブ1からやり直します（ツリーの形はそのまま）" % StageRoute.LENGTH
 			return
 		var gained := _level.add_exp(stage.exp)
 		_allocation.points += gained
 		_stage_number += 1
-		_title_label.text = "ステージ %d クリア！" % stage.number
+		_title_label.text = "ウェーブ %d クリア！" % stage.number
 		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　アイテム +%d" % [stage.kills, stage.exp, gained, stage.loot.size()]
 		var discarded := _store_loot(stage.loot)
 		if discarded > 0:
@@ -399,8 +385,8 @@ func _on_stage_finished(stage: Stage) -> void:
 	else:
 		var reached := stage.number
 		_reset()
-		_title_label.text = "ステージ %d で力尽きた" % reached
-		_message_label.text = "ステージ1からやり直します（ツリーの形はそのまま）"
+		_title_label.text = "ウェーブ %d で力尽きた" % reached
+		_message_label.text = "ウェーブ1からやり直します（ツリーの形はそのまま）"
 
 
 ## 拾ったアイテムをインベントリに入れ、入りきらなかった数を返す。
@@ -418,14 +404,13 @@ func _refresh_status() -> void:
 	_points_label.text = "スキルポイント %d" % _allocation.points
 	# 振れるポイントが残っていれば目立たせる
 	_points_label.add_theme_color_override("font_color", Color("f2c14e") if _allocation.points > 0 else Color("b8bcc8"))
-	_start_button.text = "GO（ステージ %d / %d）" % [_stage_number, StageRoute.LENGTH]
+	_start_button.text = "GO（ウェーブ %d / %d）" % [_stage_number, StageRoute.LENGTH]
 	_route_bar.current = _stage_number
 	_stat_panel.show_stats(_allocation.stats())
-	_inventory_tab.text = "インベントリ（I）%d個" % _inventory.items.size()
 
 
 func _on_node_hovered(node: SkillNode) -> void:
-	_tooltip.show_node(node, _allocation)
+	_tooltip.show_node(node, _allocation, _view.debug_visible)
 	_move_tooltip()
 
 

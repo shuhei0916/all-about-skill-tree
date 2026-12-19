@@ -10,7 +10,7 @@ var items: Array[Item] = []
 var _positions := {}
 
 
-func _init(p_columns := 12, p_rows := 5) -> void:
+func _init(p_columns := 8, p_rows := 8) -> void:
 	columns = p_columns
 	rows = p_rows
 

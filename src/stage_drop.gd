@@ -1,6 +1,6 @@
 class_name StageDrop
 extends RefCounted
-## ステージの地面に落ちているアイテム。
+## ウェーブの地面に落ちているアイテム。
 
 var position: Vector2
 var item: Item

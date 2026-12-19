@@ -47,13 +47,13 @@ func _init() -> void:
 	hide()
 
 
-## node の説明を表示する。node が null なら隠れる。
-func show_node(node: SkillNode, allocation: SkillAllocation) -> void:
+## node の説明を表示する。node が null なら隠れる。show_genes は遺伝子も書くか（F3 のデバッグ表示用）。
+func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false) -> void:
 	if node == null:
 		hide()
 		return
 	_style.border_color = BORDER_COLOR
-	_show_text(_describe(node, allocation))
+	_show_text(_describe(node, allocation, show_genes))
 
 
 ## item の説明を表示する。枠はレアリティの色にする。
@@ -123,7 +123,7 @@ static func place_beside(main: Rect2, sizes: Array, bounds: Rect2) -> Array[Vect
 	return positions
 
 
-func _describe(node: SkillNode, allocation: SkillAllocation) -> String:
+func _describe(node: SkillNode, allocation: SkillAllocation, show_genes: bool) -> String:
 	if node.kind == "root":
 		return "スタート地点"
 	# 名前のないノードは、種類名を出さずに効果から始める
@@ -131,7 +131,7 @@ func _describe(node: SkillNode, allocation: SkillAllocation) -> String:
 	if node.name != "":
 		lines.append("【%s】" % node.name)
 	lines.append_array(_effect_lines(node.effects))
-	if not node.genes.is_empty():
+	if show_genes and not node.genes.is_empty():
 		lines.append("[color=#8a90a0]遺伝子：%s%s[/color]" % ["・".join(node.genes.map(func(g): return Stats.LABELS[g])),
 			"（純系）" if Genetics.is_pure(node.genes) else ""])
 	if allocation.is_unlocked(node.id):

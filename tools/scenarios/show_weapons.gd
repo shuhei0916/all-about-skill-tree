@@ -15,4 +15,3 @@ func run(scene: Node) -> void:
 		stage.loot.append(item)
 		print("[scenario] %s: %s" % [item.base_name, Stats.describe(item.effects()).replace("\n", " / ")])
 	await scene._on_stage_finished(stage)
-	scene._show_page(true)

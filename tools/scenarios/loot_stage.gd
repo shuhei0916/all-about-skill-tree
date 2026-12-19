@@ -1,5 +1,5 @@
 extends RefCounted
-## 環境変数 STAGE（既定 5）のステージを、COUNT 個（既定 6）のアイテムを拾ってクリアした状態にし、インベントリを開く。
+## 環境変数 STAGE（既定 5）のウェーブを、COUNT 個（既定 6）のアイテムを拾ってクリアした状態にする。
 ## EQUIP=1 なら、インベントリの最初のアイテムをクリックして装備し、ステータスの変化を出力する。
 ## SHIFT=1 なら（HOVER と一緒に使う）、最後に HOVER のアイテムへ合わせ直して Shift を押し、装備中のアイテムとの比較を出す。
 ## 乱数のシードは SEED（既定 1）。
@@ -17,9 +17,8 @@ func run(scene: Node) -> void:
 	for i in count:
 		stage.loot.append(ItemGenerator.generate(rng, number, ["normal", "magic", "rare"][i % 3]))
 	await scene._on_stage_finished(stage)
-	scene._show_page(true)
 	print("[scenario] メッセージ: %s" % scene._message_label.text)
-	print("[scenario] タブ: %s" % scene._inventory_tab.text)
+	print("[scenario] インベントリ: %d個" % scene._inventory.items.size())
 	for item in scene._inventory.items:
 		print("[scenario] %s（%s）at %s: %s" % [item.display_name(), item.base_name, scene._inventory.position_of(item),
 			Stats.describe(item.effects()).replace("\n", " / ")])
@@ -44,7 +43,7 @@ func run(scene: Node) -> void:
 			if roundi(before[stat]) != roundi(after[stat]):
 				print("[scenario]   %s %s → %s" % [Stats.LABELS[stat], before[stat], after[stat]])
 		print("[scenario] ステータス欄の攻撃力: %s" % scene._stat_panel._value_labels["attack"].text)
-		print("[scenario] 次のステージに渡す効果の数: %d" % scene._allocation.all_effects().size())
+		print("[scenario] 次のウェーブに渡す効果の数: %d" % scene._allocation.all_effects().size())
 	if OS.has_environment("HOVER"):
 		# HOVER=x,y のマスのアイテムにカーソルを合わせたときの説明を出す（スクショ用）
 		var parts := OS.get_environment("HOVER").split(",")

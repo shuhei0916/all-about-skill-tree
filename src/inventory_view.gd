@@ -1,6 +1,6 @@
 class_name InventoryView
 extends Control
-## 装備欄（武器・防具・指輪×2）とインベントリのマス目を描く。PoE のインベントリ画面に倣う。
+## 装備欄（武器・防具・指輪×2）を上に、インベントリのマス目を下に描く。PoE のインベントリ画面に倣う。
 ## アイテムはドラッグ＆ドロップで、マス目の中で動かす・装備欄に入れる・装備欄から外すことができる。
 ## 動かさずに離したとき（クリック）は、インベントリのアイテムなら装備し、装備中のアイテムなら外す。
 
@@ -8,12 +8,12 @@ signal item_hovered(item: Item)
 ## 装備かインベントリの中身が変わった
 signal equipment_changed
 
-## 1マスの大きさ。ツリー画面の左側（基準の横幅 1152 からステータス欄を除いた幅）に収まるようにする
-const CELL := 46.0
+## 1マスの大きさ。基準の画面（1152×648）の右の列に、装備欄・マス目・次へ進むボタンが縦に収まるようにする
+const CELL := 36.0
 ## 装備欄どうしの間
 const SLOT_GAP := 8.0
-## 装備欄とマス目の間
-const GAP := 28.0
+## 装備欄とマス目の見出しの間
+const GAP := 6.0
 ## 「装備」「インベントリ」の見出しの高さ
 const HEADER := 30.0
 ## これより動かしたらクリックではなくドラッグとみなす（ピクセル）
@@ -41,7 +41,7 @@ var _cursor := Vector2.ZERO
 
 
 func _init() -> void:
-	_update_minimum_size(12, 5)
+	_update_minimum_size(8, 8)
 
 
 func show_items(p_inventory: Inventory, p_equipment: Equipment) -> void:
@@ -54,15 +54,16 @@ func show_items(p_inventory: Inventory, p_equipment: Equipment) -> void:
 
 
 func _update_minimum_size(columns: int, rows: int) -> void:
-	custom_minimum_size = Vector2(_grid_origin().x + columns * CELL, HEADER + maxf(rows * CELL, 4 * CELL + SLOT_GAP))
+	custom_minimum_size = Vector2(columns * CELL, _grid_origin().y + rows * CELL)
 
 
-## 装備欄の位置。左に武器（2×4）、その右に防具（2×3）、防具の下に指輪を2つ並べる。
+## 装備欄の位置。マス目の幅の中央に寄せて、左に武器（2×4）、その右に防具（2×3）、防具の下に指輪を2つ並べる。
 func slot_rect(slot: String) -> Rect2:
-	var right_x := 2 * CELL + SLOT_GAP
+	var left_x := (custom_minimum_size.x - 4 * CELL - 2 * SLOT_GAP) / 2.0
+	var right_x := left_x + 2 * CELL + SLOT_GAP
 	match slot:
 		"weapon":
-			return Rect2(Vector2(0, HEADER), Vector2(2, 4) * CELL)
+			return Rect2(Vector2(left_x, HEADER), Vector2(2, 4) * CELL)
 		"armor":
 			return Rect2(Vector2(right_x, HEADER), Vector2(2 * CELL + SLOT_GAP, 3 * CELL))
 		"ring1":
@@ -73,7 +74,7 @@ func slot_rect(slot: String) -> Rect2:
 
 
 func _grid_origin() -> Vector2:
-	return Vector2(4 * CELL + 2 * SLOT_GAP + GAP, HEADER)
+	return Vector2(0, HEADER + 4 * CELL + SLOT_GAP + GAP + HEADER)
 
 
 func cell_center(cell: Vector2i) -> Vector2:
@@ -190,12 +191,18 @@ func _drop_cell(position: Vector2) -> Vector2i:
 	return Vector2i(roundi(top_left.x), roundi(top_left.y))
 
 
+## カーソルが外に出たら忘れる。同じアイテムに戻ってきたときに、説明をもう一度出せるようにする。
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT:
+		_set_hovered(null)
+
+
 func _draw() -> void:
 	if inventory == null:
 		return
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, HEADER - 10), "装備", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
-	draw_string(font, _grid_origin() + Vector2(0, -10), "インベントリ（ドラッグで移動・クリックで装備）",
+	draw_string(font, _grid_origin() + Vector2(0, -10), "インベントリ（クリックで装備）",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
 
 	for slot in Equipment.SLOTS:

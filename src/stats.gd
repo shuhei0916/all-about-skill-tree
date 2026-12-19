@@ -72,7 +72,7 @@ const CONDITION_LABELS := {
 	"moving": "動いている間",
 }
 
-## grow（ステージ中に育つ効果）が数えるもの。context の同じキーの値を every で割った回数だけ育つ
+## grow（ウェーブ中に育つ効果）が数えるもの。context の同じキーの値を every で割った回数だけ育つ
 const GROW_LABELS := {
 	"time": "%d秒ごとに",
 	"kills": "%d体倒すごとに",
@@ -158,7 +158,7 @@ static func _describe_one(effect: Dictionary) -> String:
 		"per":
 			text = "%sが %d%s 増えるごとに%s" % [LABELS[effect["from"]], effect["unit"], _unit(effect["from"]), text]
 		"grow":
-			text = "%s%s（ステージ終了まで）" % [GROW_LABELS[effect["by"]] % effect["every"], text]
+			text = "%s%s（ウェーブ終了まで）" % [GROW_LABELS[effect["by"]] % effect["every"], text]
 	if effect.has("condition"):
 		text = "%s %s" % [CONDITION_LABELS[effect["condition"]], text]
 	return text

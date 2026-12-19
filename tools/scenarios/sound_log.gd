@@ -1,5 +1,5 @@
 extends RefCounted
-## 効果音の確認用。ステージを SECONDS 秒（既定 8）遊ばせて鳴った効果音の回数を出し、
+## 効果音の確認用。ウェーブを SECONDS 秒（既定 8）遊ばせて鳴った効果音の回数を出し、
 ## 続けてツリー画面でボタンを押す・取得できないノードを押したときに鳴る音を出す（ヘッドレスで動く）。
 
 
@@ -12,7 +12,7 @@ func run(scene: Node) -> void:
 	for i in frames:
 		await scene.get_tree().physics_frame
 		_collect(sound, counts, seen)
-	print("[scenario] ステージ %.0f 秒で鳴った音: %s" % [seconds, counts])
+	print("[scenario] ウェーブ %.0f 秒で鳴った音: %s" % [seconds, counts])
 
 	counts.clear()
 	scene._show_tree_screen()

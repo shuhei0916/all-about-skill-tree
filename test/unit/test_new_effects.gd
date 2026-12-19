@@ -1,5 +1,5 @@
 extends GutTest
-## 「〜に応じて伸びる」(per)・「ステージ中に育つ」(grow)・「きっかけで発動」(trigger) と、動きの条件、ライフスティール
+## 「〜に応じて伸びる」(per)・「ウェーブ中に育つ」(grow)・「きっかけで発動」(trigger) と、動きの条件、ライフスティール
 
 const NO_CRIT := {"type": "override", "stat": "crit_chance", "value": 0}
 
@@ -69,12 +69,12 @@ func test_時間や撃破数で育つ効果はその回数だけ足される():
 	var by_time := [{"type": "grow", "by": "time", "every": 10, "stat": "speed", "value": 1}]
 	var by_kills := [{"type": "grow", "by": "kills", "every": 12, "stat": "attack", "value": 2}]
 
-	assert_eq(Stats.calculate(by_time)["speed"], 10.0, "ステージの外では伸びない")
+	assert_eq(Stats.calculate(by_time)["speed"], 10.0, "ウェーブの外では伸びない")
 	assert_eq(Stats.calculate(by_time, {"time": 29.9})["speed"], 12.0)
 	assert_eq(Stats.calculate(by_kills, {"kills": 24})["attack"], 14.0)
 
 
-func test_ステージの中で時間とともに射程が育つ():
+func test_ウェーブの中で時間とともに射程が育つ():
 	var stage := _stage([{"type": "grow", "by": "time", "every": 1, "stat": "range", "value": 10}])
 	for i in 31:
 		stage.step(0.1, Vector2.ZERO)
@@ -105,9 +105,9 @@ func test_新しい効果を文章で表す():
 	assert_eq(Stats.describe([_per("move_speed", 20, "attack", 1)]), "移動速度が 20 増えるごとに攻撃力 +1")
 	assert_eq(Stats.describe([_per("crit_chance", 2, "crit_damage", 5)]), "クリティカル率が 2% 増えるごとにクリティカルダメージ +5%")
 	assert_eq(Stats.describe([{"type": "grow", "by": "time", "every": 10, "stat": "speed", "value": 1}]),
-		"10秒ごとに素早さ +1（ステージ終了まで）")
+		"10秒ごとに素早さ +1（ウェーブ終了まで）")
 	assert_eq(Stats.describe([{"type": "grow", "by": "kills", "every": 12, "stat": "attack", "value": 1}]),
-		"12体倒すごとに攻撃力 +1（ステージ終了まで）")
+		"12体倒すごとに攻撃力 +1（ウェーブ終了まで）")
 	assert_eq(Stats.describe([_trigger("dodge", "heal", 3)]), "回避したとき HPを 3 回復")
 	assert_eq(Stats.describe([_trigger("kill", "burst", 60, 25)]), "敵を倒したとき 25%で衝撃波（攻撃力の60%）")
 	assert_eq(Stats.describe([_flat("defense", 10, "standing_still")]), "立ち止まっている間 防御力 +10")

@@ -142,7 +142,7 @@ func test_置けない所へドラッグしても元のまま():
 	assert_eq(inventory.position_of(bow), Vector2i(0, 0))
 
 	# マス目からはみ出す所も同じ
-	_drag(view.cell_center(Vector2i(0, 0)), view.cell_center(Vector2i(11, 4)))
+	_drag(view.cell_center(Vector2i(0, 0)), view.cell_center(Vector2i(7, 7)))
 	assert_eq(inventory.position_of(bow), Vector2i(0, 0))
 
 
@@ -194,3 +194,26 @@ func test_ドラッグ中は掴んだアイテムを覚えていて離すと放�
 
 	_button(view.cell_center(Vector2i(3, 0)), false)
 	assert_null(view.dragging_item())
+
+
+func test_装備欄はマス目の上にあり幅はマス目に収まる():
+	var grid_top := view.cell_center(Vector2i.ZERO).y - InventoryView.CELL / 2.0
+	var width := inventory.columns * InventoryView.CELL
+
+	for slot in Equipment.SLOTS:
+		assert_lt(view.slot_rect(slot).end.y, grid_top, slot)
+		assert_between(view.slot_rect(slot).position.x, 0.0, width, slot)
+		assert_between(view.slot_rect(slot).end.x, 0.0, width, slot)
+	assert_eq(view.custom_minimum_size.x, width)
+
+
+func test_カーソルが外に出たあと同じアイテムに戻ると説明をもう一度出す():
+	var bow := _item(Vector2i(2, 3))
+	inventory.add(bow)
+	_move(view.cell_center(Vector2i.ZERO))
+	view.notification(Control.NOTIFICATION_MOUSE_EXIT)
+	watch_signals(view)
+
+	_move(view.cell_center(Vector2i.ZERO))
+
+	assert_signal_emitted_with_parameters(view, "item_hovered", [bow])

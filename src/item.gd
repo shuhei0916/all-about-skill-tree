@@ -12,7 +12,7 @@ var base_name := ""
 var rarity := "normal"
 ## 入る装備欄の種類: weapon / armor / ring
 var slot := "weapon"
-## 何ステージ目で落ちたか。出る接辞の段階はこれで決まる
+## 何ウェーブ目で落ちたか。出る接辞の段階はこれで決まる
 var item_level := 1
 ## インベントリで使うマスの数（横×縦）
 var size := Vector2i.ONE
