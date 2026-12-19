@@ -13,7 +13,7 @@ func run(scene: Node) -> void:
 	rng.seed = 3
 	var offsets := [Vector2(-180, -120), Vector2(170, -90), Vector2(-120, 140), Vector2(200, 160), Vector2(0, -220)]
 	for i in offsets.size():
-		var item := ItemGenerator.generate(rng, number, Item.RARITIES[i % 4])
+		var item := ItemGenerator.generate(rng, number, Item.RARITIES[i])
 		stage.drops.append(StageDrop.new(stage.player_position + offsets[i], item))
 	stage.spawn_enemy(stage.player_position + Vector2(-300, 0))
 	if OS.get_environment("END") == "1":

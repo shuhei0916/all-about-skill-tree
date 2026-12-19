@@ -597,3 +597,28 @@ func test_クリアと失敗の出来事を記録する():
 
 	assert_eq(cleared.take_events(), ["clear"])
 	assert_eq(failed.take_events(), ["hurt", "fail"])
+
+
+func _drops_at_level(level: int, exp_in_stage := 0) -> Dictionary:
+	var player := PlayerLevel.new()
+	player.level = level
+	var stage := Stage.new([], 1, 1, player)
+	stage.spawning = false
+	stage.drop_chance = 1.0
+	stage.exp = exp_in_stage
+	var rarities := {}
+	for i in 60:
+		stage._defeat(stage.spawn_enemy(Vector2.ZERO))
+		stage.exp = exp_in_stage
+	for drop in stage.drops:
+		rarities[drop.item.rarity] = true
+	return rarities
+
+
+func test_落ちるアイテムのレアリティはプレイヤーのレベルで決まる():
+	assert_eq(_drops_at_level(1).keys(), ["common"])
+	assert_true(_drops_at_level(11).has("legendary"))
+
+
+func test_ウェーブの途中で上がったレベルも落ちるアイテムに効く():
+	assert_true(_drops_at_level(1, 1000).has("legendary"))

@@ -29,6 +29,8 @@ var _title_label: Label
 var _level_label: Label
 var _points_label: Label
 var _stat_panel: StatPanel
+## レアリティ -> 今のレベルでのドロップ率のラベル
+var _odds_labels := {}
 ## 見出しの下に出す一言（結果の詳細や、保存・読み込みの結果）
 var _message_label: Label
 var _tooltip: NodeTooltip
@@ -185,9 +187,28 @@ func _make_status_column() -> Control:
 		for control: Control in _stat_panel.row_controls(stat):
 			control.gui_input.connect(_on_view_gui_input.bind(control))
 	lines.add_child(_stat_panel)
+	lines.add_child(HSeparator.new())
+	lines.add_child(_make_label("アイテムのドロップ率"))
+	lines.add_child(_make_odds_row())
 	var column := _make_column([frame])
 	column.custom_minimum_size.x = 276
 	return column
+
+
+## 今のレベルでの、レアリティごとのドロップ率を、レアリティの色で並べる。
+func _make_odds_row() -> Control:
+	var row := HBoxContainer.new()
+	for rarity in Item.RARITIES:
+		var label := _make_label("")
+		label.add_theme_color_override("font_color", Item.RARITY_COLORS[rarity])
+		label.add_theme_font_size_override("font_size", 15)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.tooltip_text = Item.RARITY_LABELS[rarity]
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(label)
+		_odds_labels[rarity] = label
+	return row
 
 
 ## 右の列: 装備とインベントリ、その下に次のウェーブへ進むボタン。
@@ -196,6 +217,8 @@ func _make_inventory_column() -> Control:
 	_inventory_view = InventoryView.new()
 	_inventory_view.item_hovered.connect(_on_item_hovered)
 	_inventory_view.equipment_changed.connect(_on_equipment_changed)
+	_inventory_view.items_merged.connect(_on_items_merged)
+	_inventory_view.merge_failed.connect(_on_merge_failed)
 	_inventory_view.gui_input.connect(_on_view_gui_input.bind(_inventory_view))
 	_inventory_view.mouse_exited.connect(func(): _hide_tooltip())
 	_inventory_view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -361,7 +384,7 @@ func _start_stage() -> void:
 	_tree_screen.hide()
 	_hide_tooltip()
 	_stage_view.show()
-	_stage_view.start(Stage.new(_allocation.all_effects(), randi(), _stage_number), _level)
+	_stage_view.start(Stage.new(_allocation.all_effects(), randi(), _stage_number, _level), _level)
 
 
 func _on_stage_finished(stage: Stage) -> void:
@@ -407,6 +430,9 @@ func _refresh_status() -> void:
 	_start_button.text = "GO（ウェーブ %d / %d）" % [_stage_number, StageRoute.LENGTH]
 	_route_bar.current = _stage_number
 	_stat_panel.show_stats(_allocation.stats())
+	var odds := ItemGenerator.rarity_odds(_level.level)
+	for i in odds.size():
+		_odds_labels[Item.RARITIES[i]].text = "%d%%" % odds[i]
 
 
 func _on_node_hovered(node: SkillNode) -> void:
@@ -431,7 +457,7 @@ func _on_item_hovered(item: Item) -> void:
 		_hide_tooltip()
 		return
 	_hovered_item = item
-	_tooltip.show_item(item, _equipment)
+	_tooltip.show_item(item, _equipment, ItemMerge.partner_of(item, _inventory, _equipment) != null)
 	_move_tooltip()
 	_update_compare()
 
@@ -482,8 +508,22 @@ func _on_stat_hovered(stat: String) -> void:
 	_move_tooltip()
 
 
+func _on_items_merged(_item: Item) -> void:
+	_sound.play("merge")
+	_apply_equipment()
+
+
+func _on_merge_failed(reason: String) -> void:
+	_sound.play("deny")
+	_floating_message.popup(reason, _cursor)
+
+
 func _on_equipment_changed() -> void:
 	_sound.play("equip")
+	_apply_equipment()
+
+
+func _apply_equipment() -> void:
 	_allocation.extra_sources = _equipment.sources()
 	_refresh_status()
 

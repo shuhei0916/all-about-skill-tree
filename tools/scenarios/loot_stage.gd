@@ -15,7 +15,7 @@ func run(scene: Node) -> void:
 	stage.state = Stage.State.CLEARED
 	stage.exp = 5
 	for i in count:
-		stage.loot.append(ItemGenerator.generate(rng, number, Item.RARITIES[i % 4]))
+		stage.loot.append(ItemGenerator.generate(rng, number, Item.RARITIES[i % 5]))
 	await scene._on_stage_finished(stage)
 	print("[scenario] メッセージ: %s" % scene._message_label.text)
 	print("[scenario] インベントリ: %d個" % scene._inventory.items.size())

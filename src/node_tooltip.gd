@@ -56,14 +56,16 @@ func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false
 	_show_text(_describe(node, allocation, show_genes))
 
 
-## item の説明を表示する。枠はレアリティの色にする。
-func show_item(item: Item, equipment: Equipment) -> void:
+## item の説明を表示する。枠はレアリティの色にする。mergeable は合成できる相手がいるか。
+func show_item(item: Item, equipment: Equipment, mergeable := false) -> void:
 	_style.border_color = Item.RARITY_COLORS[item.rarity]
 	var lines: Array[String] = [
 		"【%s】" % item.base_name,
 		"[color=#%s]%s[/color]" % [Item.RARITY_COLORS[item.rarity].to_html(false), Item.RARITY_LABELS[item.rarity]],
 	]
 	lines.append_array(_effect_lines(item.effects))
+	if mergeable:
+		lines.append("[color=#7ee07e]右クリックで合成[/color]")
 	if equipment.slot_of(item) != "":
 		lines.append("[color=#f2c14e]装備中[/color]")
 	elif not equipment.compare_targets(item).is_empty():

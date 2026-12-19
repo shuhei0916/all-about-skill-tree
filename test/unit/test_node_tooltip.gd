@@ -259,3 +259,11 @@ func test_遺伝子のないノードでは遺伝子の行を出さない():
 	tooltip.show_node(a, allocation, true)
 
 	assert_false(tooltip.text.contains("遺伝子"))
+
+
+func test_合成できるアイテムには右クリックで合成できると案内する():
+	tooltip.show_item(_rare_bow(), Equipment.new())
+	assert_false(tooltip.text.contains("合成"))
+
+	tooltip.show_item(_rare_bow(), Equipment.new(), true)
+	assert_string_contains(tooltip.text, "右クリックで合成")

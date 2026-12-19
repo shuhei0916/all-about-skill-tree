@@ -375,7 +375,7 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 func _draw_drop(drop: StageDrop, view_scale: float) -> void:
 	var center := to_screen(drop.position)
 	var color: Color = Item.RARITY_COLORS[drop.item.rarity]
-	if drop.item.rarity in ["rare", "legendary"]:
+	if drop.item.rarity in ["rare", "epic", "legendary"]:
 		var beam := color
 		beam.a = 0.25
 		draw_rect(Rect2(center + Vector2(-4, -90) * view_scale, Vector2(8, 90) * view_scale), beam)

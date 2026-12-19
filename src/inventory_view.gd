@@ -3,10 +3,15 @@ extends Control
 ## 装備欄（武器・防具・指輪×2）を上に、インベントリのマス目を下に描く。PoE のインベントリ画面に倣う。
 ## アイテムはドラッグ＆ドロップで、マス目の中で動かす・装備欄に入れる・装備欄から外すことができる。
 ## 動かさずに離したとき（クリック）は、インベントリのアイテムなら装備し、装備中のアイテムなら外す。
+## 同じ種類・同じレアリティのアイテムに重ねて離すか、右クリックすると合成する（ItemMerge）。
 
 signal item_hovered(item: Item)
 ## 装備かインベントリの中身が変わった
 signal equipment_changed
+## 合成して item ができた（equipment_changed は出さない）
+signal items_merged(item: Item)
+## 右クリックしたアイテムを合成できなかった。reason はその理由
+signal merge_failed(reason: String)
 
 ## 1マスの大きさ。基準の画面（1152×648）の右の列に、装備欄・マス目・次へ進むボタンが縦に収まるようにする
 const CELL := 36.0
@@ -28,6 +33,7 @@ const COLOR_TEXT := Color("b8bcc8")
 const COLOR_SLOT_LABEL := Color("4a4e5a")
 const COLOR_DROP_OK := Color(0.3, 0.9, 0.4, 0.25)
 const COLOR_DROP_NG := Color(0.9, 0.3, 0.3, 0.25)
+const COLOR_DROP_MERGE := Color(1.0, 0.85, 0.3, 0.45)
 
 var inventory: Inventory
 var equipment: Equipment
@@ -142,15 +148,40 @@ func _gui_input(event: InputEvent) -> void:
 				_grab_offset = event.position - item_rect(_held).position
 				_dragging = false
 		elif _held != null:
-			var changed := _drop(event.position) if _dragging else _click(_held)
+			var merged := ItemMerge.merge(_held, item_at(event.position), inventory, equipment) if _dragging else null
+			var changed := false
+			if merged == null:
+				changed = _drop(event.position) if _dragging else _click(_held)
 			_held = null
 			_dragging = false
-			if changed:
+			if merged != null:
+				items_merged.emit(merged)
+			elif changed:
 				equipment_changed.emit()
-			# 同じ位置にある（入れ替わった）アイテムの説明を出し直す
-			_hovered = null
-			_set_hovered(item_at(event.position))
-			queue_redraw()
+			_refresh_hovered(event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _held == null:
+		_merge_at(event.position)
+
+
+## 右クリック: position のアイテムを、同じアイテムと合成する。
+func _merge_at(position: Vector2) -> void:
+	var item := item_at(position)
+	if item == null:
+		return
+	var reason := ItemMerge.error_for(item, inventory, equipment)
+	if reason != "":
+		merge_failed.emit(reason)
+		return
+	items_merged.emit(ItemMerge.merge_with_partner(item, inventory, equipment))
+	_refresh_hovered(position)
+
+
+## 同じ位置にあるアイテムが入れ替わったあとに、説明を出し直す。
+func _refresh_hovered(position: Vector2) -> void:
+	_hovered = null
+	item_hovered.emit(null)
+	_set_hovered(item_at(position))
+	queue_redraw()
 
 
 func _set_hovered(item: Item) -> void:
@@ -202,8 +233,10 @@ func _draw() -> void:
 		return
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, HEADER - 10), "装備", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
-	draw_string(font, _grid_origin() + Vector2(0, -10), "インベントリ（クリックで装備）",
+	draw_string(font, _grid_origin() + Vector2(0, -10), "インベントリ",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
+	draw_string(font, _grid_origin() + Vector2(0, -10), "クリックで装備・右クリックで合成",
+		HORIZONTAL_ALIGNMENT_RIGHT, custom_minimum_size.x, 11, COLOR_TEXT)
 
 	for slot in Equipment.SLOTS:
 		var rect := slot_rect(slot)
@@ -232,10 +265,13 @@ func _draw() -> void:
 		_draw_drop_target()
 
 
-## ドラッグ中に、放したら入る所を緑（入らなければ赤）で示す。
+## ドラッグ中に、放したら入る所を緑（入らなければ赤、合成できる相手なら黄）で示す。
 func _draw_drop_target() -> void:
 	var slot := slot_at(_cursor)
-	if slot != "":
+	var target := item_at(_cursor)
+	if ItemMerge.can_merge(_held, target):
+		draw_rect(item_rect(target), COLOR_DROP_MERGE)
+	elif slot != "":
 		var ok := Equipment.slots_for(_held).has(slot)
 		draw_rect(slot_rect(slot), COLOR_DROP_OK if ok else COLOR_DROP_NG)
 	elif _on_grid(_cursor):
@@ -253,6 +289,16 @@ func _draw_item(item: Item, rect: Rect2, alpha := 1.0) -> void:
 		draw_rect(inner, COLOR_HOVER)
 	draw_rect(inner, Color(Item.RARITY_COLORS[item.rarity], alpha), false, 2.0)
 	_draw_glyph(item.base_id, inner.grow(-minf(8.0, inner.size.x * 0.18)), alpha)
+	if ItemMerge.partner_of(item, inventory, equipment) != null:
+		_draw_merge_mark(inner, Item.RARITY_COLORS[Item.RARITIES[Item.RARITIES.find(item.rarity) + 1]])
+
+
+## 合成できるアイテムの右上に付ける、できるもののレアリティの色の三角。
+func _draw_merge_mark(rect: Rect2, color: Color) -> void:
+	var corner := Vector2(rect.end.x - 3.0, rect.position.y + 3.0)
+	var mark := PackedVector2Array([corner + Vector2(-10, 10), corner + Vector2(-5, 0), corner + Vector2(0, 10)])
+	draw_colored_polygon(mark, color)
+	draw_polyline(mark + PackedVector2Array([mark[0]]), Color.BLACK, 1.0)
 
 
 ## ベースごとの簡単な絵。

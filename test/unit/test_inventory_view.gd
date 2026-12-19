@@ -217,3 +217,70 @@ func test_カーソルが外に出たあと同じアイテムに戻ると説明�
 	_move(view.cell_center(Vector2i.ZERO))
 
 	assert_signal_emitted_with_parameters(view, "item_hovered", [bow])
+
+
+func _right_click(position: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = true
+	event.position = position
+	view._gui_input(event)
+
+
+func _add_rings(count: int) -> void:
+	for i in count:
+		inventory.add(ItemGenerator.create("iron_ring", "common"))
+
+
+func test_同じアイテムに重ねて離すと合成する():
+	_add_rings(2)
+	watch_signals(view)
+
+	_drag(view.cell_center(Vector2i(0, 0)), view.cell_center(Vector2i(0, 1)))
+
+	assert_eq(inventory.items.size(), 1)
+	assert_eq(inventory.item_at(Vector2i(0, 1)).rarity, "uncommon")
+	assert_signal_emitted(view, "items_merged")
+	assert_signal_not_emitted(view, "equipment_changed", "装備の音は鳴らさない")
+
+
+func test_装備中の同じアイテムに重ねて離すと入れ替えずに合成する():
+	_add_rings(2)
+	equipment.equip(inventory.items[0], inventory, "ring1")
+
+	_drag(view.cell_center(Vector2i(0, 1)), view.slot_rect("ring1").get_center())
+
+	assert_eq(equipment.get_item("ring1").rarity, "uncommon")
+	assert_eq(inventory.items.size(), 0)
+
+
+func test_右クリックで同じアイテムと合成する():
+	_add_rings(2)
+	watch_signals(view)
+
+	_right_click(view.cell_center(Vector2i(0, 0)))
+
+	assert_eq(inventory.items.size(), 1)
+	assert_eq(inventory.item_at(Vector2i(0, 0)).rarity, "uncommon")
+	assert_signal_emitted(view, "items_merged")
+
+
+func test_右クリックで合成できなければ理由を知らせる():
+	_add_rings(1)
+	watch_signals(view)
+
+	_right_click(view.cell_center(Vector2i(0, 0)))
+
+	assert_signal_emitted(view, "merge_failed")
+	assert_signal_not_emitted(view, "items_merged")
+	assert_eq(inventory.items.size(), 1)
+
+
+func test_ドラッグ中の右クリックでは合成しない():
+	_add_rings(2)
+	_button(view.cell_center(Vector2i(0, 0)), true)
+	_move(view.cell_center(Vector2i(3, 0)))
+
+	_right_click(view.cell_center(Vector2i(0, 1)))
+
+	assert_eq(inventory.items.size(), 2)

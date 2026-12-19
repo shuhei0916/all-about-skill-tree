@@ -58,3 +58,25 @@ func test_ノードの遺伝子の説明はF3のデバッグ表示のときだ�
 	main._view.debug_visible = true
 	main._on_node_hovered(node)
 	assert_string_contains(main._tooltip.text, "遺伝子")
+
+
+func test_今のレベルでのレアリティごとのドロップ率を表示する():
+	main._level.level = 7
+	main._refresh_status()
+
+	assert_eq(Item.RARITIES.map(func(r): return main._odds_labels[r].text), ["16%", "30%", "43%", "10%", "1%"])
+	for rarity in Item.RARITIES:
+		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(main._odds_labels[rarity].get_global_rect()), rarity)
+
+
+func test_合成するとステータスに反映される():
+	for i in 2:
+		main._inventory.add(ItemGenerator.create("ruby_ring", "common"))
+	main._equipment.equip(main._inventory.items[0], main._inventory)
+	main._on_equipment_changed()
+	var before: String = main._stat_panel._value_labels["attack"].text
+
+	var result := ItemMerge.merge_with_partner(main._inventory.items[0], main._inventory, main._equipment)
+	main._on_items_merged(result)
+
+	assert_gt(int(main._stat_panel._value_labels["attack"].text), int(before))

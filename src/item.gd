@@ -4,10 +4,12 @@ extends RefCounted
 ## 効果の書き方はスキルツリーのノードと同じ（Stats を参照）。
 
 ## レアリティ。低い順
-const RARITIES: Array[String] = ["common", "uncommon", "rare", "legendary"]
-const RARITY_LABELS := {"common": "コモン", "uncommon": "アンコモン", "rare": "レア", "legendary": "レジェンダリー"}
+const RARITIES: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
+const RARITY_LABELS := {
+	"common": "コモン", "uncommon": "アンコモン", "rare": "レア", "epic": "エピック", "legendary": "レジェンダリー",
+}
 const RARITY_COLORS := {
-	"common": Color("c8c8c8"), "uncommon": Color("5aa9ff"), "rare": Color("b876ff"), "legendary": Color("ff5c5c"),
+	"common": Color("c8c8c8"), "uncommon": Color("2fc98f"), "rare": Color("5aa9ff"), "epic": Color("b876ff"), "legendary": Color("ff9d1e"),
 }
 
 var base_id := ""

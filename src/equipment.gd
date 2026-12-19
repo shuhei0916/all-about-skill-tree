@@ -23,6 +23,11 @@ func get_item(slot: String) -> Item:
 	return _items.get(slot)
 
 
+## slot の中身を item（空にするなら null）に置き換える。元のアイテムはなくなる（合成用）。
+func put(slot: String, item: Item) -> void:
+	_items[slot] = item
+
+
 ## item を装備しているスロット。装備していなければ ""。
 func slot_of(item: Item) -> String:
 	for slot in SLOTS:

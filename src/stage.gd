@@ -118,6 +118,8 @@ var _rng := RandomNumberGenerator.new()
 ## ドロップ用の乱数。戦闘の乱数とは分け、ドロップの有無で戦闘の結果が変わらないようにする
 var _loot_rng := RandomNumberGenerator.new()
 var _attack_gauge := 0.0
+## ウェーブを始めたときのプレイヤーのレベル。ここでは変えない（EXP はクリアしたときに Main が足す）
+var _level: PlayerLevel
 ## 自動で湧かせた敵の数
 var _auto_spawned := 0
 var _next_history_time := HISTORY_INTERVAL
@@ -129,8 +131,9 @@ var _hits: Array[Dictionary] = []
 var _events: Array[String] = []
 
 
-func _init(player_effects: Array, seed: int, p_number := 1) -> void:
+func _init(player_effects: Array, seed: int, p_number := 1, p_level: PlayerLevel = null) -> void:
 	number = p_number
+	_level = p_level if p_level != null else PlayerLevel.new()
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_effects = player_effects
 	_on_hits = player_effects.filter(func(e: Dictionary): return e["type"] == "on_hit")
@@ -415,7 +418,9 @@ func _defeat(enemy: StageEnemy) -> void:
 	_exp_fraction -= whole
 	kills += 1
 	if _loot_rng.randf() < drop_chance:
-		drops.append(StageDrop.new(enemy.position, ItemGenerator.generate(_loot_rng, number)))
+		# ウェーブ中に溜めた EXP で上がった分も含めた、画面に出ているレベルで決める
+		var level: int = _level.preview(exp)["level"]
+		drops.append(StageDrop.new(enemy.position, ItemGenerator.generate(_loot_rng, level)))
 	_trigger("kill", enemy.position)
 
 

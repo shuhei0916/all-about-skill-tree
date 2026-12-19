@@ -12,7 +12,7 @@ func _weapons() -> Array:
 	return ItemGenerator.BASES.filter(func(b: Dictionary): return b["slot"] == "weapon")
 
 
-func test_同じシードと同じウェーブからは同じアイテムができる():
+func test_同じシードと同じレベルからは同じアイテムができる():
 	for seed in 20:
 		var a := ItemGenerator.generate(_rng(seed), 5)
 		var b := ItemGenerator.generate(_rng(seed), 5)
@@ -21,7 +21,7 @@ func test_同じシードと同じウェーブからは同じアイテムがで�
 		assert_eq(a.effects, b.effects)
 
 
-func test_種類とレアリティが同じならどのウェーブで落ちても性能は同じ():
+func test_種類とレアリティが同じならどのレベルで落ちても性能は同じ():
 	for seed in 200:
 		var item := ItemGenerator.generate(_rng(seed), 1 + seed % 10)
 		assert_eq(item.effects, ItemGenerator.create(item.base_id, item.rarity).effects)
@@ -98,37 +98,31 @@ func test_どの種類もレジェンダリーまである():
 		assert_eq(ItemGenerator.rarities_of(base).back(), "legendary", base["name"])
 
 
-func test_最初のウェーブではコモンだけが落ちる():
+func test_レベルごとの落ちやすさはTFTの表と同じで合計は100():
+	for row in [[1, [100, 0, 0, 0, 0]], [3, [75, 25, 0, 0, 0]], [5, [45, 33, 20, 2, 0]], [7, [16, 30, 43, 10, 1]],
+			[11, [1, 2, 12, 50, 35]]]:
+		assert_eq(ItemGenerator.rarity_odds(row[0]), row[1], "レベル %d" % row[0])
+	for level in range(1, 12):
+		assert_eq(ItemGenerator.rarity_odds(level).reduce(func(a, b): return a + b), 100, "レベル %d" % level)
+
+
+func test_表より高いレベルでは最後の行と同じ():
+	assert_eq(ItemGenerator.rarity_odds(30), ItemGenerator.rarity_odds(11))
+
+
+func test_低いレベルではコモンだけが落ちる():
 	for seed in 200:
-		assert_eq(ItemGenerator.generate(_rng(seed), 1).rarity, "common")
+		assert_eq(ItemGenerator.generate(_rng(seed), 1 + seed % 2).rarity, "common")
 
 
-func test_ウェーブが進むほど高いレアリティが落ちやすくなる():
-	var previous := 0.0
-	for wave in range(1, StageRoute.LENGTH + 1):
-		var chances := ItemGenerator.rarity_chances(wave)
-		var total := 0.0
-		var average := 0.0
-		for i in Item.RARITIES.size():
-			var chance: float = chances[Item.RARITIES[i]]
-			assert_between(chance, 0.0, 1.0)
-			total += chance
-			average += chance * i
-		assert_almost_eq(total, 1.0, 0.0001, "ウェーブ %d の合計" % wave)
-		if wave > 1:
-			assert_gt(average, previous, "ウェーブ %d" % wave)
-		previous = average
+func test_レベルの表のとおりの割合で落ちる():
+	var counts := {}
+	for seed in 2000:
+		var rarity := ItemGenerator.generate(_rng(seed), 9).rarity
+		counts[rarity] = counts.get(rarity, 0) + 1
 
-
-func test_最後のウェーブではどのレアリティも落ちレジェンダリーがいちばん珍しい():
-	var counts := {"common": 0, "uncommon": 0, "rare": 0, "legendary": 0}
-	for seed in 1000:
-		counts[ItemGenerator.generate(_rng(seed), StageRoute.LENGTH).rarity] += 1
-
-	for rarity in Item.RARITIES:
-		assert_almost_eq(counts[rarity] / 1000.0, ItemGenerator.rarity_chances(StageRoute.LENGTH)[rarity], 0.05, rarity)
-	assert_gt(counts["legendary"], 0)
-	assert_eq(counts.values().min(), counts["legendary"])
+	for i in Item.RARITIES.size():
+		assert_almost_eq(counts[Item.RARITIES[i]] / 2000.0, ItemGenerator.rarity_odds(9)[i] / 100.0, 0.04, Item.RARITIES[i])
 
 
 func test_レアリティを指定して生成できる():
