@@ -180,8 +180,7 @@ func test_敵の弾に当たるとダメージを受けて弾は消える():
 
 	_run(stage, Stage.SHOOT_INTERVAL + Stage.SHOOTER_DISTANCE / Stage.ENEMY_PROJECTILE_SPEED + 0.2)
 
-	# 攻撃力10 × 100 / (100 + 防御10)
-	assert_almost_eq(stage.player_hp, stage.player_max_hp - 10.0 * 100.0 / 110.0, 0.01)
+	assert_almost_eq(stage.player_hp, stage.player_max_hp - 10.0, 0.01)
 	assert_eq(stage.enemy_projectiles.size(), 0)
 
 
@@ -314,3 +313,28 @@ func test_時間ごとの湧いた数と画面上の敵の数を記録する():
 	assert_eq(last["alive"], 2)
 	assert_gt(stage.history.size(), 3)
 	assert_eq(stage.history[0]["alive"], 1)
+
+
+func test_湧く数の増え方は後のウェーブほど大きくなる():
+	for number in range(2, StageRoute.LENGTH):
+		assert_gt(Stage.count_multiplier(number + 1) - Stage.count_multiplier(number),
+			Stage.count_multiplier(number) - Stage.count_multiplier(number - 1))
+
+
+func test_敵が大勢いても重なった敵はすべて離れていく():
+	var stage := _stage()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in 200:
+		stage.spawn_enemy(Vector2(rng.randf_range(300, 900), rng.randf_range(200, 600)))
+
+	for i in 60:
+		stage._separate_enemies(1.0 / 60.0)
+
+	var deepest := 0.0
+	for i in stage.enemies.size():
+		for j in range(i + 1, stage.enemies.size()):
+			var a := stage.enemies[i]
+			var b := stage.enemies[j]
+			deepest = maxf(deepest, a.radius + b.radius - a.position.distance_to(b.position))
+	assert_lt(deepest, 6.0)

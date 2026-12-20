@@ -12,8 +12,7 @@ static func meaning(stat: String, value: float) -> Array[String]:
 		"attack":
 			return ["どちらの武器のダメージにも掛かる"]
 		"defense":
-			# 受けるダメージの式は Stage._damage と同じ
-			var rate := roundi((100.0 / (100.0 + value) - 1.0) * 100.0)
+			var rate := roundi((Stats.damage_rate(value) - 1.0) * 100.0)
 			return ["敵から受けるダメージが %d%% %s" % [absi(rate), "増える" if rate > 0 else "減る"]]
 		"speed":
 			return ["どちらの武器の攻撃の速さにも掛かる"]

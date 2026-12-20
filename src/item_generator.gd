@@ -26,7 +26,7 @@ const BASES := [
 	{"id": "shield_bow", "name": "大盾弩", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
 		"damage": [16, 22, 31, 43, 58], "interval": 1.4, "crit_chance": 3, "crit_damage": 150, "range": 300,
 		"knockback": [20, 22, 24, 26, 28], "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
-		{"type": "flat", "stat": "defense", "value": [6, 8, 11, 15, 20]}]},
+		{"type": "flat", "stat": "defense", "value": [1, 2, 2, 3, 4]}]},
 	{"id": "wind_ring", "name": "風切り輪", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "weapon": {
 		"damage": [8, 11, 15, 21, 29], "interval": 0.7, "crit_chance": 5, "crit_damage": 150, "range": 240,
 		"knockback": 0, "projectile_count": 1, "pierce": [1, 1, 1, 2, 2], "life_steal": 0}, "effects": [
@@ -53,11 +53,11 @@ const BASES := [
 		"damage": [7, 9, 12, 16, 22], "interval": 0.75, "crit_chance": [20, 24, 28, 34, 40], "crit_damage": [200, 210, 225, 240, 260], "range": 300,
 		"knockback": 0, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "leather_armor", "name": "革の鎧", "slot": "armor", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
-		{"type": "flat", "stat": "defense", "value": [8, 13, 20, 30, 44]}]},
+		{"type": "flat", "stat": "defense", "value": [1, 2, 3, 5, 7]}]},
 	{"id": "robe", "name": "ローブ", "slot": "armor", "from_rarity": "common", "size": Vector2i(2, 3), "effects": [
 		{"type": "flat", "stat": "dodge", "value": [8, 11, 15, 20, 26]}]},
 	{"id": "chainmail", "name": "鎖帷子", "slot": "armor", "from_rarity": "uncommon", "size": Vector2i(2, 3), "effects": [
-		{"type": "flat", "stat": "defense", "value": [22, 32, 45, 62]},
+		{"type": "flat", "stat": "defense", "value": [4, 5, 7, 10]},
 		{"type": "more", "stat": "move_speed", "value": -10}]},
 	{"id": "iron_ring", "name": "鉄の指輪", "slot": "ring", "from_rarity": "common", "size": Vector2i(1, 1), "effects": [
 		{"type": "flat", "stat": "hp", "value": [10, 20, 35, 55, 80]}]},

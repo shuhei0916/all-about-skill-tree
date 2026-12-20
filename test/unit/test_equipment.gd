@@ -226,7 +226,7 @@ func test_武器の値は武器ごとに渡し装備の効果は全体の出ど�
 
 	assert_eq(equipment.weapons(), [shield.weapon, bow.weapon])
 	assert_eq(equipment.sources(), [
-		{"label": "大盾弩", "effects": [{"type": "flat", "stat": "defense", "value": 6}]},
+		{"label": "大盾弩", "effects": [{"type": "flat", "stat": "defense", "value": 1}]},
 		{"label": "紅玉の指輪", "effects": [{"type": "flat", "stat": "attack", "value": 8}]},
 	])
 
@@ -239,7 +239,7 @@ func test_武器を装備したときにその武器の攻撃に効く効果を�
 	var stats := Stats.calculate(equipment.effects_if_equipped(needle), {}, needle.weapon)
 
 	assert_eq(Stats.weapon_damage(stats, needle.weapon), float(needle.weapon["damage"]), "もう1つの武器のダメージは足さない")
-	assert_eq(stats["defense"], 16.0, "もう1つの武器の防御力は体に効くので足す")
+	assert_eq(stats["defense"], 1.0, "もう1つの武器の防御力は体に効くので足す")
 
 
 func test_武器を何も装備していなければ武器の一覧は空():

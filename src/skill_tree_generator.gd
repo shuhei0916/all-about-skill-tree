@@ -25,7 +25,7 @@ var named_notable_chance := 0.75
 const FLAT_RANGE := {
 	"hp": [10, 30],
 	"attack": [5, 15],
-	"defense": [1, 5],
+	"defense": [1, 2],
 	"speed": [8, 20],
 	"crit_chance": [2, 4],
 	"crit_damage": [8, 15],
@@ -43,7 +43,7 @@ const FLAT_RANGE := {
 const NOTABLE_FLAT_RANGE := {
 	"hp": [30, 50],
 	"attack": [18, 30],
-	"defense": [5, 8],
+	"defense": [2, 3],
 	"speed": [25, 45],
 	"crit_chance": [4, 7],
 	"crit_damage": [15, 25],
@@ -62,9 +62,9 @@ const NOTABLE_FLAT_RANGE := {
 const KEYSTONES := [
 	{"name": "狂戦士の誓い", "archetype": "warrior", "gene": "attack", "effects": [
 		{"type": "flat", "stat": "attack", "value": 32},
-		{"type": "flat", "stat": "defense", "value": -8}]},
+		{"type": "flat", "stat": "defense", "value": -2}]},
 	{"name": "不動の構え", "archetype": "warrior", "gene": "defense", "effects": [
-		{"type": "flat", "stat": "defense", "value": 15},
+		{"type": "flat", "stat": "defense", "value": 4},
 		{"type": "flat", "stat": "speed", "value": -30}]},
 	{"name": "研ぎ澄まされた刃", "archetype": "assassin", "gene": "crit_chance", "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": 15},
@@ -105,7 +105,7 @@ const KEYSTONES := [
 		{"type": "override", "stat": "crit_chance", "value": 0},
 		{"type": "flat", "stat": "attack", "value": 24}]},
 	{"name": "鉄の反射", "archetype": "ranger", "gene": "dodge", "effects": [
-		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 200}]},
+		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 30}]},
 ]
 
 
@@ -121,7 +121,7 @@ const THEMES := [
 			{"type": "flat", "stat": "crit_damage", "value": [30, 50], "condition": "enemy_blinded"}]},
 		{"name": "見えざる刃", "effects": [
 			{"type": "flat", "stat": "attack", "value": [12, 20], "condition": "enemy_blinded"},
-			{"type": "flat", "stat": "defense", "value": [3, 5]}]}]},
+			{"type": "flat", "stat": "defense", "value": [1, 2]}]}]},
 	{"archetype": "ranger", "enabler": {"name": "毒塗りの刃", "effects": [
 		{"type": "on_hit", "chance": [25, 35], "apply": "poison"},
 		{"type": "flat", "stat": "attack", "value": [4, 8]}]},
@@ -138,7 +138,7 @@ const THEMES := [
 			{"type": "flat", "stat": "attack", "value": [16, 28], "condition": "low_hp"},
 			{"type": "flat", "stat": "hp", "value": [20, 30]}]},
 		{"name": "窮鼠", "effects": [
-			{"type": "flat", "stat": "defense", "value": [8, 12], "condition": "low_hp"},
+			{"type": "flat", "stat": "defense", "value": [2, 4], "condition": "low_hp"},
 			{"type": "flat", "stat": "speed", "value": [20, 30], "condition": "low_hp"}]}]},
 ]
 ## 1つのツリーに入れるテーマの数 [最小, 最大]

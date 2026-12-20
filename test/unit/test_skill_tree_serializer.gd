@@ -39,7 +39,7 @@ func _entry(id: Variant, parent: Variant, effects: Variant = [_flat("hp", 10)], 
 func test_ツリーを辞書に変換すると各ノードのid・親・種類・名前・効果が含まれる():
 	var data := serializer.to_dict(_make_tree())
 
-	assert_eq(data["version"], 2)
+	assert_eq(data["version"], 3)
 	assert_eq(data["nodes"], [
 		{"id": 0, "parent": -1, "kind": "root", "effects": []},
 		{"id": 1, "parent": 0, "kind": "small", "effects": [_flat("attack", 3)]},
@@ -64,7 +64,7 @@ func test_読み込み時に深さと座標が計算される():
 
 
 func test_IDが連番でなく親が子より後に書かれていても読み込める():
-	var data := {"version": 2, "nodes": [
+	var data := {"version": 3, "nodes": [
 		_entry(70, 30, [_flat("hp", 10)]),
 		_entry(30, 5, [_flat("attack", 1)]),
 		{"id": 5, "parent": -1, "kind": "root", "effects": []},
@@ -86,13 +86,13 @@ func test_JSON由来の小数は整数として扱う():
 
 
 func test_idとparentで整数と小数が混在していても読み込める():
-	var loaded := serializer.from_dict({"version": 2, "nodes": [_root_entry(), _entry(1, 0.0)]})
+	var loaded := serializer.from_dict({"version": 3, "nodes": [_root_entry(), _entry(1, 0.0)]})
 
 	assert_not_null(loaded, " / ".join(serializer.errors))
 
 
 func _assert_rejected(nodes: Array, expected_message: String) -> void:
-	var loaded := serializer.from_dict({"version": 2, "nodes": nodes})
+	var loaded := serializer.from_dict({"version": 3, "nodes": nodes})
 
 	assert_null(loaded)
 	assert_string_contains(" / ".join(serializer.errors), expected_message)
@@ -128,7 +128,7 @@ func test_idが整数でない場合はエラーになる():
 
 
 func test_エラーがなければerrorsは空になる():
-	serializer.from_dict({"version": 2, "nodes": [_entry(1, 2)]})
+	serializer.from_dict({"version": 3, "nodes": [_entry(1, 2)]})
 
 	serializer.from_dict(serializer.to_dict(_make_tree()))
 
@@ -161,7 +161,7 @@ func test_flatとincreasedは0だとエラーになる():
 
 
 func test_flatはキーストーンの代償としてマイナスにできる():
-	var loaded := serializer.from_dict({"version": 2, "nodes": [
+	var loaded := serializer.from_dict({"version": 3, "nodes": [
 		_root_entry(), _entry(1, 0, [_flat("attack", 8), _flat("defense", -8)])]})
 
 	assert_not_null(loaded, " / ".join(serializer.errors))
@@ -303,7 +303,7 @@ func test_未知の系統はエラーになる():
 	var entry := _entry(1, 0)
 	entry["archetype"] = "mage"
 
-	var tree := serializer.from_dict({"version": 2, "nodes": [_root_entry(), entry]})
+	var tree := serializer.from_dict({"version": 3, "nodes": [_root_entry(), entry]})
 
 	assert_null(tree)
 	assert_string_contains(" ".join(serializer.errors), "archetype")
@@ -330,5 +330,19 @@ func test_遺伝子が知っているステータス2つでなければエラー
 			var entry := _entry(1, 0)
 			entry[key] = wrong
 
-			assert_null(serializer.from_dict({"version": 2, "nodes": [_root_entry(), entry]}), "%s: %s" % [key, wrong])
+			assert_null(serializer.from_dict({"version": 3, "nodes": [_root_entry(), entry]}), "%s: %s" % [key, wrong])
 			assert_string_contains(" ".join(serializer.errors), key)
+
+
+func test_防御力の式が変わる前の版は防御力の値を新しい式に合わせて読み込む():
+	var data := {"version": 2, "nodes": [_root_entry(),
+		_entry(1, 0, [_flat("defense", 15), _flat("hp", 20)]),
+		_entry(2, 1, [_flat("defense", 1), _flat("defense", -8)]),
+		_entry(3, 2, [{"type": "convert", "from": "dodge", "to": "defense", "ratio": 200}])]}
+
+	var tree := serializer.from_dict(data)
+
+	assert_eq(tree.get_node(1).effects, [_flat("defense", 2), _flat("hp", 20)])
+	assert_eq(tree.get_node(2).effects, [_flat("defense", 1), _flat("defense", -1)], "0にはしない")
+	assert_eq(tree.get_node(3).effects[0]["ratio"], 30)
+	assert_eq(data["nodes"][1]["effects"][0]["value"], 15, "渡したデータは変えない")

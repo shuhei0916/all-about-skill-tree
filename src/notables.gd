@@ -13,7 +13,7 @@ const ALL := [
 
 	{"gene": "attack", "name": "前のめり", "effects": [
 		{"type": "flat", "stat": "attack", "value": 36},
-		{"type": "flat", "stat": "defense", "value": -4}]},
+		{"type": "flat", "stat": "defense", "value": -1}]},
 	{"gene": "attack", "name": "腰を据えた一撃", "effects": [
 		{"type": "flat", "stat": "attack", "value": 12},
 		{"type": "flat", "stat": "attack", "value": 32, "condition": "standing_still"}]},
@@ -22,13 +22,13 @@ const ALL := [
 		{"type": "grow", "by": "kills", "every": 10, "stat": "attack", "value": 4}]},
 
 	{"gene": "defense", "name": "根を張る", "effects": [
-		{"type": "flat", "stat": "defense", "value": 5},
-		{"type": "flat", "stat": "defense", "value": 20, "condition": "standing_still"}]},
+		{"type": "flat", "stat": "defense", "value": 1},
+		{"type": "flat", "stat": "defense", "value": 4, "condition": "standing_still"}]},
 	{"gene": "defense", "name": "鎧の重み", "effects": [
-		{"type": "flat", "stat": "defense", "value": 16},
+		{"type": "flat", "stat": "defense", "value": 3},
 		{"type": "flat", "stat": "move_speed", "value": -15}]},
 	{"gene": "defense", "name": "押し返し", "effects": [
-		{"type": "flat", "stat": "defense", "value": 5},
+		{"type": "flat", "stat": "defense", "value": 1},
 		{"type": "trigger", "on": "hurt", "chance": 100, "do": "burst", "value": 150}]},
 
 	{"gene": "hp_regen", "name": "巡る血潮", "effects": [
@@ -112,7 +112,7 @@ const ALL := [
 
 	{"gene": "knockback", "name": "地ならし", "effects": [
 		{"type": "flat", "stat": "knockback", "value": 10},
-		{"type": "flat", "stat": "defense", "value": 4}]},
+		{"type": "flat", "stat": "defense", "value": 1}]},
 	{"gene": "knockback", "name": "突き放し", "effects": [
 		{"type": "flat", "stat": "knockback", "value": 4},
 		{"type": "per", "from": "knockback", "unit": 1, "stat": "crit_damage", "value": 2}]},
@@ -122,5 +122,5 @@ const ALL := [
 		{"type": "flat", "stat": "move_speed", "value": 10}]},
 	{"gene": "drop_rate", "name": "欲張り", "effects": [
 		{"type": "flat", "stat": "drop_rate", "value": 9},
-		{"type": "flat", "stat": "defense", "value": -4}]},
+		{"type": "flat", "stat": "defense", "value": -1}]},
 ]

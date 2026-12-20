@@ -30,7 +30,7 @@ const BASE := {
 	"hp": 100,
 	## 武器のダメージに掛ける倍率（%）
 	"attack": 100,
-	"defense": 10,
+	"defense": 0,
 	## 武器が攻撃する速さに掛ける倍率（%）
 	"speed": 100,
 	"crit_chance": 5,
@@ -57,6 +57,8 @@ const BASE := {
 	"pierce": 0,
 }
 
+## 受けるダメージが半分になる防御力
+const DEFENSE_HALF := 15.0
 ## 武器を持っていないときのダメージ
 const BASE_DAMAGE := 10.0
 
@@ -141,6 +143,13 @@ static func effect_stat(effect: Dictionary) -> String:
 ## 武器に加わるステータスか。一覧では、値そのものではなく上乗せの分（0 から始まる）を出す。
 static func is_bonus(stat: String) -> bool:
 	return stat == "attack" or stat == "speed" or WEAPON_STATS.has(stat)
+
+
+## 防御力が defense のときに、受けるダメージに掛ける倍率。Brotato の Armor と同じ式で、
+## 防御力1ごとに、耐えられるダメージの合計が 1/15（約6.7%）ずつ増える。マイナスならダメージが増えるが、2倍は超えない。
+static func damage_rate(defense: float) -> float:
+	var rate := DEFENSE_HALF / (DEFENSE_HALF + absf(defense))
+	return rate if defense >= 0.0 else 2.0 - rate
 
 
 ## ステータスが stats のときの、weapon（Item.weapon。空なら基本の攻撃）の弾1発のダメージ。

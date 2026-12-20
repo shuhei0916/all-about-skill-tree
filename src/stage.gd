@@ -1,7 +1,7 @@
 class_name Stage
 extends RefCounted
 ## 移動操作型の対CPU戦1ウェーブ分のロジック。描画からは切り離し、step で時間を進める。
-## ダメージ = 武器のダメージ × 攻撃力% × (クリティカルならクリティカルダメージ%) × 100 / (100 + 相手の防御力)
+## ダメージ = 武器のダメージ × 攻撃力% × (クリティカルならクリティカルダメージ%) × 相手の防御力による倍率（Stats.damage_rate）
 
 enum State { PLAYING, CLEARED, FAILED }
 
@@ -41,9 +41,7 @@ const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
 ## 毎秒湧く敵の数。ウェーブの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）
-## 2026-12-18 に、逃げ回る自動操縦でノードをランダムに振る20本のツリーで、湧き方を変える前と同じ
-## 中央値5・最小3ウェーブ目で力尽きるように合わせた（COUNT_GROWTH と PlayerLevel.exp_to_next も込み）。
-## 湧く数は1ウェーブ目が約11体、10ウェーブ目（60秒・倍率3.7）が約120体
+## 湧く数は1ウェーブ目が約11体、10ウェーブ目（60秒・倍率20.7）が約680体
 const SPAWN_RATE_START := 0.12
 const SPAWN_RATE_END := 1.5
 ## 敵どうしが重なったとき、重なりのうち1秒あたりに押し戻す割合（多少の重なりは残る）
@@ -66,9 +64,11 @@ const CHARGER_FROM := 4
 const SHOOTER_FROM := 6
 ## 湧いた数と画面上の敵の数を記録する間隔（秒）。デバッグ表示のグラフに使う
 const HISTORY_INTERVAL := 0.25
-## ウェーブが1つ進むごとに、湧く数がこの割合だけ増える（1ウェーブ目が基準）。
+## ウェーブが1つ進むごとに、湧く数がこの倍率で増える（1ウェーブ目が基準）。
+## 育つほど敵も速く倒せるので、一定の数ずつ増やすと序盤だけが壁になり、後半は楽になる。そのため後半ほど大きく増やす。
+## 2026-12-21 に、強くなるノードと装備を選んで敵を避ける自動操縦で、80回中12回が完走するように合わせた。
 ## 敵の強さはウェーブで変えない。敵が強くなると、こちらが強くなっても火力が伸びた実感がないため、難しさは数で上げる
-const COUNT_GROWTH := 0.3
+const COUNT_GROWTH := 1.4
 ## 制限時間（秒）。Brotato のウェーブ時間に倣い、1ウェーブ目から1つ進むごとに伸びて上限で止まる
 const DURATION_START := 20.0
 const DURATION_GROWTH := 5.0
@@ -183,7 +183,7 @@ static func kind_weights(p_number: int) -> Dictionary:
 
 ## ウェーブの番号ごとの、湧く数の倍率。1ウェーブ目が1
 static func count_multiplier(p_number: int) -> float:
-	return 1.0 + COUNT_GROWTH * (p_number - 1)
+	return pow(COUNT_GROWTH, p_number - 1)
 
 
 ## 時刻 t の、毎秒湧く敵の数。
@@ -652,10 +652,20 @@ func _hurt_player(attack: float, context: Dictionary) -> void:
 ## 重なった敵どうしを押し離す。一度に全部は戻さないので、群れると多少は重なる。
 func _separate_enemies(delta: float) -> void:
 	var ratio := minf(SEPARATION_RATE * delta, 1.0)
-	for i in enemies.size():
-		var a := enemies[i]
-		for j in range(i + 1, enemies.size()):
-			var b := enemies[j]
+	# 総当たりだと数百体で間に合わないので、横に並べて、横の距離だけで届かない相手が出たら打ち切る
+	var sorted := enemies.duplicate()
+	sorted.sort_custom(func(a: StageEnemy, b: StageEnemy): return a.position.x < b.position.x)
+	var xs := PackedFloat32Array()
+	var widest := 0.0
+	for enemy in sorted:
+		xs.append(enemy.position.x)
+		widest = maxf(widest, enemy.radius)
+	for i in sorted.size():
+		var a: StageEnemy = sorted[i]
+		for j in range(i + 1, sorted.size()):
+			if xs[j] - xs[i] >= a.radius + widest:
+				break
+			var b: StageEnemy = sorted[j]
 			var offset := b.position - a.position
 			var reach := a.radius + b.radius
 			var distance := offset.length()
@@ -677,4 +687,4 @@ func _touches_player(enemy: StageEnemy) -> bool:
 
 
 func _damage(attack: float, target_defense: float) -> float:
-	return attack * 100.0 / (100.0 + target_defense)
+	return attack * Stats.damage_rate(target_defense)

@@ -3,7 +3,8 @@ extends RefCounted
 ## スキルツリーとJSON互換の辞書を相互に変換する。
 ## 保存するのは構造・種類・効果だけで、深さと座標は読み込み時に計算する。
 
-const VERSION := 2
+## 3 で防御力の式が変わり、1ポイントの重さが約7倍になった
+const VERSION := 3
 const REQUIRED_KEYS := ["id", "parent", "kind", "effects"]
 const KINDS := ["root", "small", "notable", "keystone"]
 const EFFECT_TYPES := ["flat", "increased", "more", "on_hit", "override", "convert", "per", "grow", "trigger"]
@@ -64,6 +65,8 @@ func from_dict(data: Dictionary) -> SkillTree:
 	errors.clear()
 	if data.get("version") == 1:
 		data = _upgrade_from_v1(data)
+	if data.get("version") == 2:
+		data = _upgrade_from_v2(data)
 	var entries := _validate_entries(data)
 	if not errors.is_empty():
 		return null
@@ -92,7 +95,32 @@ func _upgrade_from_v1(data: Dictionary) -> Dictionary:
 			var kind := "root" if entry.get("parent") == -1 else "small"
 			entry = {"id": entry.get("id"), "parent": entry.get("parent"), "kind": kind, "effects": effects}
 		nodes.append(entry)
-	return {"version": VERSION, "nodes": nodes}
+	return {"version": 2, "nodes": nodes}
+
+
+## version 2 の防御力の値を、今の式で同じくらいの固さになる値に置き換える。
+func _upgrade_from_v2(data: Dictionary) -> Dictionary:
+	data = data.duplicate(true)
+	data["version"] = VERSION
+	if not data.get("nodes") is Array:
+		return data
+	for entry in data["nodes"]:
+		if not entry is Dictionary or not entry.get("effects") is Array:
+			continue
+		for effect in entry["effects"]:
+			if not effect is Dictionary:
+				continue
+			if effect.get("type") == "convert" and effect.get("to") == "defense":
+				_rescale_defense(effect, "ratio")
+			elif effect.get("type") in ["flat", "per", "grow"] and effect.get("stat") == "defense":
+				_rescale_defense(effect, "value")
+	return data
+
+
+func _rescale_defense(effect: Dictionary, key: String) -> void:
+	var value = effect.get(key)
+	if _is_integer(value) and value != 0:
+		effect[key] = int(signf(value)) * maxi(1, roundi(absf(value) * Stats.DEFENSE_HALF / 100.0))
 
 
 func _validate_entries(data: Dictionary) -> Array:

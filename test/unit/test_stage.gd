@@ -63,8 +63,7 @@ func test_敵がプレイヤーに触れるとダメージを与えしばらく�
 	var stage := _stage()
 	var enemy := stage.spawn_enemy(stage.player_position + Vector2(20, 0))
 	enemy.hp = 100000.0
-	# 攻撃力8 × 100 / (100 + 防御10)
-	var damage := 8.0 * 100.0 / 110.0
+	var damage := 8.0
 
 	stage.step(0.1, Vector2.ZERO)
 	assert_almost_eq(stage.player_hp, 100.0 - damage, 0.001)

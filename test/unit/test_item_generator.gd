@@ -36,13 +36,13 @@ func test_種類とレアリティを指定してアイテムを作れる():
 	assert_eq(item.slot, "armor")
 	assert_eq(item.rarity, "common")
 	assert_eq(item.size, Vector2i(2, 3))
-	assert_eq(item.effects, [{"type": "flat", "stat": "defense", "value": 8}])
+	assert_eq(item.effects, [{"type": "flat", "stat": "defense", "value": 1}])
 
 
 func test_作ったアイテムの効果を書き換えても次に作るものは変わらない():
 	ItemGenerator.create("leather_armor", "common").effects[0]["value"] = 99
 
-	assert_eq(ItemGenerator.create("leather_armor", "common").effects[0]["value"], 8)
+	assert_eq(ItemGenerator.create("leather_armor", "common").effects[0]["value"], 1)
 
 
 func test_レアリティが1つ上がるとどの種類も性能が上がり下がる効果はない():

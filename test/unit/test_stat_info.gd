@@ -17,9 +17,9 @@ func test_今の値で実際にどうなるかを書く():
 
 
 func test_防御力は実際に減るダメージの割合で書く():
-	assert_string_contains(_meaning("defense", 25), "20% 減る")
+	assert_string_contains(_meaning("defense", 12), "44% 減る")
 	assert_string_contains(_meaning("defense", 0), "0% 減る")
-	assert_string_contains(_meaning("defense", -20), "25% 増える")
+	assert_string_contains(_meaning("defense", -15), "50% 増える")
 
 
 func test_基礎値からの変化を文で書く():

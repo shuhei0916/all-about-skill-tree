@@ -282,8 +282,8 @@ func test_ステータスは見出しのすぐ下に上乗せなら分類をほ�
 
 	allocation.extra_sources = [{"label": "革の鎧", "effects": [{"type": "flat", "stat": "defense", "value": 8}]}]
 	tooltip.show_stat("defense", allocation)
-	assert_true(tooltip.text.begins_with("防御力 18\n防御力が 8 上昇している\n"), tooltip.text)
-	assert_string_contains(tooltip.text, "基礎：10")
+	assert_true(tooltip.text.begins_with("防御力 8\n防御力が 8 上昇している\n"), tooltip.text)
+	assert_string_contains(tooltip.text, "基礎：0")
 
 
 func test_枠の外に出す説明は枠に重ならず高さを行に合わせる():
@@ -325,7 +325,7 @@ func test_比較で横に出す説明にだけ装備中と書く():
 
 func test_武器に付いた体への効果は性能に続けて書く():
 	tooltip.show_item(ItemGenerator.create("shield_bow", "common"), Equipment.new())
-	assert_true(tooltip.text.ends_with("防御力 +6"), tooltip.text)
+	assert_true(tooltip.text.ends_with("防御力 +1"), tooltip.text)
 
 	tooltip.show_item(ItemGenerator.create("blood_sickle", "common"), Equipment.new())
 	assert_string_contains(tooltip.text, "ライフスティール：6%")

@@ -246,7 +246,7 @@ func test_アイテムを売るとステータスとクレジットに反映さ�
 
 	assert_null(main._equipment.get_item("armor"))
 	assert_eq(main._credits_label.text, "クレジット 1")
-	assert_eq(main._stat_panel._value_labels["defense"].text, "10")
+	assert_eq(main._stat_panel._value_labels["defense"].text, "0")
 	assert_eq(RunSave.load_run()["credits"], 1)
 
 

@@ -175,14 +175,14 @@ func test_overrideはほかの効果に関係なくステータスをその値�
 
 
 func test_convertはfromの値のratio割合をtoに足しfromを0にする():
-	# 回避率 0+10 = 10 → 防御力に 10 × 200% = 20 を足す → 10 + 20 = 30
+	# 回避率 0+10 = 10 → 防御力に 10 × 200% = 20 を足す → 0 + 20 = 20
 	var stats := Stats.calculate([
 		{"type": "flat", "stat": "dodge", "value": 10},
 		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 200},
 	])
 
 	assert_almost_eq(stats["dodge"], 0.0, 0.001)
-	assert_almost_eq(stats["defense"], 30.0, 0.001)
+	assert_almost_eq(stats["defense"], 20.0, 0.001)
 
 
 func test_convertはfromの上限を掛ける前の値を使う():
@@ -192,7 +192,7 @@ func test_convertはfromの上限を掛ける前の値を使う():
 		{"type": "convert", "from": "dodge", "to": "defense", "ratio": 100},
 	])
 
-	assert_almost_eq(stats["defense"], 110.0, 0.001)
+	assert_almost_eq(stats["defense"], 100.0, 0.001)
 
 
 func test_変換で足された値にもtoのincreasedとmoreが掛かる():
@@ -204,7 +204,7 @@ func test_変換で足された値にもtoのincreasedとmoreが掛かる():
 		{"type": "more", "stat": "defense", "value": 100},
 	])
 
-	assert_almost_eq(stats["defense"], 60.0, 0.001)
+	assert_almost_eq(stats["defense"], 30.0, 0.001)
 
 
 func test_overrideを常にその値として表示する():
@@ -256,7 +256,7 @@ func test_ステータスの内訳には変換と上書きと条件付きの効�
 	]
 
 	assert_eq(Stats.breakdown("defense", sources), [
-		"基礎 10",
+		"基礎 0",
 		"鉄壁　回避率から変換（1%につき +1）",
 		"毒手　敵が毒のとき +20%",
 	])
@@ -310,3 +310,17 @@ func test_攻撃力は武器のダメージに攻撃速度は武器の速さに�
 	assert_almost_eq(Stats.weapon_damage(stats, weapon), 20.2, 0.001, "攻撃力 +1% でダメージが1%増える")
 	assert_almost_eq(Stats.attacks_per_second(stats, weapon), 3.0, 0.001)
 	assert_almost_eq(Stats.weapon_damage(Stats.calculate([]), {}), 10.0, 0.001, "武器がなければ基本の攻撃")
+
+
+func test_防御力は15でダメージが半分になり増やすほど伸びが緩やかになる():
+	assert_eq(Stats.BASE["defense"], 0)
+	assert_almost_eq(Stats.damage_rate(0.0), 1.0, 0.001)
+	assert_almost_eq(Stats.damage_rate(5.0), 0.75, 0.001)
+	assert_almost_eq(Stats.damage_rate(15.0), 0.5, 0.001)
+	assert_almost_eq(Stats.damage_rate(60.0), 0.2, 0.001)
+
+
+func test_マイナスの防御力は受けるダメージを増やすが2倍は超えない():
+	assert_almost_eq(Stats.damage_rate(-15.0), 1.5, 0.001)
+	assert_almost_eq(Stats.damage_rate(-30.0), 1.6667, 0.001)
+	assert_lt(Stats.damage_rate(-100000.0), 2.0)
