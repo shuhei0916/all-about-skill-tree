@@ -79,6 +79,7 @@ var _finished_emitted := false
 
 
 func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_route_bar = RouteBar.new()
 	_route_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(_route_bar)
@@ -258,8 +259,8 @@ func _draw() -> void:
 	_draw_range(player, stage.attack_range() * view_scale, arena)
 	for coin in stage.coins:
 		var coin_center := to_screen(coin)
-		draw_circle(coin_center, 6.0 * view_scale, COLOR_OUTLINE)
-		draw_circle(coin_center, 4.5 * view_scale, COLOR_COIN)
+		_draw_disc(coin_center, 6.0 * view_scale, COLOR_OUTLINE)
+		_draw_disc(coin_center, 4.5 * view_scale, COLOR_COIN)
 	for drop in stage.drops:
 		_draw_drop(drop, view_scale)
 	for enemy in stage.enemies:
@@ -269,14 +270,14 @@ func _draw() -> void:
 	_draw_player(player, view_scale)
 	for projectile in stage.enemy_projectiles:
 		var center := to_screen(projectile.position)
-		draw_circle(center, (Stage.ENEMY_PROJECTILE_RADIUS + 2.0) * view_scale, COLOR_OUTLINE)
-		draw_circle(center, Stage.ENEMY_PROJECTILE_RADIUS * view_scale, COLOR_ENEMY_PROJECTILE)
+		_draw_disc(center, (Stage.ENEMY_PROJECTILE_RADIUS + 2.0) * view_scale, COLOR_OUTLINE)
+		_draw_disc(center, Stage.ENEMY_PROJECTILE_RADIUS * view_scale, COLOR_ENEMY_PROJECTILE)
 	for projectile in stage.projectiles:
 		var tip := to_screen(projectile.position)
 		# 進行方向に短い尾を引いて、飛んでいる向きが分かるようにする
 		var tail := tip - projectile.velocity.normalized() * 10.0 * view_scale
 		draw_line(tail, tip, COLOR_PROJECTILE, Stage.PROJECTILE_RADIUS * view_scale)
-		draw_circle(tip, Stage.PROJECTILE_RADIUS * view_scale, COLOR_PROJECTILE)
+		_draw_disc(tip, Stage.PROJECTILE_RADIUS * view_scale, COLOR_PROJECTILE)
 	_draw_damage_numbers()
 	_draw_hud()
 	if debug_visible:
@@ -297,11 +298,12 @@ func _draw_ground(view_scale: float) -> void:
 
 
 func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
-	var points := PackedVector2Array()
-	for i in 12:
-		var t := TAU * i / 12.0
-		points.append(center + Vector2(cos(t) * radius.x, sin(t) * radius.y))
-	draw_colored_polygon(points, color)
+	draw_texture_rect(RoundTexture.disc(), Rect2(center - radius, radius * 2.0), false, color)
+
+
+## 塗った円。数が多いので、draw_circle ではなく画像で描く（RoundTexture）。
+func _draw_disc(center: Vector2, radius: float, color: Color) -> void:
+	_draw_ellipse(center, Vector2.ONE * radius, color)
 
 
 ## 射程の円は、アリーナの外にはみ出す部分を切り取って描く。
@@ -316,8 +318,8 @@ func _draw_range(center: Vector2, radius: float, arena: Rect2) -> void:
 
 func _draw_player(center: Vector2, view_scale: float) -> void:
 	var radius := Stage.PLAYER_RADIUS * view_scale
-	draw_circle(center, radius + 2.5, COLOR_OUTLINE)
-	draw_circle(center, radius, COLOR_PLAYER)
+	_draw_disc(center, radius + 2.5, COLOR_OUTLINE)
+	_draw_disc(center, radius, COLOR_PLAYER)
 	_draw_eyes(center, radius, _facing)
 
 
@@ -326,8 +328,8 @@ func _draw_eyes(center: Vector2, radius: float, looking: Vector2) -> void:
 	var side := Vector2(-looking.y, looking.x)
 	for side_sign: float in [-1.0, 1.0]:
 		var eye: Vector2 = center + looking * radius * 0.35 + side * side_sign * radius * 0.35
-		draw_circle(eye, radius * 0.26, Color.WHITE)
-		draw_circle(eye + looking * radius * 0.1, radius * 0.13, COLOR_OUTLINE)
+		_draw_disc(eye, radius * 0.26, Color.WHITE)
+		_draw_disc(eye + looking * radius * 0.1, radius * 0.13, COLOR_OUTLINE)
 
 
 func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
@@ -347,20 +349,21 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 		looking = enemy.dash_direction
 	if blind:
 		color = color.lerp(COLOR_BLIND, 0.6)
-	draw_circle(center, radius + 2.5, COLOR_OUTLINE)
+	_draw_disc(center, radius + 2.5, COLOR_OUTLINE)
 	match enemy.kind:
 		"charger":
 			# 頭の角
 			var side := Vector2(-looking.y, looking.x)
 			for side_sign: float in [-1.0, 1.0]:
 				var base := center + looking * radius * 0.5 + side * side_sign * radius * 0.6
-				draw_colored_polygon(PackedVector2Array([base - side * side_sign * radius * 0.3, base + side * side_sign * radius * 0.25,
-					base + (looking * 0.9 + side * side_sign * 0.5) * radius * 0.8]), COLOR_OUTLINE.lerp(color, 0.3))
+				var horn := COLOR_OUTLINE.lerp(color, 0.3)
+				draw_primitive(PackedVector2Array([base - side * side_sign * radius * 0.3, base + side * side_sign * radius * 0.25,
+					base + (looking * 0.9 + side * side_sign * 0.5) * radius * 0.8]), PackedColorArray([horn, horn, horn]), PackedVector2Array())
 		"shooter":
 			# 砲身
 			draw_line(center, center + looking * radius * 1.5, COLOR_OUTLINE, radius * 0.7)
 			draw_line(center, center + looking * radius * 1.4, color.darkened(0.3), radius * 0.45)
-	draw_circle(center, radius, color)
+	_draw_disc(center, radius, color)
 	_draw_eyes(center, radius, looking)
 	if blind:
 		var font := ThemeDB.fallback_font
@@ -368,7 +371,8 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 		draw_string_outline(font, mark, "?", HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 18, 4, COLOR_OUTLINE)
 		draw_string(font, mark, "?", HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 18, Color.WHITE)
 	if enemy.statuses.has("poison"):
-		draw_arc(center, radius + 4.0, 0.0, TAU, 24, COLOR_POISON, 2.0)
+		var outer := Vector2.ONE * (radius + 5.0)
+		draw_texture_rect(RoundTexture.ring(), Rect2(center - outer, outer * 2.0), false, COLOR_POISON)
 	if enemy.hp < enemy.max_hp:
 		var top_left := center + Vector2(-radius, -radius - 8.0)
 		draw_rect(Rect2(top_left, Vector2(radius * 2.0, 4.0)), COLOR_ENEMY_HP_BACK)
@@ -406,7 +410,7 @@ func _draw_despawned(view_scale: float) -> void:
 	for enemy in stage.despawned:
 		var center := to_screen(enemy.position)
 		var radius := enemy.radius * view_scale
-		draw_circle(center, radius * (1.0 - t), Color(ENEMY_COLORS[enemy.kind], 1.0 - t))
+		_draw_disc(center, radius * (1.0 - t), Color(ENEMY_COLORS[enemy.kind], 1.0 - t))
 		draw_arc(center, radius * (1.0 + t), 0.0, TAU, 24, Color(1, 1, 1, 0.8 * (1.0 - t)), 2.0)
 
 
