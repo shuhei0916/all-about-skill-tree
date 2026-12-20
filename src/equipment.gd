@@ -29,6 +29,15 @@ func put(slot: String, item: Item) -> void:
 	_items[slot] = item
 
 
+## item を、装備欄かインベントリのあった所から取り除く（合成・売却用）。
+func take(item: Item, inventory: Inventory) -> void:
+	var slot := slot_of(item)
+	if slot != "":
+		put(slot, null)
+	else:
+		inventory.remove(item)
+
+
 ## item を装備しているスロット。装備していなければ ""。
 func slot_of(item: Item) -> String:
 	for slot in SLOTS:

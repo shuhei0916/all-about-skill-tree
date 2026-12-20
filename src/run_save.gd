@@ -11,7 +11,7 @@ const DEFAULT_PATH := "user://run.json"
 static var path := DEFAULT_PATH
 
 
-static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: int, inventory: Inventory, equipment: Equipment) -> void:
+static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: int, inventory: Inventory, equipment: Equipment, credits: int) -> void:
 	if path == "":
 		return
 	var items := inventory.items.map(func(item: Item):
@@ -28,6 +28,7 @@ static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: 
 		"points": allocation.points,
 		"level": level.level,
 		"exp": level.exp,
+		"credits": credits,
 		"stage_number": stage_number,
 		"inventory": items,
 		"equipment": slots,
@@ -44,7 +45,7 @@ static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: 
 		push_warning("自動保存できません: %s" % error_string(error))
 
 
-## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment"} を返す。なければ {}。
+## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment", "credits"} を返す。なければ {}。
 ## 読めない保存は、調べられるよう名前に .broken を付けて残し、{} を返す。
 static func load_run() -> Dictionary:
 	if path == "" or not FileAccess.file_exists(path):
@@ -90,7 +91,9 @@ static func _restore(data: Dictionary) -> Dictionary:
 		if item != null and Equipment.slots_for(item).has(slot):
 			equipment.put(slot, item)
 	allocation.extra_sources = equipment.sources()
-	return {"allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
+	# クレジットができる前の保存には "credits" がない
+	var credits = data.get("credits", 0.0)
+	return {"credits": int(credits) if credits is float else 0, "allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
 		"stage_number": clampi(int(data["stage_number"]), 1, StageRoute.LENGTH)}
 
 

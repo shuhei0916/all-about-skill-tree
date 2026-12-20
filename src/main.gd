@@ -18,6 +18,8 @@ var _route_bar: RouteBar
 ## ウェーブで拾ったアイテムと装備。ランをやり直すと空に戻る
 var _inventory := Inventory.new()
 var _equipment := Equipment.new()
+## クレジットと、売却・EXPの購入
+var _shop := Shop.new()
 
 var _tree_screen: Control
 var _stage_view: StageView
@@ -33,6 +35,8 @@ var _seed_edit: LineEdit
 var _title_label: Label
 var _level_label: Label
 var _points_label: Label
+var _credits_label: Label
+var _exp_button: Button
 var _stat_panel: StatPanel
 ## レアリティ -> 今のレベルでのドロップ率のラベル
 var _odds_labels := {}
@@ -88,6 +92,8 @@ func _restore_run(run: Dictionary) -> void:
 	_level = run["level"]
 	_inventory = run["inventory"]
 	_equipment = run["equipment"]
+	_shop = Shop.new()
+	_shop.credits = run["credits"]
 	_stage_number = run["stage_number"]
 	_title_label.text = "スキルツリー"
 	_message_label.text = ""
@@ -95,7 +101,7 @@ func _restore_run(run: Dictionary) -> void:
 
 
 func _autosave() -> void:
-	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment)
+	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop.credits)
 
 
 func _build_ui() -> void:
@@ -209,7 +215,7 @@ func _make_frame() -> PanelContainer:
 	return frame
 
 
-## 左の列: レベル・スキルポイント・ステータスの表。
+## 左の列: レベル・スキルポイント・クレジット・ステータスの表。
 func _make_status_column() -> Control:
 	var frame := _make_frame()
 	var lines := VBoxContainer.new()
@@ -221,8 +227,15 @@ func _make_status_column() -> Control:
 	lines.add_child(title)
 	_level_label = _make_label("")
 	lines.add_child(_level_label)
+	var wallet := HBoxContainer.new()
+	lines.add_child(wallet)
 	_points_label = _make_label("")
-	lines.add_child(_points_label)
+	_points_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wallet.add_child(_points_label)
+	_credits_label = _make_label("")
+	wallet.add_child(_credits_label)
+	_exp_button = _make_button("EXP +%d（%d クレジット）" % [Shop.EXP_AMOUNT, Shop.EXP_PRICE], _buy_exp)
+	lines.add_child(_exp_button)
 	lines.add_child(HSeparator.new())
 	_stat_panel = StatPanel.new()
 	_stat_panel.stat_hovered.connect(_on_stat_hovered)
@@ -263,13 +276,14 @@ func _make_inventory_column() -> Control:
 	_inventory_view.equipment_changed.connect(_on_equipment_changed)
 	_inventory_view.items_merged.connect(_on_items_merged)
 	_inventory_view.merge_failed.connect(_on_merge_failed)
+	_inventory_view.sell_requested.connect(_on_sell_requested)
 	_inventory_view.gui_input.connect(_on_view_gui_input.bind(_inventory_view))
 	_inventory_view.mouse_exited.connect(func(): _hide_tooltip())
 	_inventory_view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	frame.add_child(_inventory_view)
 
 	_start_button = _make_button("", _start_stage)
-	_start_button.custom_minimum_size.y = 56
+	_start_button.custom_minimum_size.y = 50
 	_start_button.add_theme_font_size_override("font_size", 24)
 	return _make_column([frame, _start_button])
 
@@ -410,6 +424,7 @@ func _show_tree(tree: SkillTree) -> void:
 	_level = PlayerLevel.new()
 	_inventory = Inventory.new()
 	_equipment = Equipment.starter()
+	_shop = Shop.new()
 	_allocation.extra_sources = _equipment.sources()
 	_stage_number = 1
 	_title_label.text = "スキルツリー"
@@ -471,10 +486,10 @@ func _on_stage_finished(stage: Stage) -> void:
 		_allocation.points += gained
 		_stage_number += 1
 		_title_label.text = "ウェーブ %d クリア！" % stage.number
-		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　アイテム +%d" % [stage.kills, stage.exp, gained, stage.loot.size()]
-		var discarded := _store_loot(stage.loot)
-		if discarded > 0:
-			_message_label.text += "（インベントリに入りきらない%d個は捨てた）" % discarded
+		_shop.credits += stage.credits
+		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　クレジット +%d　アイテム +%d" \
+			% [stage.kills, stage.exp, gained, stage.credits, stage.loot.size()]
+		_store_loot(stage.loot)
 		_refresh_status()
 		_autosave()
 	else:
@@ -485,14 +500,19 @@ func _on_stage_finished(stage: Stage) -> void:
 		_message_label.text = "ウェーブ1からやり直します（ツリーの形はそのまま）"
 
 
-## 拾ったアイテムをインベントリに入れ、入りきらなかった数を返す。
-func _store_loot(loot: Array[Item]) -> int:
-	var discarded := 0
-	for item in loot:
+## 拾ったアイテムを、レアリティの高いものから順にインベントリに入れる。入りきらないものは売り、結果の文に書き足す。
+func _store_loot(loot: Array[Item]) -> void:
+	var sorted := loot.duplicate()
+	sorted.sort_custom(func(a: Item, b: Item): return Item.RARITIES.find(a.rarity) > Item.RARITIES.find(b.rarity))
+	var before := _shop.credits
+	var sold := 0
+	for item in sorted:
 		if not _inventory.add(item):
-			discarded += 1
+			_shop.sell(item, _inventory, _equipment)
+			sold += 1
+	if sold > 0:
+		_message_label.text += "（入りきらない%d個を売却　クレジット +%d）" % [sold, _shop.credits - before]
 	_inventory_view.queue_redraw()
-	return discarded
 
 
 func _refresh_status() -> void:
@@ -500,6 +520,8 @@ func _refresh_status() -> void:
 	_points_label.text = "スキルポイント %d" % _allocation.points
 	# 振れるポイントが残っていれば目立たせる
 	_points_label.add_theme_color_override("font_color", Color("f2c14e") if _allocation.points > 0 else Color("b8bcc8"))
+	_credits_label.text = "クレジット %d" % _shop.credits
+	_exp_button.disabled = not _shop.can_buy_exp()
 	_start_button.text = "GO（ウェーブ %d / %d）" % [_stage_number, StageRoute.LENGTH]
 	_route_bar.current = _stage_number
 	_stat_panel.show_stats(_allocation.stats())
@@ -589,6 +611,21 @@ func _on_stat_hovered(stat: String) -> void:
 func _on_items_merged(_item: Item) -> void:
 	_sound.play("merge")
 	_apply_equipment()
+
+
+func _on_sell_requested(item: Item) -> void:
+	_shop.sell(item, _inventory, _equipment)
+	_sound.play("coin")
+	_apply_equipment()
+
+
+func _buy_exp() -> void:
+	var gained := _shop.buy_exp(_level)
+	_allocation.points += gained
+	if gained > 0:
+		_sound.play("unlock")
+	_refresh_status()
+	_autosave()
 
 
 func _on_merge_failed(reason: String) -> void:

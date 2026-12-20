@@ -635,3 +635,33 @@ func test_ドロップ率はステータスで決まり拾う前のレアリテ�
 
 	assert_almost_eq(counts[0], Stats.BASE["drop_rate"] / 100.0, 0.04)
 	assert_almost_eq(counts[40], (Stats.BASE["drop_rate"] + 40) / 100.0, 0.05)
+
+
+func test_敵を倒すとときどきクレジットを落とす():
+	var stage := Stage.new([], 5)
+	for i in 1000:
+		stage._defeat(stage.spawn_enemy(Vector2(50, 50)))
+
+	assert_almost_eq(stage.coins.size() / 1000.0, Stage.CREDIT_RATE, 0.04)
+	assert_eq(stage.credits, 0, "拾うまでは増えない")
+
+
+func test_クレジットは近づくと拾い離れていれば残る():
+	var stage := Stage.new([], 1)
+	stage.coins.assign([stage.player_position, stage.player_position + Vector2(200, 0)])
+
+	stage.step(0.01, Vector2.ZERO)
+
+	assert_eq(stage.credits, 1)
+	assert_eq(stage.coins.size(), 1)
+	assert_has(stage.take_events(), "coin")
+
+
+func test_クリアすると拾い忘れたクレジットもすべて手に入る():
+	var stage := Stage.new([], 1)
+	stage.coins.assign([Vector2.ZERO, Vector2.ZERO])
+
+	stage._clear_field()
+
+	assert_eq(stage.credits, 2)
+	assert_eq(stage.coins.size(), 0)

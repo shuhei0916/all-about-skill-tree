@@ -18,7 +18,7 @@ static func merge(source: Item, target: Item, inventory: Inventory, equipment: E
 	if not can_merge(source, target):
 		return null
 	var result := ItemGenerator.create(target.base_id, Item.RARITIES[Item.RARITIES.find(target.rarity) + 1])
-	_take(source, inventory, equipment)
+	equipment.take(source, inventory)
 	var slot := equipment.slot_of(target)
 	if slot != "":
 		equipment.put(slot, result)
@@ -28,14 +28,6 @@ static func merge(source: Item, target: Item, inventory: Inventory, equipment: E
 		# 同じ種類は同じ大きさなので、必ず同じマスに入る
 		inventory.place(result, cell)
 	return result
-
-
-static func _take(item: Item, inventory: Inventory, equipment: Equipment) -> void:
-	var slot := equipment.slot_of(item)
-	if slot != "":
-		equipment.put(slot, null)
-	else:
-		inventory.remove(item)
 
 
 ## item と合成できる相手。装備中のものを優先する。なければ null。

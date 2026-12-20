@@ -4,6 +4,7 @@ extends Control
 ## アイテムはドラッグ＆ドロップで、マス目の中で動かす・装備欄に入れる・装備欄から外すことができる。
 ## 動かさずに離したとき（クリック）は、インベントリのアイテムなら装備し、装備中のアイテムなら外す。
 ## 同じ種類・同じレアリティのアイテムに重ねて離すか、右クリックすると合成する（ItemMerge）。
+## 下の売却の欄へドラッグするか、Ctrl を押しながらクリックすると売却を知らせる。
 
 signal item_hovered(item: Item)
 ## 装備かインベントリの中身が変わった
@@ -12,6 +13,8 @@ signal equipment_changed
 signal items_merged(item: Item)
 ## 右クリックしたアイテムを合成できなかった。reason はその理由
 signal merge_failed(reason: String)
+## item を売ろうとした。取り除くのは受け取った側
+signal sell_requested(item: Item)
 
 ## 1マスの大きさ。基準の画面（1152×648）の右の列に、装備欄・マス目・次へ進むボタンが縦に収まるようにする
 const CELL := 36.0
@@ -21,6 +24,8 @@ const SLOT_GAP := 8.0
 const GAP := 6.0
 ## 「装備」「インベントリ」の見出しの高さ
 const HEADER := 30.0
+## マス目の下の、売却の欄の高さ
+const SELL_HEIGHT := 26.0
 ## これより動かしたらクリックではなくドラッグとみなす（ピクセル）
 const DRAG_THRESHOLD := 6.0
 const COLOR_CELL := Color("1d1f26")
@@ -30,6 +35,7 @@ const COLOR_ITEM_BACK := Color("2a2633")
 const COLOR_HOVER := Color(1, 1, 1, 0.08)
 const COLOR_TEXT := Color("b8bcc8")
 const COLOR_SLOT_LABEL := Color("4a4e5a")
+const COLOR_CREDIT := Color("f2c14e")
 const COLOR_DROP_OK := Color(0.3, 0.9, 0.4, 0.25)
 const COLOR_DROP_NG := Color(0.9, 0.3, 0.3, 0.25)
 const COLOR_DROP_MERGE := Color(1.0, 0.85, 0.3, 0.45)
@@ -59,7 +65,7 @@ func show_items(p_inventory: Inventory, p_equipment: Equipment) -> void:
 
 
 func _update_minimum_size(columns: int, rows: int) -> void:
-	custom_minimum_size = Vector2(columns * CELL, _grid_origin().y + rows * CELL)
+	custom_minimum_size = Vector2(columns * CELL, _grid_origin().y + rows * CELL + GAP + SELL_HEIGHT)
 
 
 ## 装備欄の位置。PoE に倣い、防具（2×3）と指輪2つを中央に縦に並べ、その左右に武器（2×4）を置く。
@@ -78,6 +84,11 @@ func slot_rect(slot: String) -> Rect2:
 		"ring2":
 			return Rect2(Vector2(center_x + CELL + SLOT_GAP, HEADER + 3 * CELL + SLOT_GAP), Vector2.ONE * CELL)
 	return Rect2()
+
+
+## マス目の下の、ドラッグしてくると売れる欄。
+func sell_rect() -> Rect2:
+	return Rect2(0, custom_minimum_size.y - SELL_HEIGHT, custom_minimum_size.x, SELL_HEIGHT)
 
 
 func _grid_origin() -> Vector2:
@@ -142,12 +153,16 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_cursor = event.position
-		if event.pressed:
+		if event.pressed and event.ctrl_pressed:
+			_sell(item_at(event.position))
+		elif event.pressed:
 			_held = item_at(event.position)
 			if _held != null:
 				_press_position = event.position
 				_grab_offset = event.position - item_rect(_held).position
 				_dragging = false
+		elif _dragging and sell_rect().has_point(event.position):
+			_sell(_held)
 		elif _held != null:
 			var merged := ItemMerge.merge(_held, item_at(event.position), inventory, equipment) if _dragging else null
 			var changed := false
@@ -162,6 +177,14 @@ func _gui_input(event: InputEvent) -> void:
 			_refresh_hovered(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _held == null:
 		_merge_at(event.position)
+
+
+func _sell(item: Item) -> void:
+	_held = null
+	_dragging = false
+	if item != null:
+		sell_requested.emit(item)
+	_refresh_hovered(_cursor)
 
 
 ## 右クリック: position のアイテムを、同じアイテムと合成する。
@@ -266,6 +289,23 @@ func _draw() -> void:
 		_draw_item(_held, Rect2(_cursor - _grab_offset, Vector2(_held.size) * CELL), 0.85)
 		# 掴んだアイテムに隠れないよう、置ける所の印は最後に重ねる
 		_draw_drop_target()
+	# 掴んだアイテムに文字が隠れないよう、最後に描く
+	_draw_sell_area(font)
+
+
+## 売却の欄。カーソルを合わせたか掴んでいるアイテムがあれば、その売値も書く。
+func _draw_sell_area(font: Font) -> void:
+	var rect := sell_rect()
+	var item := _held if _dragging else _hovered
+	draw_rect(rect, COLOR_SLOT)
+	if _dragging and rect.has_point(_cursor):
+		draw_rect(rect, COLOR_DROP_MERGE)
+	draw_rect(rect, COLOR_CELL_LINE, false, 2.0)
+	var text := "ここで離すと売却" if _dragging else "ドラッグか Ctrl+クリックで売却"
+	if item != null:
+		text += "　+%d" % Shop.sell_price(item)
+	draw_string(font, rect.position + Vector2(0, 18), text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 13,
+		COLOR_TEXT if item == null else COLOR_CREDIT)
 
 
 ## ドラッグ中に、放したら入る所を緑（入らなければ赤、合成できる相手なら黄）で示す。

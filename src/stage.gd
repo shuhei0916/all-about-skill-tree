@@ -75,6 +75,8 @@ const DURATION_GROWTH := 5.0
 const DURATION_MAX := 60.0
 ## 落ちたアイテムを拾える、プレイヤーの縁からの距離
 const PICKUP_RADIUS := 24.0
+## 敵を倒したときに、1クレジットを落とす確率
+const CREDIT_RATE := 0.2
 
 ## 何ウェーブ目か。1から始まる
 var number: int
@@ -101,6 +103,10 @@ var kills := 0
 var drops: Array[StageDrop] = []
 ## このウェーブで拾ったアイテム
 var loot: Array[Item] = []
+## 地面に落ちているクレジットの位置。1つにつき1クレジット
+var coins: Array[Vector2] = []
+## 拾ったクレジット
+var credits := 0
 ## クリアしたときに画面から消した敵（消える演出用）。倒したことにはしない
 var despawned: Array[StageEnemy] = []
 
@@ -122,6 +128,7 @@ var _bursts: Array[Vector2] = []
 var _rng := RandomNumberGenerator.new()
 ## ドロップ用の乱数。戦闘の乱数とは分け、ドロップの有無で戦闘の結果が変わらないようにする
 var _loot_rng := RandomNumberGenerator.new()
+var _credit_rng := RandomNumberGenerator.new()
 ## 武器ごとの攻撃ゲージ（weapons と同じ並び）
 var _gauges: Array[float] = []
 ## ウェーブを始めたときのプレイヤーのレベル。ここでは変えない（EXP はクリアしたときに Main が足す）
@@ -133,7 +140,7 @@ var _next_history_time := HISTORY_INTERVAL
 var _exp_fraction := 0.0
 ## 表示用に記録した、弾が当たったときの位置・ダメージ・クリティカルかどうか。take_hits で取り出す
 var _hits: Array[Dictionary] = []
-## 効果音用に記録した出来事（shoot / hit / crit / kill / hurt / pickup / clear / fail）。take_events で取り出す
+## 効果音用に記録した出来事（shoot / hit / crit / kill / hurt / pickup / coin / clear / fail）。take_events で取り出す
 var _events: Array[String] = []
 
 
@@ -149,6 +156,7 @@ func _init(player_effects: Array, seed: int, p_number := 1, p_level: PlayerLevel
 	_triggers = player_effects.filter(func(e: Dictionary): return e["type"] == "trigger")
 	_rng.seed = seed
 	_loot_rng.seed = seed + 1
+	_credit_rng.seed = seed + 2
 	player_max_hp = Stats.calculate(_effects)["hp"]
 	player_hp = player_max_hp
 	_steal_left = player_max_hp * LIFE_STEAL_LIMIT
@@ -441,11 +449,19 @@ func _defeat(enemy: StageEnemy) -> void:
 		# ウェーブ中に溜めた EXP で上がった分も含めた、画面に出ているレベルで決める
 		var level: int = _level.preview(exp)["level"]
 		drops.append(StageDrop.new(enemy.position, ItemGenerator.generate(_loot_rng, level)))
+	if _credit_rng.randf() < CREDIT_RATE:
+		# アイテムと重ならないよう、少しずらして落とす
+		coins.append(enemy.position + Vector2(14, 10))
 	_trigger("kill", enemy.position)
 
 
-## プレイヤーの近くに落ちているアイテムを拾う。
+## プレイヤーの近くに落ちているアイテムとクレジットを拾う。
 func _pick_up() -> void:
+	for coin in coins.duplicate():
+		if coin.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
+			coins.erase(coin)
+			credits += 1
+			_events.append("coin")
 	for drop in drops.duplicate():
 		if drop.position.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
 			drops.erase(drop)
@@ -453,7 +469,7 @@ func _pick_up() -> void:
 			_events.append("pickup")
 
 
-## クリアしたときの後片付け。Brotato と同じく、画面上の敵と弾を消し、拾い忘れたアイテムもすべて拾う。
+## クリアしたときの後片付け。Brotato と同じく、画面上の敵と弾を消し、拾い忘れたアイテムとクレジットもすべて拾う。
 func _clear_field() -> void:
 	despawned = enemies.duplicate()
 	enemies.clear()
@@ -462,6 +478,8 @@ func _clear_field() -> void:
 	for drop in drops:
 		loot.append(drop.item)
 	drops.clear()
+	credits += coins.size()
+	coins.clear()
 
 
 ## 前回取り出してから弾が当たった記録を返し、記録を空にする（ダメージの数値の表示用）。

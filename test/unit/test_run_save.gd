@@ -29,7 +29,7 @@ func after_each():
 
 
 func _save() -> void:
-	RunSave.save(allocation, level, 5, inventory, equipment)
+	RunSave.save(allocation, level, 5, inventory, equipment, 12)
 
 
 func test_保存して読み込むとすべて元どおりになる():
@@ -40,6 +40,7 @@ func test_保存して読み込むとすべて元どおりになる():
 	assert_eq(run["stage_number"], 5)
 	assert_eq(run["level"].level, 4)
 	assert_eq(run["level"].exp, 2)
+	assert_eq(run["credits"], 12)
 	var restored: SkillAllocation = run["allocation"]
 	assert_eq(restored.points, 1)
 	assert_eq(restored.unlocked_nodes().map(func(n): return n.id), allocation.unlocked_nodes().map(func(n): return n.id))
@@ -100,3 +101,17 @@ func test_場所が空なら保存も読み込みもしない():
 	_save()
 
 	assert_eq(RunSave.load_run(), {})
+
+
+func test_クレジットができる前の保存は0クレジットで続けられる():
+	_save()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	data.erase("credits")
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+
+	var run := RunSave.load_run()
+
+	assert_eq(run["credits"], 0)
+	assert_eq(run["stage_number"], 5)

@@ -284,3 +284,45 @@ func test_ドラッグ中の右クリックでは合成しない():
 	_right_click(view.cell_center(Vector2i(0, 1)))
 
 	assert_eq(inventory.items.size(), 2)
+
+
+func test_売却の欄へドラッグするとそのアイテムの売却を知らせる():
+	_add_rings(1)
+	var ring := inventory.items[0]
+	watch_signals(view)
+
+	_drag(view.cell_center(Vector2i(0, 0)), view.sell_rect().get_center())
+
+	assert_signal_emitted_with_parameters(view, "sell_requested", [ring])
+	assert_null(view.dragging_item())
+
+
+func test_Ctrlを押しながらクリックすると装備せずに売却を知らせる():
+	_add_rings(1)
+	var ring := inventory.items[0]
+	watch_signals(view)
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.ctrl_pressed = true
+	event.position = view.cell_center(Vector2i(0, 0))
+
+	view._gui_input(event)
+	_button(event.position, false)
+
+	assert_signal_emitted_with_parameters(view, "sell_requested", [ring])
+	assert_eq(equipment.slot_of(ring), "")
+
+
+func test_売却の欄をクリックしただけでは何も売らない():
+	_add_rings(1)
+	watch_signals(view)
+
+	_click(view.sell_rect().get_center())
+
+	assert_signal_not_emitted(view, "sell_requested")
+
+
+func test_売却の欄はマス目の下にあり大きさに含まれる():
+	assert_gt(view.sell_rect().position.y, view.cell_center(Vector2i(0, 7)).y + InventoryView.CELL / 2.0)
+	assert_true(Rect2(Vector2.ZERO, view.custom_minimum_size).encloses(view.sell_rect()))

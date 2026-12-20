@@ -214,3 +214,61 @@ func test_力尽きたあとは同じツリーのウェーブ1から続けられ
 
 	assert_eq(again._stage_number, 1)
 	assert_eq(again._allocation.tree.nodes.size(), main._allocation.tree.nodes.size())
+
+
+func _clear(configure: Callable) -> void:
+	var stage := Stage.new([], 1, 2)
+	stage.state = Stage.State.CLEARED
+	configure.call(stage)
+	main._on_stage_finished(stage)
+
+
+func test_ウェーブで拾ったクレジットでEXPを買える():
+	assert_true(main._exp_button.disabled)
+
+	_clear(func(stage: Stage): stage.credits = Shop.EXP_PRICE * 2)
+
+	assert_eq(main._credits_label.text, "クレジット %d" % (Shop.EXP_PRICE * 2))
+	assert_false(main._exp_button.disabled)
+	var points: int = main._allocation.points
+	main._buy_exp()
+	main._buy_exp()
+	assert_eq(main._level.level, 2)
+	assert_eq(main._allocation.points, points + 1)
+	assert_true(main._exp_button.disabled)
+	assert_eq(RunSave.load_run()["level"].level, 2, "買ったことも保存する")
+
+
+func test_アイテムを売るとステータスとクレジットに反映される():
+	var armor: Item = main._equipment.get_item("armor")
+
+	main._inventory_view.sell_requested.emit(armor)
+
+	assert_null(main._equipment.get_item("armor"))
+	assert_eq(main._credits_label.text, "クレジット 1")
+	assert_eq(main._stat_panel._value_labels["defense"].text, "10")
+	assert_eq(RunSave.load_run()["credits"], 1)
+
+
+func test_入りきらないアイテムは売却しレアリティの高いものを優先して残す():
+	for i in 63:
+		main._inventory.add(ItemGenerator.create("iron_ring", "common"))
+
+	_clear(func(stage: Stage): stage.loot.assign([ItemGenerator.create("ruby_ring", "uncommon"), ItemGenerator.create("ruby_ring", "epic")]))
+
+	assert_eq(main._inventory.items.back().rarity, "epic")
+	assert_eq(main._shop.credits, 2)
+	assert_string_contains(main._message_label.text, "入りきらない1個を売却")
+
+
+func test_やり直すとクレジットは0に戻る():
+	main._shop.credits = 5
+
+	main._reset()
+
+	assert_eq(main._credits_label.text, "クレジット 0")
+
+
+func test_EXPを買うボタンは左の欄に収まる():
+	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(main._exp_button.get_global_rect()))
+	assert_lte(main._exp_button.get_global_rect().end.y, main._stat_panel.get_global_rect().position.y)

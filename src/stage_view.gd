@@ -13,6 +13,7 @@ const COLOR_ARENA := Color("2b2d33")
 const COLOR_ARENA_BORDER := Color("0d0e11")
 const COLOR_ROCK := Color("383b43")
 const COLOR_GRASS := Color("3b4a3c")
+const COLOR_COIN := Color("f2c14e")
 const COLOR_OUTLINE := Color("101114")
 const COLOR_PLAYER := Color("f2c14e")
 const COLOR_RANGE := Color(1, 1, 1, 0.05)
@@ -255,6 +256,10 @@ func _draw() -> void:
 
 	var player := to_screen(stage.player_position)
 	_draw_range(player, stage.attack_range() * view_scale, arena)
+	for coin in stage.coins:
+		var coin_center := to_screen(coin)
+		draw_circle(coin_center, 6.0 * view_scale, COLOR_OUTLINE)
+		draw_circle(coin_center, 4.5 * view_scale, COLOR_COIN)
 	for drop in stage.drops:
 		_draw_drop(drop, view_scale)
 	for enemy in stage.enemies:
@@ -443,7 +448,7 @@ func _draw_hud() -> void:
 		"LV.%d" % preview["level"], HORIZONTAL_ALIGNMENT_RIGHT)
 	var font := ThemeDB.fallback_font
 	var text_pos := top_left + Vector2(2, BAR_SIZE.y * 2 + 40)
-	var text := "撃破 %d　アイテム %d" % [stage.kills, stage.loot.size()]
+	var text := "撃破 %d　アイテム %d　クレジット %d" % [stage.kills, stage.loot.size(), stage.credits]
 	draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, COLOR_OUTLINE)
 	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
 
