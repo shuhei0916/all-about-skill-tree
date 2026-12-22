@@ -37,7 +37,10 @@ const LIFE_STEAL_LIMIT := 0.1
 ## 衝撃波が届く半径
 const BURST_RADIUS := 90.0
 ## 状態異常の持続時間（秒）。重ねがけすると持続時間が戻る。
-const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
+## 崩し・烙印はスキルが付けて、別のスキルが使う。間を空けると消えるよう、スキルの間隔の2倍より短くする
+const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "break": 1.5, "brand": 1.5}
+## スキル列のスキルを1つ撃つ間隔（秒）。攻撃速度100%のとき
+const SKILL_INTERVAL := 1.0
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
 ## 毎秒湧く敵の数。ウェーブの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）
@@ -112,6 +115,8 @@ var despawned: Array[StageEnemy] = []
 
 ## 武器ごとの攻撃の値（Item.weapon）。何も持っていなければ、基本の攻撃（Stats.BASE）1つ
 var weapons: Array
+## スキル列（Skills のスキル名）。左から順に撃ち、最後まで行ったら最初に戻る
+var skills: Array[String] = []
 
 var _effects: Array
 var _on_hits: Array
@@ -131,6 +136,11 @@ var _loot_rng := RandomNumberGenerator.new()
 var _credit_rng := RandomNumberGenerator.new()
 ## 武器ごとの攻撃ゲージ（weapons と同じ並び）
 var _gauges: Array[float] = []
+## スキル列の、次に撃つスキルの位置と攻撃ゲージ
+var skill_index := 0
+var _skill_gauge := 0.0
+## 表示用に記録した、撃ったスキル。take_casts で取り出す
+var _casts: Array[Dictionary] = []
 ## ウェーブを始めたときのプレイヤーのレベル。ここでは変えない（EXP はクリアしたときに Main が足す）
 var _level: PlayerLevel
 ## 自動で湧かせた敵の数
@@ -299,6 +309,92 @@ func _player_attack(delta: float) -> void:
 				break
 			_gauges[i] -= ACTION_GAUGE
 			_fire(i, target.position)
+	_cast_skills(delta)
+
+
+## スキル列のスキルを順に撃つ。次のスキルが届く所に敵がいなければ、来るまで待つ。
+func _cast_skills(delta: float) -> void:
+	if skills.is_empty():
+		return
+	_skill_gauge += ACTION_GAUGE * _stats()["speed"] / 100.0 / SKILL_INTERVAL * delta
+	while _skill_gauge >= ACTION_GAUGE:
+		var skill := skills[skill_index]
+		if _nearest_enemy_within(Skills.reach(skill)) == null:
+			_skill_gauge = ACTION_GAUGE
+			return
+		_skill_gauge -= ACTION_GAUGE
+		_cast(skill)
+		skill_index = (skill_index + 1) % skills.size()
+
+
+func _cast(skill: String) -> void:
+	var cast := {"skill": skill, "position": player_position, "targets": [] as Array[Vector2], "bursts": [] as Array[Vector2]}
+	_casts.append(cast)
+	_events.append("skill")
+	match skill:
+		"slam":
+			for enemy in _enemies_within(player_position, Skills.SLAM_RADIUS):
+				_apply_status(enemy, "break", 0.0)
+				_skill_hit(enemy, Skills.SLAM_DAMAGE)
+		"brand":
+			for enemy in _nearest_enemies(Skills.BRAND_RANGE, Skills.BRAND_COUNT):
+				cast["targets"].append(enemy.position)
+				_apply_status(enemy, "brand", 0.0)
+				_skill_hit(enemy, Skills.BRAND_DAMAGE)
+		"shatter":
+			var target := _nearest_enemy_within(Skills.SHATTER_RANGE)
+			cast["targets"].append(target.position)
+			var broken := target.statuses.has("break")
+			target.statuses.erase("break")
+			var center := target.position
+			_skill_hit(target, Skills.SHATTER_DAMAGE)
+			if broken:
+				_events.append("combo")
+				cast["bursts"].append(center)
+				for enemy in _enemies_within(center, Skills.SHATTER_BURST_RADIUS):
+					_skill_hit(enemy, Skills.SHATTER_BURST_DAMAGE)
+		"sweep":
+			for enemy in _nearest_enemies(Skills.SWEEP_RANGE, Skills.SWEEP_COUNT):
+				cast["targets"].append(enemy.position)
+				var branded := enemy.statuses.has("brand")
+				var multiplier := Skills.BRAND_MULTIPLIER if branded else 1.0
+				enemy.statuses.erase("brand")
+				if branded:
+					cast["combo"] = true
+				_skill_hit(enemy, Skills.SWEEP_DAMAGE * multiplier)
+			if cast.get("combo", false):
+				_events.append("combo")
+
+
+## 次のスキルを撃つまでの溜まり具合（0〜1）。表示用
+func skill_charge() -> float:
+	return clampf(_skill_gauge / ACTION_GAUGE, 0.0, 1.0)
+
+
+## スキルのダメージを与える。攻撃力と敵の防御力が掛かる。クリティカルや命中時の効果はない（試作）。
+func _skill_hit(enemy: StageEnemy, base_damage: float) -> void:
+	if not enemies.has(enemy):
+		return
+	var dealt := _damage(Stats.weapon_damage(_stats(enemy), {"damage": base_damage}), enemy.defense)
+	enemy.hp -= dealt
+	_hits.append({"position": enemy.position, "damage": dealt, "crit": false})
+	if enemy.hp <= 0.0:
+		_defeat(enemy)
+
+
+## center から radius 以内（敵の縁まで）の敵。
+func _enemies_within(center: Vector2, radius: float) -> Array[StageEnemy]:
+	return enemies.filter(func(e: StageEnemy): return e.position.distance_to(center) <= radius + e.radius)
+
+
+## プレイヤーから reach 以内の敵を、近い順に count 体まで。
+func _nearest_enemies(reach: float, count: int) -> Array[StageEnemy]:
+	var near := enemies.filter(func(e: StageEnemy): return e.position.distance_to(player_position) <= reach)
+	near.sort_custom(func(a: StageEnemy, b: StageEnemy):
+		return a.position.distance_squared_to(player_position) < b.position.distance_squared_to(player_position))
+	var result: Array[StageEnemy] = []
+	result.assign(near.slice(0, count))
+	return result
 
 
 ## index 番目の武器で、target を中心に、投射物の数だけ扇状に弾を撃つ。
@@ -488,6 +584,14 @@ func take_hits() -> Array[Dictionary]:
 	var hits := _hits
 	_hits = []
 	return hits
+
+
+## 前回取り出してから撃ったスキルを返し、記録を空にする（表示用）。
+## {skill, position（撃った位置）, targets（狙った敵の位置）, bursts（衝撃波の中心）}
+func take_casts() -> Array[Dictionary]:
+	var casts := _casts
+	_casts = []
+	return casts
 
 
 ## 前回取り出してから出た衝撃波の中心を返し、記録を空にする（表示用）。

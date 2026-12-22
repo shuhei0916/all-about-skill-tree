@@ -40,6 +40,9 @@ var _points_label: Label
 var _credits_label: Label
 var _exp_button: Button
 var _shop_view: ShopView
+## スキル列（試作）: 並べたスキルと、その枠のボタン
+var _skills: Array[String] = Skills.STARTER.duplicate()
+var _skill_buttons: Array[Button] = []
 var _reroll_button: Button
 var _stat_panel: StatPanel
 ## レアリティ -> 今のレベルでのドロップ率のラベル
@@ -98,6 +101,7 @@ func _restore_run(run: Dictionary) -> void:
 	_inventory = run["inventory"]
 	_equipment = run["equipment"]
 	_shop = run["shop"]
+	_skills = run["skills"] if not run["skills"].is_empty() else Skills.STARTER.duplicate()
 	if _shop.offers.size() != Shop.OFFER_COUNT:
 		_shop.restock(_shop_rng, _level)
 	_stage_number = run["stage_number"]
@@ -107,7 +111,7 @@ func _restore_run(run: Dictionary) -> void:
 
 
 func _autosave() -> void:
-	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop)
+	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop, _skills)
 
 
 func _build_ui() -> void:
@@ -155,6 +159,7 @@ func _build_ui() -> void:
 	_view.gui_input.connect(_on_view_gui_input.bind(_view))
 	_view.mouse_exited.connect(func(): _hide_tooltip())
 	center.add_child(_view)
+	center.add_child(_make_skill_row())
 	center.add_child(_make_shop_row())
 
 	var hint := _make_label("緑のノードをクリックで取得　ホイールで拡縮　ドラッグで移動　Esc でメニュー")
@@ -253,6 +258,38 @@ func _make_status_column() -> Control:
 	var column := _make_column([frame])
 	column.custom_minimum_size.x = 276
 	return column
+
+
+## ツリーの下のスキル列: 左から順に撃つスキルの枠。クリックでスキルが替わる。
+func _make_skill_row() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var title := _make_label("スキル列")
+	title.add_theme_font_size_override("font_size", 16)
+	row.add_child(title)
+	for i in Skills.SLOT_COUNT:
+		if i > 0:
+			var arrow := _make_label("→")
+			arrow.add_theme_color_override("font_color", Color("8a8fa0"))
+			row.add_child(arrow)
+		var button := _make_button("", _cycle_skill.bind(i))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 15)
+		row.add_child(button)
+		_skill_buttons.append(button)
+	return row
+
+
+func _cycle_skill(index: int) -> void:
+	_skills[index] = Skills.next(_skills[index])
+	_refresh_skills()
+	_autosave()
+
+
+func _refresh_skills() -> void:
+	for i in _skill_buttons.size():
+		_skill_buttons[i].text = Skills.label(_skills[i])
+		_skill_buttons[i].tooltip_text = Skills.DEFS[_skills[i]]["text"]
 
 
 ## ツリーの下の店: 棚とリロールのボタン。
@@ -458,6 +495,7 @@ func _show_tree(tree: SkillTree) -> void:
 func _show_run() -> void:
 	_inventory_view.show_items(_inventory, _equipment)
 	_shop_view.show_shop(_shop)
+	_refresh_skills()
 	_view.set_tree(_allocation.tree, _allocation)
 	_refresh_status()
 
@@ -492,7 +530,9 @@ func _start_stage() -> void:
 	_tree_screen.hide()
 	_hide_tooltip()
 	_stage_view.show()
-	_stage_view.start(Stage.new(_allocation.all_effects(), randi(), _stage_number, _level, _equipment.weapons()), _level)
+	var stage := Stage.new(_allocation.all_effects(), randi(), _stage_number, _level, _equipment.weapons())
+	stage.skills.assign(_skills)
+	_stage_view.start(stage, _level)
 
 
 func _on_stage_finished(stage: Stage) -> void:

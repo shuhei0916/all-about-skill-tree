@@ -314,3 +314,32 @@ func test_店は中央の列でツリーの下に収まる():
 	assert_lte(main._view.get_global_rect().end.y, shop.position.y)
 	assert_lte(main._stat_panel.get_global_rect().end.x, shop.position.x)
 	assert_lte(shop.end.x, main._inventory_view.get_global_rect().position.x)
+
+
+func test_スキル列の枠をクリックするとスキルが順に替わりウェーブに渡る():
+	var before: String = main._skills[1]
+
+	main._skill_buttons[1].pressed.emit()
+
+	assert_ne(main._skills[1], before)
+	assert_string_contains(main._skill_buttons[1].text, Skills.label(main._skills[1]))
+	main._start_stage()
+	assert_eq(main._stage_view.stage.skills, main._skills)
+	main._show_tree_screen()
+
+
+func test_スキル列は保存して続きから元どおりになる():
+	main._skill_buttons[0].pressed.emit()
+	var skills: Array[String] = main._skills.duplicate()
+
+	var again := _launch()
+	again._resume()
+
+	assert_eq(again._skills, skills)
+
+
+func test_スキル列の枠は中央の列に収まる():
+	for button: Button in main._skill_buttons:
+		var rect := button.get_global_rect()
+		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(rect), str(rect))
+		assert_lte(main._view.get_global_rect().end.y, rect.position.y)

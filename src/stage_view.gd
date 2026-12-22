@@ -69,6 +69,16 @@ var _damage_numbers: Array[Dictionary] = []
 var _burst_rings: Array[Dictionary] = []
 const BURST_LIFETIME := 0.3
 const COLOR_BURST := Color("ffd27a")
+## スキルの演出: {cast（Stage.take_casts の要素）, age}
+var _skill_effects: Array[Dictionary] = []
+const SKILL_EFFECT_LIFETIME := 0.35
+## スキルごとの色。崩し（叩きつけ・骨砕き）は黄、烙印（烙印・薙ぎ払い）は赤
+const SKILL_COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb")}
+const COLOR_BREAK := Color("ffcf5a")
+const COLOR_BRAND := Color("ff5a6e")
+## 画面の下のスキル列の枠
+const SKILL_STRIP_SIZE := Vector2(120, 34)
+const SKILL_STRIP_GAP := 22.0
 ## 地面の模様: {position, kind, size, angle}
 var _ground: Array[Dictionary] = []
 ## プレイヤーの目の向き（最後に動いた向き）
@@ -91,6 +101,7 @@ func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
 	level = p_level if p_level != null else PlayerLevel.new()
 	_damage_numbers.clear()
 	_burst_rings.clear()
+	_skill_effects.clear()
 	_end_time = -1.0
 	_finished_emitted = false
 	_route_bar.current = stage.number
@@ -124,6 +135,7 @@ func _physics_process(delta: float) -> void:
 			return
 	_update_damage_numbers(delta)
 	_update_burst_rings(delta)
+	_update_skill_effects(delta)
 	queue_redraw()
 
 
@@ -146,6 +158,68 @@ func _update_burst_rings(delta: float) -> void:
 	_burst_rings = _burst_rings.filter(func(r: Dictionary): return r["age"] < BURST_LIFETIME)
 	for center in stage.take_bursts():
 		_burst_rings.append({"position": center, "age": 0.0})
+
+
+func _update_skill_effects(delta: float) -> void:
+	for effect in _skill_effects:
+		effect["age"] += delta
+	_skill_effects = _skill_effects.filter(func(e: Dictionary): return e["age"] < SKILL_EFFECT_LIFETIME)
+	for cast in stage.take_casts():
+		_skill_effects.append({"cast": cast, "age": 0.0})
+
+
+## 叩きつけは広がる輪、狙うスキルは自分から敵への線、骨砕きの衝撃波は大きな輪。
+func _draw_skill_effects(view_scale: float) -> void:
+	for effect in _skill_effects:
+		var cast: Dictionary = effect["cast"]
+		var t: float = effect["age"] / SKILL_EFFECT_LIFETIME
+		var color: Color = SKILL_COLORS[cast["skill"]]
+		var origin := to_screen(cast["position"])
+		if cast["skill"] == "slam":
+			var radius := Skills.SLAM_RADIUS * view_scale * lerpf(0.5, 1.0, sqrt(t))
+			draw_circle(origin, radius, Color(color, 0.25 * (1.0 - t)))
+			draw_arc(origin, radius, 0.0, TAU, 48, Color(color, 1.0 - t), 4.0, true)
+		for target: Vector2 in cast["targets"]:
+			var width := (6.0 if cast.get("combo", false) or cast["skill"] == "shatter" else 3.0) * (1.0 - t)
+			draw_line(origin, to_screen(target), Color(color, 0.9 * (1.0 - t)), maxf(width, 1.0), true)
+		for center: Vector2 in cast["bursts"]:
+			var burst := Skills.SHATTER_BURST_RADIUS * view_scale * lerpf(0.3, 1.0, sqrt(t))
+			draw_circle(to_screen(center), burst, Color(color, 0.35 * (1.0 - t)))
+			draw_arc(to_screen(center), burst, 0.0, TAU, 40, Color(Color.WHITE, 1.0 - t), 5.0, true)
+
+
+## 画面の下の中央に並べる、スキル列の枠。スキル列がなければ空。
+func skill_strip_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if stage == null or stage.skills.is_empty():
+		return rects
+	var count := stage.skills.size()
+	var width := SKILL_STRIP_SIZE.x * count + SKILL_STRIP_GAP * (count - 1)
+	var left := (size.x - width) / 2.0
+	for i in count:
+		rects.append(Rect2(Vector2(left + i * (SKILL_STRIP_SIZE.x + SKILL_STRIP_GAP), size.y - SKILL_STRIP_SIZE.y - 14.0), SKILL_STRIP_SIZE))
+	return rects
+
+
+## 次に撃つスキルの枠は明るくし、溜まり具合を下から塗る。
+func _draw_skill_strip() -> void:
+	var rects := skill_strip_rects()
+	var font := ThemeDB.fallback_font
+	for i in rects.size():
+		var rect := rects[i]
+		var skill := stage.skills[i]
+		var color: Color = SKILL_COLORS[skill]
+		var next := i == stage.skill_index
+		draw_rect(rect, Color(0, 0, 0, 0.7))
+		if next:
+			var fill := rect.size.x * stage.skill_charge()
+			draw_rect(Rect2(rect.position, Vector2(fill, rect.size.y)), Color(color, 0.35))
+		draw_rect(rect, color if next else Color(color, 0.35), false, 3.0 if next else 1.5)
+		draw_string(font, rect.position + Vector2(0, rect.size.y / 2.0 + 7), Skills.label(skill),
+			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color.WHITE if next else Color(1, 1, 1, 0.55))
+		if i > 0:
+			draw_string(font, Vector2(rect.position.x - SKILL_STRIP_GAP, rect.get_center().y + 7), "›",
+				HORIZONTAL_ALIGNMENT_CENTER, SKILL_STRIP_GAP, 22, Color(1, 1, 1, 0.5))
 
 
 func _draw_burst_rings(view_scale: float) -> void:
@@ -267,6 +341,7 @@ func _draw() -> void:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
 	_draw_burst_rings(view_scale)
+	_draw_skill_effects(view_scale)
 	_draw_player(player, view_scale)
 	for projectile in stage.enemy_projectiles:
 		var center := to_screen(projectile.position)
@@ -280,6 +355,7 @@ func _draw() -> void:
 		_draw_disc(tip, Stage.PROJECTILE_RADIUS * view_scale, COLOR_PROJECTILE)
 	_draw_damage_numbers()
 	_draw_hud()
+	_draw_skill_strip()
 	if debug_visible:
 		_draw_debug()
 	_draw_ending()
@@ -373,6 +449,18 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 	if enemy.statuses.has("poison"):
 		var outer := Vector2.ONE * (radius + 5.0)
 		draw_texture_rect(RoundTexture.ring(), Rect2(center - outer, outer * 2.0), false, COLOR_POISON)
+	if enemy.statuses.has("break"):
+		# 崩し: 黄色のひび（×印）
+		var s := radius * 0.55
+		draw_line(center + Vector2(-s, -s), center + Vector2(s, s), COLOR_BREAK, 3.0)
+		draw_line(center + Vector2(s, -s), center + Vector2(-s, s), COLOR_BREAK, 3.0)
+	if enemy.statuses.has("brand"):
+		# 烙印: 頭の上の赤い菱形
+		var top := center + Vector2(0, -radius - 14.0)
+		var d := 6.0
+		var mark := PackedVector2Array([top + Vector2(0, -d), top + Vector2(d, 0), top + Vector2(0, d), top + Vector2(-d, 0)])
+		draw_colored_polygon(mark, COLOR_BRAND)
+		draw_polyline(mark + PackedVector2Array([mark[0]]), COLOR_OUTLINE, 1.5)
 	if enemy.hp < enemy.max_hp:
 		var top_left := center + Vector2(-radius, -radius - 8.0)
 		draw_rect(Rect2(top_left, Vector2(radius * 2.0, 4.0)), COLOR_ENEMY_HP_BACK)

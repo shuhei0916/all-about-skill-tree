@@ -128,3 +128,20 @@ func test_デバッグ表示の文章に湧き方と敵の内訳を出す():
 	assert_string_contains(text, "追跡 1")
 	assert_string_contains(text, "突進 1")
 	assert_string_contains(text, "湧く数の倍率 ×%.2f" % Stage.count_multiplier(stage.number))
+
+
+func test_スキル列があると画面の下の中央に並びを出す():
+	view.size = Vector2(1152, 648)
+	stage.skills.assign(["slam", "shatter", "brand"])
+
+	var rects := view.skill_strip_rects()
+
+	assert_eq(rects.size(), 3)
+	for rect: Rect2 in rects:
+		assert_true(Rect2(Vector2.ZERO, view.size).encloses(rect), str(rect))
+		assert_gt(rect.position.y, view.size.y * 0.8, "画面の下")
+	assert_almost_eq((rects[0].position.x + rects[2].end.x) / 2.0, view.size.x / 2.0, 1.0, "中央")
+
+
+func test_スキル列がなければ並びは出さない():
+	assert_eq(view.skill_strip_rects().size(), 0)

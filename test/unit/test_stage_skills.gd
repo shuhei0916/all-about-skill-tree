@@ -1,0 +1,157 @@
+extends GutTest
+## スキル列: 並べたスキルを左から順に一定間隔で自動で撃ち、最後まで行ったら最初に戻る。
+## 前のスキルが敵に残した状態（崩し・烙印）を、後のスキルが使う。状態はすぐに消えるので、並べる順番で強さが変わる。
+
+## 武器は撃たせない（スキルだけを見る）
+const NO_WEAPON := {"damage": 0, "interval": 1000.0}
+
+
+func _stage(skills: Array, effects := []) -> Stage:
+	var stage := Stage.new(effects, 1, 1, null, [NO_WEAPON])
+	stage.spawning = false
+	stage.skills.assign(skills)
+	return stage
+
+
+## 動かず倒れない的を、プレイヤーから offset の所に置く
+func _target(stage: Stage, offset: Vector2) -> StageEnemy:
+	var enemy := stage.spawn_enemy(stage.player_position + offset)
+	enemy.hp = 100000.0
+	enemy.move_speed = 0.0
+	enemy.attack = 0.0
+	return enemy
+
+
+func _run(stage: Stage, seconds: float) -> Array[String]:
+	var casts: Array[String] = []
+	for i in roundi(seconds * 60.0):
+		stage.step(1.0 / 60.0, Vector2.ZERO)
+		casts.append_array(stage.take_casts().map(func(c: Dictionary): return c["skill"]))
+	return casts
+
+
+func _taken(enemy: StageEnemy) -> float:
+	return 100000.0 - enemy.hp
+
+
+func test_スキル列は左から順に一定間隔で撃ち最後まで行ったら最初に戻る():
+	var stage := _stage(["slam", "brand", "sweep"])
+	_target(stage, Vector2(60, 0))
+
+	assert_eq(_run(stage, Stage.SKILL_INTERVAL * 4 + 0.05), ["slam", "brand", "sweep", "slam"])
+
+
+func test_敵が届く所にいなければ撃たずに待つ():
+	var stage := _stage(["shatter"])
+
+	assert_eq(_run(stage, 2.0), [])
+	_target(stage, Vector2(60, 0))
+	assert_eq(_run(stage, 0.05), ["shatter"], "待っていた分はすぐに撃つ")
+
+
+func test_叩きつけは周りの敵すべてにダメージを与えて崩す():
+	var stage := _stage(["slam"])
+	var near := _target(stage, Vector2(60, 0))
+	var other := _target(stage, Vector2(-70, 30))
+	var far := _target(stage, Vector2(Skills.SLAM_RADIUS + 60, 0))
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	for enemy in [near, other]:
+		assert_gt(_taken(enemy), 0.0)
+		assert_true(enemy.statuses.has("break"))
+	assert_eq(_taken(far), 0.0)
+	assert_false(far.statuses.has("break"))
+
+
+func test_骨砕きは崩れた敵に当たると崩しを使って周りにも衝撃波を出す():
+	var stage := _stage(["shatter"])
+	var target := _target(stage, Vector2(100, 0))
+	var beside := _target(stage, Vector2(100, 50))
+	target.statuses["break"] = 5.0
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_false(target.statuses.has("break"), "崩しは使うと消える")
+	assert_gt(_taken(beside), 0.0, "衝撃波が隣の敵にも当たる")
+
+
+func test_崩れていない敵に骨砕きを当てても衝撃波は出ない():
+	var stage := _stage(["shatter"])
+	var target := _target(stage, Vector2(100, 0))
+	var beside := _target(stage, Vector2(100, 50))
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_gt(_taken(target), 0.0)
+	assert_eq(_taken(beside), 0.0)
+
+
+func test_烙印は近い敵から決まった数に付く():
+	var stage := _stage(["brand"])
+	var targets: Array[StageEnemy] = []
+	for i in Skills.BRAND_COUNT + 1:
+		targets.append(_target(stage, Vector2(80 + i * 30, 0)))
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	for i in Skills.BRAND_COUNT:
+		assert_true(targets[i].statuses.has("brand"), str(i))
+	assert_false(targets.back().statuses.has("brand"), "いちばん遠い敵には付かない")
+
+
+func test_薙ぎ払いは烙印の敵に大きなダメージを与え烙印を使う():
+	var stage := _stage(["sweep"])
+	var plain := _target(stage, Vector2(80, 0))
+	var branded := _target(stage, Vector2(0, 80))
+	branded.statuses["brand"] = 5.0
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_almost_eq(_taken(branded), _taken(plain) * Skills.BRAND_MULTIPLIER, 0.01)
+	assert_false(branded.statuses.has("brand"))
+
+
+func test_崩しはすぐに消えるので間を空けると骨砕きの衝撃波が出ない():
+	var adjacent := _stage(["slam", "shatter", "brand"])
+	var apart := _stage(["slam", "brand", "shatter"])
+	var beside_adjacent := _target(adjacent, Vector2(100, 40))
+	var beside_apart := _target(apart, Vector2(100, 40))
+	_target(adjacent, Vector2(80, 0))
+	_target(apart, Vector2(80, 0))
+
+	_run(adjacent, Stage.SKILL_INTERVAL * 3 + 0.05)
+	_run(apart, Stage.SKILL_INTERVAL * 3 + 0.05)
+
+	assert_gt(_taken(beside_adjacent), _taken(beside_apart), "叩きつけの直後に骨砕きを撃つほうが強い")
+
+
+func test_攻撃速度が上がるとスキルも速く撃つ():
+	var stage := _stage(["slam"], [{"type": "flat", "stat": "speed", "value": 100}])
+	_target(stage, Vector2(60, 0))
+
+	assert_eq(_run(stage, Stage.SKILL_INTERVAL + 0.05).size(), 2)
+
+
+func test_スキルのダメージには攻撃力が掛かる():
+	var weak := _stage(["slam"])
+	var strong := _stage(["slam"], [{"type": "flat", "stat": "attack", "value": 100}])
+	var a := _target(weak, Vector2(60, 0))
+	var b := _target(strong, Vector2(60, 0))
+
+	_run(weak, Stage.SKILL_INTERVAL + 0.05)
+	_run(strong, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_almost_eq(_taken(b), _taken(a) * 2.0, 0.01)
+
+
+func test_付けた状態を使ったときだけ連携の出来事を出す():
+	var stage := _stage(["shatter"])
+	var target := _target(stage, Vector2(100, 0))
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+	assert_false(stage.take_events().has("combo"), "崩れていなければ連携ではない")
+
+	target.statuses["break"] = 5.0
+	_run(stage, Stage.SKILL_INTERVAL)
+	assert_true(stage.take_events().has("combo"))

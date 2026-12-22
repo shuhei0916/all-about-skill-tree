@@ -11,7 +11,8 @@ const DEFAULT_PATH := "user://run.json"
 static var path := DEFAULT_PATH
 
 
-static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: int, inventory: Inventory, equipment: Equipment, shop: Shop) -> void:
+static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: int, inventory: Inventory, equipment: Equipment, shop: Shop,
+		skills: Array[String] = []) -> void:
 	if path == "":
 		return
 	var items := inventory.items.map(func(item: Item):
@@ -31,6 +32,7 @@ static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: 
 		"credits": shop.credits,
 		"offers": shop.offers.map(func(item): return null if item == null else _item_to_dict(item)),
 		"rerolls": shop.rerolls,
+		"skills": skills,
 		"stage_number": stage_number,
 		"inventory": items,
 		"equipment": slots,
@@ -47,7 +49,7 @@ static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: 
 		push_warning("自動保存できません: %s" % error_string(error))
 
 
-## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment", "shop"} を返す。なければ {}。
+## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment", "shop", "skills"} を返す。なければ {}。
 ## 読めない保存は、調べられるよう名前に .broken を付けて残し、{} を返す。
 static func load_run() -> Dictionary:
 	if path == "" or not FileAccess.file_exists(path):
@@ -93,7 +95,7 @@ static func _restore(data: Dictionary) -> Dictionary:
 		if item != null and Equipment.slots_for(item).has(slot):
 			equipment.put(slot, item)
 	allocation.extra_sources = equipment.sources()
-	return {"shop": _restore_shop(data), "allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
+	return {"shop": _restore_shop(data), "skills": _restore_skills(data), "allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
 		"stage_number": clampi(int(data["stage_number"]), 1, StageRoute.LENGTH)}
 
 
@@ -120,3 +122,16 @@ static func _restore_shop(data: Dictionary) -> Shop:
 	if offers is Array:
 		shop.offers = offers.map(func(entry): return _item_from_dict(entry) if entry is Dictionary else null)
 	return shop
+
+
+## スキル列ができる前の保存や、今のゲームにないスキルなら、最初の並び（Main が決める）に戻せるよう空にする。
+static func _restore_skills(data: Dictionary) -> Array[String]:
+	var result: Array[String] = []
+	var skills = data.get("skills", [])
+	if not skills is Array or skills.size() != Skills.SLOT_COUNT:
+		return result
+	for skill in skills:
+		if not Skills.DEFS.has(skill):
+			return [] as Array[String]
+		result.append(skill)
+	return result
