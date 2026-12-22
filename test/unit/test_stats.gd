@@ -340,3 +340,38 @@ func test_スキルの効果とスキルの強化の説明():
 	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "slam", "mod": "percent", "value": 30}]), "叩きつけのダメージ +30%")
 	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "brand", "mod": "count", "value": 1}]), "烙印を付ける数 +1")
 	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "shot", "mod": "percent", "value": 20}]), "射撃のダメージ +20%")
+
+
+# --- 近距離・遠距離・属性ダメージ（Brotato に倣う） ---
+
+func test_近距離と遠距離と属性のダメージを持ち基礎値は0で足し算で表示する():
+	var stats := Stats.calculate([])
+	for stat in Stats.DAMAGE_STATS:
+		assert_eq(stats[stat], 0.0, stat)
+	assert_eq(Stats.DAMAGE_STATS, ["melee_damage", "ranged_damage", "elemental_damage"] as Array[String])
+	assert_eq(Stats.describe([{"type": "flat", "stat": "ranged_damage", "value": 3}]), "遠距離ダメージ +3")
+	assert_eq(Stats.LABELS["melee_damage"], "近距離ダメージ")
+	assert_eq(Stats.LABELS["elemental_damage"], "属性ダメージ")
+
+
+func test_武器のダメージは基礎値に武器の倍率を掛けたステータスを足してから攻撃力を掛ける():
+	var shotgun := {"damage": 3, "interval": 1.0, "scaling": {"ranged_damage": 80}}
+	var effects := [{"type": "flat", "stat": "ranged_damage", "value": 5}, {"type": "flat", "stat": "melee_damage", "value": 10},
+		{"type": "flat", "stat": "attack", "value": 50}]
+
+	# (3 + 5 × 80%) × 150% = 10.5。近距離ダメージは遠距離の武器に効かない
+	assert_almost_eq(Stats.weapon_damage(Stats.calculate(effects, {}, shotgun), shotgun), 10.5, 0.001)
+
+
+func test_武器は複数のステータスで伸びられる():
+	var thunder := {"damage": 10, "scaling": {"melee_damage": 50, "elemental_damage": 100}}
+	var effects := [{"type": "flat", "stat": "melee_damage", "value": 4}, {"type": "flat", "stat": "elemental_damage", "value": 3}]
+
+	assert_almost_eq(Stats.weapon_damage(Stats.calculate(effects, {}, thunder), thunder), 15.0, 0.001)
+
+
+func test_マイナスのダメージのステータスでも武器のダメージは1を下回らない():
+	var pistol := {"damage": 4, "scaling": {"ranged_damage": 100}}
+	var stats := Stats.calculate([{"type": "flat", "stat": "ranged_damage", "value": -10}], {}, pistol)
+
+	assert_almost_eq(Stats.weapon_damage(stats, pistol), 1.0, 0.001)

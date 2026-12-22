@@ -189,7 +189,7 @@ func test_ステータスの内訳を表示する():
 
 	assert_true(tooltip.visible)
 	assert_string_contains(tooltip.text, "攻撃力 +7%")
-	assert_string_contains(tooltip.text, "どちらの武器のダメージにも掛かる")
+	assert_string_contains(tooltip.text, "武器のダメージに掛かる")
 	assert_string_contains(tooltip.text, "スキルツリー：+3%")
 	assert_string_contains(tooltip.text, "鋭い短弓：+4%")
 	assert_eq(tooltip.picture.icon, load(Stats.icon_path("attack")))
@@ -385,3 +385,17 @@ func test_武器の初期スキルの説明はその武器のダメージで計�
 func test_すべてのスキルに説明の型がある():
 	for skill in Skills.DEFS.keys() + Skills.WEAPON_SKILLS.keys():
 		assert_string_contains(Skills.definition(skill).get("detail", ""), "{damage}", skill)
+
+
+func test_武器のダメージの後ろの括弧に伸びるステータスの割合とアイコンを出す():
+	var item := Item.new()
+	item.base_name = "テストの散弾銃"
+	item.slot = "weapon"
+	item.rarity = "common"
+	item.weapon = {"damage": 3, "interval": 1.37, "projectile_count": 4, "scaling": {"ranged_damage": 80}, "skill": "shot"}
+
+	tooltip.show_item(item, Equipment.new(), [{"type": "flat", "stat": "ranged_damage", "value": 5}])
+
+	# 3 + 5 × 80% = 7 を4発
+	assert_string_contains(tooltip.text, "ダメージ：7 × 4（80%")
+	assert_string_contains(tooltip.bbcode, Stats.icon_path("ranged_damage"))

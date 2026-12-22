@@ -5,6 +5,7 @@ extends RefCounted
 const NAMES: Array[String] = [
 	"hp", "attack", "defense", "speed", "crit_chance", "crit_damage", "move_speed", "range",
 	"dodge", "hp_regen", "life_steal", "knockback", "exp_gain", "drop_rate", "projectile_count", "pierce",
+	"melee_damage", "ranged_damage", "elemental_damage",
 ]
 
 const LABELS := {
@@ -24,6 +25,9 @@ const LABELS := {
 	"drop_rate": "ドロップ率",
 	"projectile_count": "投射物の数",
 	"pierce": "貫通",
+	"melee_damage": "近距離ダメージ",
+	"ranged_damage": "遠距離ダメージ",
+	"elemental_damage": "属性ダメージ",
 }
 
 const BASE := {
@@ -55,7 +59,14 @@ const BASE := {
 	"projectile_count": 1,
 	## 弾が貫ける敵の数
 	"pierce": 0,
+	## 武器の基礎ダメージに、武器ごとの割合（Item.weapon の scaling）を掛けて足す値（Brotato に倣う）
+	"melee_damage": 0,
+	"ranged_damage": 0,
+	"elemental_damage": 0,
 }
+
+## 武器の基礎ダメージに足すステータス。武器は scaling（ステータス -> %）で、どれでどれだけ伸びるかを持つ
+const DAMAGE_STATS: Array[String] = ["melee_damage", "ranged_damage", "elemental_damage"]
 
 ## 受けるダメージが半分になる防御力
 const DEFENSE_HALF := 15.0
@@ -83,7 +94,7 @@ const WEAPON_STATS: Array[String] = [
 ## ステータスの一覧での分類。ノックバック・投射物の数・貫通は武器ごとのものなので、一覧には出さず武器の説明に出す
 const GROUPS := [
 	{"label": "生存", "stats": ["hp", "defense", "hp_regen", "life_steal"]},
-	{"label": "火力", "stats": ["attack", "speed", "crit_chance", "crit_damage", "range"]},
+	{"label": "火力", "stats": ["attack", "melee_damage", "ranged_damage", "elemental_damage", "speed", "crit_chance", "crit_damage", "range"]},
 	{"label": "機動", "stats": ["move_speed", "dodge"]},
 	{"label": "成長", "stats": ["exp_gain", "drop_rate"]},
 ]
@@ -152,9 +163,14 @@ static func damage_rate(defense: float) -> float:
 	return rate if defense >= 0.0 else 2.0 - rate
 
 
-## ステータスが stats のときの、weapon（Item.weapon。空なら基本の攻撃）の弾1発のダメージ。
+## ステータスが stats のときの、weapon（Item.weapon。空なら基本の攻撃）の弾1発のダメージ（Brotato に倣う）。
+## （基礎ダメージ + 近距離・遠距離・属性ダメージ × 武器ごとの割合）× 攻撃力。攻撃力を掛ける前の値は1を下回らない。
 static func weapon_damage(stats: Dictionary, weapon: Dictionary) -> float:
-	return weapon.get("damage", BASE_DAMAGE) * stats["attack"] / 100.0
+	var base: float = weapon.get("damage", BASE_DAMAGE)
+	var scaling: Dictionary = weapon.get("scaling", {})
+	for stat in scaling:
+		base += stats[stat] * scaling[stat] / 100.0
+	return maxf(base, 1.0) * stats["attack"] / 100.0
 
 
 ## ステータスが stats のときに、weapon が1秒に攻撃する回数。

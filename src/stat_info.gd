@@ -10,37 +10,43 @@ static func meaning(stat: String, value: float) -> Array[String]:
 		"hp":
 			return ["0になると力尽きる"]
 		"attack":
-			return ["どちらの武器のダメージにも掛かる"]
+			return ["武器のダメージに掛かる"]
 		"defense":
 			var rate := roundi((Stats.damage_rate(value) - 1.0) * 100.0)
 			return ["敵から受けるダメージが %d%% %s" % [absi(rate), "増える" if rate > 0 else "減る"]]
 		"speed":
-			return ["どちらの武器の攻撃の速さにも掛かる"]
+			return ["武器の攻撃の速さに掛かる"]
 		"crit_chance":
-			return ["どちらの武器のクリティカル率にも加わる"]
+			return ["武器のクリティカル率に加わる"]
 		"crit_damage":
-			return ["どちらの武器のクリティカルの倍率にも加わる"]
+			return ["武器のクリティカルの倍率に加わる"]
 		"move_speed":
 			return ["1秒に %d の距離を動く" % shown]
 		"range":
-			return ["どちらの武器の射程にも加わる"]
+			return ["武器の射程に加わる"]
 		"knockback":
-			return ["どちらの武器のノックバックにも加わる"]
+			return ["武器のノックバックに加わる"]
 		"dodge":
 			return ["敵の攻撃を %d%% の確率で避ける（上限 %d%%）" % [shown, Stats.CAPS["dodge"]]]
 		"hp_regen":
 			return ["1分に %d のHPが回復する" % shown]
 		"life_steal":
-			return ["どちらの武器のライフスティールにも加わる",
+			return ["武器のライフスティールに加わる",
 				"（回復は1秒に最大HPの %d%% まで）" % roundi(Stage.LIFE_STEAL_LIMIT * 100.0)]
 		"exp_gain":
 			return ["敵を倒して得るEXPが %s 倍になる" % _number(value / 100.0)]
+		"melee_damage":
+			return ["近距離の武器のダメージに、武器ごとの割合で加わる"]
+		"ranged_damage":
+			return ["遠距離の武器のダメージに、武器ごとの割合で加わる"]
+		"elemental_damage":
+			return ["属性の武器のダメージに、武器ごとの割合で加わる"]
 		"drop_rate":
 			return ["敵を倒したとき %d%% の確率でアイテムが落ちる" % shown]
 		"projectile_count":
-			return ["どちらの武器の弾の数にも加わる"]
+			return ["武器の弾の数に加わる"]
 		"pierce":
-			return ["どちらの武器の貫通にも加わる"]
+			return ["武器の貫通に加わる"]
 	return []
 
 
@@ -61,8 +67,8 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	var count := int(stats["projectile_count"])
 	var lines := [
 		{"label": "スキル", "text": Skills.label(weapon.get("skill", "shot")), "trend": 0},
-		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else ""),
-			["attack", "projectile_count"], stats, own),
+		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else "") + _scaling_text(weapon),
+			["attack", "projectile_count"] + weapon.get("scaling", {}).keys(), stats, own),
 		_weapon_line("クリティカル", "×%s（確率 %d%%）" % [_number(stats["crit_damage"] / 100.0), roundi(stats["crit_chance"])],
 			["crit_chance", "crit_damage"], stats, own),
 		_weapon_line("攻撃間隔", "%s 秒" % _number(1.0 / Stats.attacks_per_second(stats, weapon)), ["speed"], stats, own),
@@ -75,6 +81,17 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	if roundi(stats["life_steal"]) > 0:
 		lines.append(_weapon_line("ライフスティール", "%d%%" % roundi(stats["life_steal"]), ["life_steal"], stats, own))
 	return lines
+
+
+## 武器のダメージが伸びるステータスと割合。Brotato に倣い「（80%[アイコン]）」と書く。伸びるものがなければ ""。
+static func _scaling_text(weapon: Dictionary) -> String:
+	var scaling: Dictionary = weapon.get("scaling", {})
+	if scaling.is_empty():
+		return ""
+	var parts := PackedStringArray()
+	for stat in scaling:
+		parts.append("%d%%[img=16]%s[/img]" % [roundi(scaling[stat]), Stats.icon_path(stat)])
+	return "（%s）" % " ".join(parts)
 
 
 ## names のうち、own から変わった最初のステータスで良し悪しを決める。

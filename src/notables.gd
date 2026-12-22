@@ -21,6 +21,27 @@ const ALL := [
 		{"type": "flat", "stat": "attack", "value": 12},
 		{"type": "grow", "by": "kills", "every": 10, "stat": "attack", "value": 4}]},
 
+	{"gene": "melee_damage", "name": "間合い詰め", "effects": [
+		{"type": "flat", "stat": "melee_damage", "value": 4},
+		{"type": "flat", "stat": "range", "value": -30}]},
+	{"gene": "melee_damage", "name": "拳の重み", "effects": [
+		{"type": "flat", "stat": "melee_damage", "value": 2},
+		{"type": "per", "from": "defense", "unit": 1, "stat": "melee_damage", "value": 1}]},
+
+	{"gene": "ranged_damage", "name": "狙い澄まし", "effects": [
+		{"type": "flat", "stat": "ranged_damage", "value": 2},
+		{"type": "flat", "stat": "ranged_damage", "value": 4, "condition": "standing_still"}]},
+	{"gene": "ranged_damage", "name": "弾込め", "effects": [
+		{"type": "flat", "stat": "ranged_damage", "value": 4},
+		{"type": "flat", "stat": "speed", "value": -10}]},
+
+	{"gene": "elemental_damage", "name": "燻る火種", "effects": [
+		{"type": "flat", "stat": "elemental_damage", "value": 2},
+		{"type": "on_hit", "chance": 15, "apply": "poison"}]},
+	{"gene": "elemental_damage", "name": "属性の奔流", "effects": [
+		{"type": "flat", "stat": "elemental_damage", "value": 5},
+		{"type": "flat", "stat": "hp", "value": -20}]},
+
 	{"gene": "defense", "name": "根を張る", "effects": [
 		{"type": "flat", "stat": "defense", "value": 1},
 		{"type": "flat", "stat": "defense", "value": 4, "condition": "standing_still"}]},

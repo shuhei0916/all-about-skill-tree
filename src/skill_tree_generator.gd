@@ -38,6 +38,9 @@ const FLAT_RANGE := {
 	"exp_gain": [5, 10],
 	"drop_rate": [1, 3],
 	"pierce": [1, 1],
+	"melee_damage": [1, 2],
+	"ranged_damage": [1, 2],
+	"elemental_damage": [1, 2],
 }
 ## 名前のないノータブルの flat の値の範囲。小ノードの範囲の上限以上にする
 const NOTABLE_FLAT_RANGE := {
@@ -56,10 +59,22 @@ const NOTABLE_FLAT_RANGE := {
 	"exp_gain": [10, 20],
 	"drop_rate": [3, 5],
 	"pierce": [1, 1],
+	"melee_damage": [2, 4],
+	"ranged_damage": [2, 4],
+	"elemental_damage": [2, 4],
 }
 
 ## キーストーンの候補。大きな利得と、それに見合う代償を持つ。
 const KEYSTONES := [
+	{"name": "肉薄", "archetype": "warrior", "gene": "melee_damage", "effects": [
+		{"type": "flat", "stat": "melee_damage", "value": 8},
+		{"type": "flat", "stat": "range", "value": -80}]},
+	{"name": "弾幕", "archetype": "ranger", "gene": "ranged_damage", "effects": [
+		{"type": "flat", "stat": "ranged_damage", "value": 8},
+		{"type": "flat", "stat": "crit_chance", "value": -5}]},
+	{"name": "元素の器", "archetype": "assassin", "gene": "elemental_damage", "effects": [
+		{"type": "flat", "stat": "elemental_damage", "value": 8},
+		{"type": "flat", "stat": "defense", "value": -2}]},
 	{"name": "狂戦士の誓い", "archetype": "warrior", "gene": "attack", "effects": [
 		{"type": "flat", "stat": "attack", "value": 32},
 		{"type": "flat", "stat": "defense", "value": -2}]},

@@ -33,12 +33,18 @@ func test_表示する値で差を取る():
 	assert_eq(StatInfo.change("attack", 103.6), "攻撃力が 4% 上昇している", "一覧の表示（+4%）と合わせる")
 
 
-func test_武器の攻撃に効くステータスはどちらの武器にも効くと書く():
+func test_武器の攻撃に効くステータスは武器に効くと書く():
 	for stat in Stats.WEAPON_STATS:
-		assert_string_contains(_meaning(stat, Stats.BASE[stat]), "どちらの武器", stat)
-	assert_eq(_meaning("crit_chance", 13), "どちらの武器のクリティカル率にも加わる")
+		assert_string_contains(_meaning(stat, Stats.BASE[stat]), "武器の", stat)
+	assert_eq(_meaning("crit_chance", 13), "武器のクリティカル率に加わる")
+
+
+func test_近距離と遠距離と属性のダメージは武器ごとの割合で加わると書く():
+	assert_eq(_meaning("ranged_damage", 3), "遠距離の武器のダメージに、武器ごとの割合で加わる")
+	assert_eq(_meaning("melee_damage", 3), "近距離の武器のダメージに、武器ごとの割合で加わる")
+	assert_eq(_meaning("elemental_damage", 3), "属性の武器のダメージに、武器ごとの割合で加わる")
 
 
 func test_攻撃速度とドロップ率が実際に何をするかを書く():
-	assert_string_contains(_meaning("speed", 130), "どちらの武器の攻撃の速さにも掛かる")
+	assert_string_contains(_meaning("speed", 130), "武器の攻撃の速さに掛かる")
 	assert_string_contains(_meaning("drop_rate", 12), "12%")

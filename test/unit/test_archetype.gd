@@ -21,3 +21,9 @@ func test_系統のステータスは知っているステータスだけ():
 	for archetype in Archetype.NAMES:
 		for stat in Archetype.STAT_WEIGHTS[archetype]:
 			assert_has(Stats.NAMES, stat, "%s の %s" % [archetype, stat])
+
+
+func test_戦士は近距離・狩人は遠距離・暗殺者は属性のダメージを伸ばす():
+	assert_true(Archetype.STAT_WEIGHTS["warrior"].has("melee_damage"))
+	assert_true(Archetype.STAT_WEIGHTS["ranger"].has("ranged_damage"))
+	assert_true(Archetype.STAT_WEIGHTS["assassin"].has("elemental_damage"))
