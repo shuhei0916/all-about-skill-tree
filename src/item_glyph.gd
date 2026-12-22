@@ -64,6 +64,34 @@ static func draw(canvas: CanvasItem, base_id: String, rect: Rect2, alpha := 1.0)
 			canvas.draw_line(c, Vector2(c.x - w * 0.35, rect.position.y + h * 0.15), glyph, 5.0)
 			canvas.draw_line(c, Vector2(c.x + w * 0.35, rect.position.y + h * 0.15), glyph, 5.0)
 			canvas.draw_circle(Vector2(c.x, rect.position.y + h * 0.2), w * 0.18, Color(Color("8d8577"), alpha))
+		"double_barrel":
+			# 二連散弾銃: 縦に2本並んだ銃身と木の台尻
+			for i in 2:
+				var x := c.x + (i - 0.5) * w * 0.22
+				canvas.draw_line(Vector2(x, rect.position.y), Vector2(x, c.y + h * 0.1), glyph, 5.0)
+			canvas.draw_colored_polygon(PackedVector2Array([
+				Vector2(c.x - w * 0.25, c.y + h * 0.1), Vector2(c.x + w * 0.25, c.y + h * 0.1),
+				Vector2(c.x + w * 0.35, rect.end.y), Vector2(c.x - w * 0.1, rect.end.y)]), Color(Color("8a5a32"), alpha))
+		"burst_rifle":
+			# 三連銃: 長い銃身と弾倉、銃口の先に3つの弾
+			canvas.draw_line(Vector2(c.x, rect.position.y + h * 0.25), Vector2(c.x, rect.end.y), glyph, 6.0)
+			canvas.draw_rect(Rect2(c.x + 3, c.y, w * 0.18, h * 0.18), Color(Color("6a7280"), alpha))
+			for i in 3:
+				canvas.draw_circle(Vector2(c.x, rect.position.y + 3 + i * h * 0.075), 2.5, Color(Color("f2c14e"), alpha))
+		"smg":
+			canvas.draw_rect(Rect2(c.x - w * 0.3, c.y - h * 0.2, w * 0.6, h * 0.22), glyph)
+			canvas.draw_line(Vector2(c.x + w * 0.3, c.y - h * 0.1), Vector2(rect.end.x, c.y - h * 0.1), glyph, 3.0)
+			canvas.draw_line(Vector2(c.x - w * 0.1, c.y), Vector2(c.x - w * 0.15, rect.end.y - h * 0.05), Color(Color("6a7280"), alpha), 6.0)
+		"revolver":
+			canvas.draw_line(Vector2(c.x - w * 0.05, c.y - h * 0.15), Vector2(rect.end.x - 2, c.y - h * 0.15), glyph, 5.0)
+			canvas.draw_circle(Vector2(c.x - w * 0.05, c.y - h * 0.1), w * 0.14, Color(Color("9aa3ad"), alpha))
+			canvas.draw_line(Vector2(c.x - w * 0.15, c.y), Vector2(c.x - w * 0.35, rect.end.y - 2), Color(Color("8a5a32"), alpha), 7.0)
+		"lightning_shiv":
+			canvas.draw_colored_polygon(PackedVector2Array([
+				Vector2(c.x + w * 0.1, rect.position.y), Vector2(c.x - w * 0.25, c.y), Vector2(c.x, c.y),
+				Vector2(c.x - w * 0.1, c.y + h * 0.2), Vector2(c.x + w * 0.25, c.y - h * 0.1), Vector2(c.x + w * 0.02, c.y - h * 0.1)]),
+				Color(Color("9fd3ff"), alpha))
+			canvas.draw_line(Vector2(c.x - w * 0.05, c.y + h * 0.15), Vector2(c.x - w * 0.05, rect.end.y), Color(Color("8a6a4a"), alpha), 5.0)
 		"leather_armor", "robe", "chainmail":
 			# 鎧: 肩のある胴の形
 			var color: Color = {"leather_armor": Color("a0764a"), "robe": Color("6a7fc0"), "chainmail": Color("9aa3ad")}[base_id]

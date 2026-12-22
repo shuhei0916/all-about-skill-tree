@@ -67,7 +67,8 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	var count := int(stats["projectile_count"])
 	var lines := [
 		{"label": "スキル", "text": Skills.label(weapon.get("skill", "shot")), "trend": 0},
-		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else "") + _scaling_text(weapon),
+		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else "") \
+			+ (" × %d連射" % int(weapon["burst"]) if weapon.get("burst", 1) > 1 else "") + _scaling_text(weapon),
 			["attack", "projectile_count"] + weapon.get("scaling", {}).keys(), stats, own),
 		_weapon_line("クリティカル", "×%s（確率 %d%%）" % [_number(stats["crit_damage"] / 100.0), roundi(stats["crit_chance"])],
 			["crit_chance", "crit_damage"], stats, own),
@@ -77,7 +78,9 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	if roundi(stats["knockback"]) > 0:
 		lines.append(_weapon_line("ノックバック", "%d" % roundi(stats["knockback"]), ["knockback"], stats, own))
 	if int(stats["pierce"]) > 0:
-		lines.append(_weapon_line("貫通", "%d 体" % int(stats["pierce"]), ["pierce"], stats, own))
+		var falloff: float = weapon.get("pierce_falloff", 0)
+		lines.append(_weapon_line("貫通", "%d 体" % int(stats["pierce"]) + ("（1体ごとに -%d%%）" % roundi(falloff) if falloff > 0 else ""),
+			["pierce"], stats, own))
 	if roundi(stats["life_steal"]) > 0:
 		lines.append(_weapon_line("ライフスティール", "%d%%" % roundi(stats["life_steal"]), ["life_steal"], stats, own))
 	return lines

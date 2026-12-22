@@ -68,10 +68,11 @@ func _update_minimum_size(columns: int, rows: int) -> void:
 	custom_minimum_size = Vector2(columns * CELL, _grid_origin().y + rows * CELL + GAP + SELL_HEIGHT)
 
 
-## 装備欄の位置。PoE に倣い、防具（2×3）と指輪2つを中央に縦に並べ、その左に武器（2×4）を置く。
+## 装備欄の位置。PoE に倣い、防具（2×3）と指輪2つを縦に並べ、その左に武器（2×4）を置く。まとめて左右の真ん中に置く。
 func slot_rect(slot: String) -> Rect2:
 	var center_width := 2 * CELL + SLOT_GAP
-	var center_x := (custom_minimum_size.x - center_width) / 2.0
+	# 武器（幅2マス）と防具・指輪の列を合わせた幅を、左右の真ん中に置く
+	var center_x := (custom_minimum_size.x - center_width) / 2.0 + (2 * CELL + SLOT_GAP) / 2.0
 	match slot:
 		"weapon":
 			return Rect2(Vector2(center_x - SLOT_GAP - 2 * CELL, HEADER), Vector2(2, 4) * CELL)

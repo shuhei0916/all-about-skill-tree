@@ -326,3 +326,11 @@ func test_売却の欄をクリックしただけでは何も売らない():
 func test_売却の欄はマス目の下にあり大きさに含まれる():
 	assert_gt(view.sell_rect().position.y, view.cell_center(Vector2i(0, 7)).y + InventoryView.CELL / 2.0)
 	assert_true(Rect2(Vector2.ZERO, view.custom_minimum_size).encloses(view.sell_rect()))
+
+
+func test_武器と防具と指輪の欄はまとめて左右の真ん中に置く():
+	var group := Rect2()
+	for slot in Equipment.SLOTS:
+		group = view.slot_rect(slot) if group.has_area() == false else group.merge(view.slot_rect(slot))
+
+	assert_almost_eq(group.get_center().x, view.custom_minimum_size.x / 2.0, 0.5)

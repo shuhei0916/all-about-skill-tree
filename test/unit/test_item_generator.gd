@@ -64,14 +64,21 @@ func _values(item: Item) -> Dictionary:
 	for effect in item.effects:
 		result["%s %s" % [effect["type"], effect["stat"]]] = float(effect["value"])
 	for key in item.weapon:
+		var value = item.weapon[key]
+		if value is String:
+			continue
+		if value is Dictionary:
+			for stat in value:
+				result["%s %s" % [key, stat]] = float(value[stat])
+			continue
 		# 攻撃間隔は短いほど強い
-		result[key] = 1.0 / item.weapon[key] if key == "interval" else float(item.weapon[key])
+		result[key] = 1.0 / value if key == "interval" else float(value)
 	return result
 
 
 func _dps(item: Item) -> float:
 	var s := Stats.calculate([], {}, item.weapon)
-	return Stats.weapon_damage(s, item.weapon) * Stats.attacks_per_second(s, item.weapon) * s["projectile_count"] * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
+	return Stats.weapon_damage(s, item.weapon) * Stats.attacks_per_second(s, item.weapon) * s["projectile_count"] * item.weapon.get("burst", 1) * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
 
 
 func test_武器の威力はレアリティが1つ上がるごとに2割以上上がる():
@@ -181,3 +188,34 @@ func test_武器はそれぞれ初期スキルを持つ():
 		assert_true(Skills.WEAPON_SKILLS.has(skill), "%s: %s" % [base["id"], skill])
 	assert_eq(ItemGenerator.create("short_bow", "common").weapon["skill"], "shot")
 	assert_eq(ItemGenerator.create("mist_dagger", "common").weapon["skill"], "strike")
+
+
+# --- Brotato に倣った武器 ---
+
+func test_どの武器もダメージが伸びるステータスを持つ():
+	for base in ItemGenerator.BASES:
+		if base["slot"] == "weapon":
+			var scaling: Dictionary = base["weapon"].get("scaling", {})
+			assert_false(scaling.is_empty(), base["id"])
+			for stat in scaling:
+				assert_has(Stats.DAMAGE_STATS + ["attack"], stat, base["id"])
+
+
+func test_二連散弾銃は遠距離ダメージの80パーセントで伸びる5ダメージの弾を4発広げて撃ち貫くたびに弱まる():
+	var weapon := ItemGenerator.create("double_barrel", "uncommon").weapon
+
+	assert_eq([weapon["damage"], weapon["projectile_count"], weapon["scaling"]], [5, 4, {"ranged_damage": 80}])
+	assert_eq([weapon["pierce"], weapon["pierce_falloff"]], [2, 30])
+	assert_eq(ItemGenerator.create("double_barrel", "legendary").weapon["projectile_count"], 6)
+
+
+func test_三連銃は1回の攻撃で3発続けて撃つ():
+	var weapon := ItemGenerator.create("burst_rifle", "common").weapon
+
+	assert_eq(weapon["burst"], 3)
+	assert_eq(weapon["scaling"], {"ranged_damage": 100})
+
+
+func test_近距離の武器は近距離ダメージで伸びる():
+	for id in ["mist_dagger", "blood_sickle", "keen_needle"]:
+		assert_true(ItemGenerator.create(id, "common").weapon["scaling"].has("melee_damage"), id)
