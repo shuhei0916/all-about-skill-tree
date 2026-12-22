@@ -82,3 +82,7 @@ func test_武器の初期スキルの強化がDPMに効く():
 
 	assert_almost_eq(Dpm.of_weapon(effects, WEAPON.merged({"skill": "strike"})), 900.0, 0.001)
 	assert_almost_eq(Dpm.of_weapon(effects, WEAPON), 600.0, 0.001, "射撃には効かない")
+
+
+func test_連射の武器は連射の数だけ当たる():
+	assert_almost_eq(Dpm.of_weapon([NO_CRIT], WEAPON.merged({"burst": 3})), 1800.0, 0.001)

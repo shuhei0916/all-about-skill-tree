@@ -13,6 +13,8 @@ const PROJECTILE_RADIUS := 4.0
 const PROJECTILE_RANGE_RATIO := 1.5
 ## 投射物が複数あるとき、隣り合う弾の間の角度（ラジアン）
 const PROJECTILE_SPREAD := deg_to_rad(12.0)
+## 連射（武器の burst）の弾と弾の間の秒数
+const BURST_GAP := 0.08
 ## 攻撃ゲージがこの値まで溜まると1回攻撃する。攻撃間隔1秒の武器なら、攻撃速度100%で1秒に1回
 const ACTION_GAUGE := 100.0
 ## 武器はプレイヤーの中心からこの距離に浮かべる（Brotato に倣う）。1つなら右、2つなら左右。弾は武器の位置から出る
@@ -156,6 +158,8 @@ var weapon_fired_at: Array[float] = []
 var weapon_reach: Array[float] = []
 ## スキル列の、次に撃つスキルの位置と攻撃ゲージ
 var skill_index := 0
+## 連射の残り {index（武器の番号）, left（残りの弾の数）, next（次に撃つ時刻）}
+var _volleys: Array[Dictionary] = []
 var _skill_gauge := 0.0
 ## 表示用に記録した、撃ったスキル。take_casts で取り出す
 var _casts: Array[Dictionary] = []
@@ -374,7 +378,27 @@ func _player_attack(delta: float) -> void:
 				break
 			_gauges[i] -= ACTION_GAUGE
 			_fire(i, target.position)
+			var burst := int(weapons[i].get("burst", 1))
+			if burst > 1:
+				_volleys.append({"index": i, "left": burst - 1, "next": time + BURST_GAP})
+	_fire_volleys()
 	_cast_skills(delta)
+
+
+## 連射の残りの弾を、間を空けて撃つ。撃つたびに届く所でいちばん近い敵を狙い直し、いなければ残りは撃たない。
+func _fire_volleys() -> void:
+	for volley in _volleys.duplicate():
+		while volley["left"] > 0 and time >= volley["next"] - 0.0001:
+			var index: int = volley["index"]
+			var target := _nearest_enemy_within(_stats(null, weapons[index])["range"])
+			if target == null:
+				volley["left"] = 0
+				break
+			_fire(index, target.position)
+			volley["left"] -= 1
+			volley["next"] += BURST_GAP
+		if volley["left"] <= 0:
+			_volleys.erase(volley)
 
 
 ## スキル列のスキルを順に撃つ。次のスキルが届く所に敵がいなければ、来るまで待つ。
@@ -502,8 +526,9 @@ func _fire(index: int, target: Vector2) -> void:
 		return
 	_events.append("shoot")
 	var count := int(stats["projectile_count"])
+	var spread: float = deg_to_rad(weapons[index]["spread"]) if weapons[index].has("spread") else PROJECTILE_SPREAD
 	for i in count:
-		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
+		var angle := (i - (count - 1) / 2.0) * spread
 		var projectile := StageProjectile.new(muzzle, direction.rotated(angle) * PROJECTILE_SPEED)
 		projectile.max_distance = stats["range"] * PROJECTILE_RANGE_RATIO
 		projectile.pierce_left = int(stats["pierce"])
@@ -534,6 +559,8 @@ func _hit_enemies_on_path(projectile: StageProjectile, from: Vector2) -> bool:
 		if projectile.pierce_left <= 0:
 			return true
 		projectile.pierce_left -= 1
+		# 貫通するたびに、武器の pierce_falloff（%）ずつダメージが減る
+		projectile.percent *= 1.0 - projectile.weapon.get("pierce_falloff", 0.0) / 100.0
 	return false
 
 

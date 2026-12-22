@@ -236,3 +236,51 @@ func test_射撃の強化は弾のダメージの倍率に足され別の武器�
 	_run(stage, 1.3)
 
 	assert_almost_eq(100000.0 - enemy.hp, 15.0, 0.01)
+
+
+func test_連射の武器は1回の攻撃で決まった数の弾を少しずつ間を空けて撃つ():
+	var stage := _stage([{"damage": 5, "interval": 2.0, "burst": 3, "range": 400}])
+	var enemy := _target(stage, 60)
+
+	var first := _run(stage, 2.02)
+	assert_eq(stage.projectiles.size() + first.size(), 1, "1発目だけ")
+	_run(stage, 0.4)
+
+	assert_almost_eq(100000.0 - enemy.hp, 15.0, 0.01, "3発とも当たる")
+
+
+func test_連射の間に敵が倒れたら次の弾は別の敵を狙う():
+	var stage := _stage([{"damage": 5, "interval": 2.0, "burst": 2, "range": 400}])
+	var first := _target(stage, 60)
+	first.hp = 1.0
+	var second := stage.spawn_enemy(stage.player_position + Vector2(0, 90))
+	second.hp = 100000.0
+	second.move_speed = 0.0
+	second.attack = 0.0
+
+	_run(stage, 2.5)
+
+	assert_almost_eq(100000.0 - second.hp, 5.0, 0.01)
+
+
+func test_貫通するたびにダメージが決まった割合ずつ減る():
+	var stage := _stage([{"damage": 10, "interval": 1.0, "range": 400, "pierce": 2, "pierce_falloff": 30}])
+	var targets := [_target(stage, 60), _target(stage, 90), _target(stage, 120)]
+
+	_run(stage, 1.3)
+
+	# 10 → 7 → 4.9
+	assert_almost_eq(100000.0 - targets[0].hp, 10.0, 0.01)
+	assert_almost_eq(100000.0 - targets[1].hp, 7.0, 0.01)
+	assert_almost_eq(100000.0 - targets[2].hp, 4.9, 0.01)
+
+
+func test_弾を広げる角度は武器ごとに変えられる():
+	var stage := _stage([{"damage": 5, "interval": 1.0, "range": 400, "projectile_count": 3, "spread": 20}])
+	_target(stage, 200)
+
+	_run(stage, 1.02)
+
+	var angles := stage.projectiles.map(func(p: StageProjectile): return rad_to_deg(p.velocity.angle()))
+	angles.sort()
+	assert_almost_eq(angles[2] - angles[0], 40.0, 0.5)

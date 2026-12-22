@@ -18,7 +18,8 @@ static func of_weapon(effects: Array, weapon: Dictionary, crowd := 1) -> float:
 	var targets := 1
 	if skill == "shot":
 		targets = mini(int(stats["projectile_count"]), crowd)
-	return hit(stats, weapon, 100.0 + Skills.mod_total(effects, skill, "percent")) * targets * Stats.attacks_per_second(stats, weapon) * 60.0
+	return hit(stats, weapon, 100.0 + Skills.mod_total(effects, skill, "percent")) * targets * weapon.get("burst", 1) \
+		* Stats.attacks_per_second(stats, weapon) * 60.0
 
 
 ## スキル列の skills それぞれの DPM（スキル名 -> DPM）。ダメージは weapon（1つ目の武器）を基にする。
