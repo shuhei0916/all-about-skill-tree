@@ -6,10 +6,11 @@ extends RefCounted
 ## スキル列には、敵に状態を「付ける」スキルと、その状態を「使う」スキルがあり、付けた直後に使うと強い。
 ## 状態はすぐに消える（Stage.STATUS_DURATION）ので、付けるスキルの直後に使うスキルを並べるのがよい。
 
-## 武器の初期スキル -> 表示名と、短い説明。射撃は弾を撃ち、ストライクは射程内の敵をすぐに打つ（弾は出ない）
+## 武器の初期スキル -> 表示名と、短い説明、強化できる項目。射撃は弾を撃ち、ストライクは射程内の敵をすぐに打つ（弾は出ない）。
+## スキル列の先頭に固定で並び、武器の攻撃の速さで撃つ（武器ごとの速さの違いを残すため、スキル列の順番には混ぜない）
 const WEAPON_SKILLS := {
-	"shot": {"name": "射撃", "text": "いちばん近い敵に弾を撃つ"},
-	"strike": {"name": "ストライク", "text": "いちばん近い敵を突く"},
+	"shot": {"name": "射撃", "text": "いちばん近い敵に弾を撃つ", "mods": {"percent": "のダメージ"}},
+	"strike": {"name": "ストライク", "text": "いちばん近い敵を突く", "mods": {"percent": "のダメージ"}},
 }
 
 ## スキル列のスキル名 -> 表示名、短い説明、ツリーで置かれやすい系統、強化できる項目（MODS の名前 -> 説明での呼び方）。
@@ -80,7 +81,7 @@ static func mod_total(effects: Array, skill: String, mod: String) -> float:
 static func label(skill: String) -> String:
 	if skill == "":
 		return "（空き）"
-	return DEFS[skill]["name"] if DEFS.has(skill) else WEAPON_SKILLS[skill]["name"]
+	return definition(skill)["name"]
 
 
 ## スキルの強化の効果の説明。例:「叩きつけのダメージ +30%」
@@ -88,7 +89,13 @@ static func describe_mod(effect: Dictionary) -> String:
 	var mod: Dictionary = MODS[effect["mod"]]
 	var value: float = effect["value"] * mod["scale"]
 	var number := str(int(value)) if is_equal_approx(value, roundf(value)) else str(snappedf(value, 0.1))
-	return "%s%s +%s%s" % [DEFS[effect["skill"]]["name"], DEFS[effect["skill"]]["mods"][effect["mod"]], number, mod["unit"]]
+	var def := definition(effect["skill"])
+	return "%s%s +%s%s" % [def["name"], def["mods"][effect["mod"]], number, mod["unit"]]
+
+
+## skill の定義（スキル列のスキルか、武器の初期スキル）
+static func definition(skill: String) -> Dictionary:
+	return DEFS[skill] if DEFS.has(skill) else WEAPON_SKILLS[skill]
 
 
 ## 枠をクリックしたときに、skill の次に入るもの。空き（""）と options（使えるスキル）を順に一巡する。

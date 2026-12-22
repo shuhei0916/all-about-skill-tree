@@ -215,3 +215,24 @@ func test_ストライクは打った敵までの距離を残す():
 	_run(stage, 1.02)
 
 	assert_almost_eq(stage.weapon_reach[0], stage.weapon_position(0).distance_to(stage.player_position + Vector2(150, 0)), 0.5)
+
+
+func test_ストライクの強化はストライクのダメージの倍率に足される():
+	var stage := _stage([{"damage": 12, "skill": "strike", "range": 200}],
+		[{"type": "skill_mod", "skill": "strike", "mod": "percent", "value": 50}])
+	var enemy := _target(stage, 150)
+
+	_run(stage, 1.02)
+
+	assert_almost_eq(100000.0 - enemy.hp, 18.0, 0.01)
+
+
+func test_射撃の強化は弾のダメージの倍率に足され別の武器のスキルには効かない():
+	var stage := _stage([{"damage": 12, "skill": "shot", "range": 400}],
+		[{"type": "skill_mod", "skill": "shot", "mod": "percent", "value": 25},
+		{"type": "skill_mod", "skill": "strike", "mod": "percent", "value": 100}])
+	var enemy := _target(stage, 100)
+
+	_run(stage, 1.3)
+
+	assert_almost_eq(100000.0 - enemy.hp, 15.0, 0.01)

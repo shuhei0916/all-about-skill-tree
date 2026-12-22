@@ -139,21 +139,21 @@ func test_デバッグ表示の文章に敵の総HPとプレイヤーのDPMを�
 	assert_string_contains(text, "DPM %d" % roundi(stage.dpm()))
 
 
-func test_スキル列があると画面の下の中央に並びを出す():
+func test_武器の初期スキルとスキル列を画面の下の中央に並べる():
 	view.size = Vector2(1152, 648)
 	stage.skills.assign(["slam", "shatter", "brand"])
 
 	var rects := view.skill_strip_rects()
 
-	assert_eq(rects.size(), 3)
+	assert_eq(rects.size(), stage.weapons.size() + 3, "武器の初期スキルが先頭に並ぶ")
 	for rect: Rect2 in rects:
 		assert_true(Rect2(Vector2.ZERO, view.size).encloses(rect), str(rect))
 		assert_gt(rect.position.y, view.size.y * 0.8, "画面の下")
-	assert_almost_eq((rects[0].position.x + rects[2].end.x) / 2.0, view.size.x / 2.0, 1.0, "中央")
+	assert_almost_eq((rects[0].position.x + rects[-1].end.x) / 2.0, view.size.x / 2.0, 1.0, "中央")
 
 
-func test_スキル列がなければ並びは出さない():
-	assert_eq(view.skill_strip_rects().size(), 0)
+func test_スキル列がなくても武器の初期スキルは出す():
+	assert_eq(view.skill_strip_rects().size(), stage.weapons.size())
 
 
 func test_武器の絵は狙う向きに回り撃った直後は手前に引く():

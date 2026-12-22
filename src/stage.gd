@@ -447,6 +447,11 @@ func _cast(skill: String) -> void:
 				_events.append("combo")
 
 
+## index 番目の武器が次に撃つまでの溜まり具合（0〜1）。表示用
+func weapon_charge(index: int) -> float:
+	return clampf(_gauges[index] / ACTION_GAUGE, 0.0, 1.0)
+
+
 ## 次のスキルを撃つまでの溜まり具合（0〜1）。表示用
 func skill_charge() -> float:
 	return clampf(_skill_gauge / ACTION_GAUGE, 0.0, 1.0)
@@ -486,12 +491,14 @@ func _fire(index: int, target: Vector2) -> void:
 	var direction := muzzle.direction_to(target)
 	weapon_aims[index] = direction
 	weapon_fired_at[index] = time
-	if weapons[index].get("skill", "shot") == "strike":
+	var skill: String = weapons[index].get("skill", "shot")
+	var percent := 100.0 + _skill_mod(skill, "percent")
+	if skill == "strike":
 		_events.append("strike")
 		var enemy := _nearest_enemy_within(stats["range"])
 		if enemy != null:
 			weapon_reach[index] = muzzle.distance_to(enemy.position)
-			_strike(enemy, weapons[index], 100.0, direction)
+			_strike(enemy, weapons[index], percent, direction)
 		return
 	_events.append("shoot")
 	var count := int(stats["projectile_count"])
@@ -501,6 +508,7 @@ func _fire(index: int, target: Vector2) -> void:
 		projectile.max_distance = stats["range"] * PROJECTILE_RANGE_RATIO
 		projectile.pierce_left = int(stats["pierce"])
 		projectile.weapon = weapons[index]
+		projectile.percent = percent
 		projectiles.append(projectile)
 
 
@@ -548,7 +556,7 @@ func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEne
 
 ## 弾が当たった敵に、弾を撃った武器の攻撃を当てる。
 func _hit(enemy: StageEnemy, projectile: StageProjectile) -> void:
-	_strike(enemy, projectile.weapon, 100.0, projectile.velocity.normalized())
+	_strike(enemy, projectile.weapon, projectile.percent, projectile.velocity.normalized())
 
 
 ## 武器 weapon のダメージの percent% の攻撃を enemy に当てる。武器の攻撃もスキルもここを通る。

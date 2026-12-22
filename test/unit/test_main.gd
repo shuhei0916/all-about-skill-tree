@@ -377,6 +377,15 @@ func test_スキル列は保存して続きから元どおりになる():
 	assert_eq(again._skills, skills)
 
 
+func test_スキル列の先頭に装備している武器の初期スキルを出す():
+	main._reset()
+	var weapons: Array = main._equipment.weapons()
+
+	assert_eq(main._weapon_skill_labels.size(), weapons.size())
+	for i in weapons.size():
+		assert_eq(main._weapon_skill_labels[i].text, Skills.label(weapons[i].get("skill", "shot")))
+
+
 func test_スキル列の枠は中央の列に収まる():
 	for button: Button in main._skill_buttons:
 		var rect := button.get_global_rect()

@@ -74,7 +74,8 @@ const COLOR_BURST := Color("ffd27a")
 var _skill_effects: Array[Dictionary] = []
 const SKILL_EFFECT_LIFETIME := 0.35
 ## スキルごとの色。崩し（叩きつけ・骨砕き）は黄、烙印（烙印・薙ぎ払い）は赤
-const SKILL_COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb")}
+const SKILL_COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb"),
+	"shot": Color("9fd3ff"), "strike": Color("d9dce6")}
 const COLOR_BREAK := Color("ffcf5a")
 const COLOR_BRAND := Color("ff5a6e")
 ## 戦闘中に浮かべる武器の絵の、長いほうの辺の長さ（アリーナの座標）と、撃った直後に手前へ引く距離・時間
@@ -237,12 +238,12 @@ func _draw_skill_effects(view_scale: float) -> void:
 			draw_arc(to_screen(center), burst, 0.0, TAU, 40, Color(Color.WHITE, 1.0 - t), 5.0, true)
 
 
-## 画面の下の中央に並べる、スキル列の枠。スキル列がなければ空。
+## 画面の下の中央に並べる枠。先頭に武器の初期スキル（武器ごとに1つ）、続けてスキル列のスキル。
 func skill_strip_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
-	if stage == null or stage.skills.is_empty():
+	if stage == null:
 		return rects
-	var count := stage.skills.size()
+	var count := stage.weapons.size() + stage.skills.size()
 	var width := SKILL_STRIP_SIZE.x * count + SKILL_STRIP_GAP * (count - 1)
 	var left := (size.x - width) / 2.0
 	for i in count:
@@ -250,23 +251,25 @@ func skill_strip_rects() -> Array[Rect2]:
 	return rects
 
 
-## 次に撃つスキルの枠は明るくし、溜まり具合を下から塗る。
+## 武器の初期スキルはそれぞれの攻撃の溜まり具合を塗る。スキル列は次に撃つ枠を明るくし、溜まり具合を塗る。
 func _draw_skill_strip() -> void:
 	var rects := skill_strip_rects()
 	var font := ThemeDB.fallback_font
+	var weapon_count := stage.weapons.size()
 	for i in rects.size():
 		var rect := rects[i]
-		var skill := stage.skills[i]
+		var is_weapon := i < weapon_count
+		var skill: String = stage.weapons[i].get("skill", "shot") if is_weapon else stage.skills[i - weapon_count]
 		var color: Color = SKILL_COLORS[skill]
-		var next := i == stage.skill_index
+		var next := is_weapon or i - weapon_count == stage.skill_index
+		var charge := stage.weapon_charge(i) if is_weapon else stage.skill_charge()
 		draw_rect(rect, Color(0, 0, 0, 0.7))
 		if next:
-			var fill := rect.size.x * stage.skill_charge()
-			draw_rect(Rect2(rect.position, Vector2(fill, rect.size.y)), Color(color, 0.35))
+			draw_rect(Rect2(rect.position, Vector2(rect.size.x * charge, rect.size.y)), Color(color, 0.35))
 		draw_rect(rect, color if next else Color(color, 0.35), false, 3.0 if next else 1.5)
 		draw_string(font, rect.position + Vector2(0, rect.size.y / 2.0 + 7), Skills.label(skill),
 			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color.WHITE if next else Color(1, 1, 1, 0.55))
-		if i > 0:
+		if i > weapon_count:
 			draw_string(font, Vector2(rect.position.x - SKILL_STRIP_GAP, rect.get_center().y + 7), "›",
 				HORIZONTAL_ALIGNMENT_CENTER, SKILL_STRIP_GAP, 22, Color(1, 1, 1, 0.5))
 

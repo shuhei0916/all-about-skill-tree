@@ -13,6 +13,8 @@ var max_distance := INF
 var pierce_left := 0
 ## 撃った武器の値（Stage.weapons の要素）。敵の弾では使わない
 var weapon := {}
+## プレイヤーの弾が当たったときの、武器のダメージに掛ける倍率（%）
+var percent := 100.0
 ## 敵の弾が当たったときの攻撃力
 var damage := 0.0
 ## すでに当たった敵。貫通した後に同じ敵へ二度当たらないようにする

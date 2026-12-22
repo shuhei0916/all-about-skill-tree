@@ -75,3 +75,10 @@ func test_ウェーブのDPMは持っている武器とスキル列から計算�
 
 	assert_almost_eq(stage.dpm(), Dpm.total([NO_CRIT], [WEAPON], ["slam"]), 0.001)
 	assert_almost_eq(stage.dpm(4), Dpm.total([NO_CRIT], [WEAPON], ["slam"], 4), 0.001)
+
+
+func test_武器の初期スキルの強化がDPMに効く():
+	var effects := [NO_CRIT, {"type": "skill_mod", "skill": "strike", "mod": "percent", "value": 50}]
+
+	assert_almost_eq(Dpm.of_weapon(effects, WEAPON.merged({"skill": "strike"})), 900.0, 0.001)
+	assert_almost_eq(Dpm.of_weapon(effects, WEAPON), 600.0, 0.001, "射撃には効かない")

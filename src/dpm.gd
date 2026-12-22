@@ -14,10 +14,11 @@ static func hit(stats: Dictionary, weapon: Dictionary, percent: float) -> float:
 ## weapon の初期スキル（射撃・ストライク）の DPM。
 static func of_weapon(effects: Array, weapon: Dictionary, crowd := 1) -> float:
 	var stats := Stats.calculate(effects, {}, weapon)
+	var skill: String = weapon.get("skill", "shot")
 	var targets := 1
-	if weapon.get("skill", "shot") == "shot":
+	if skill == "shot":
 		targets = mini(int(stats["projectile_count"]), crowd)
-	return hit(stats, weapon, 100.0) * targets * Stats.attacks_per_second(stats, weapon) * 60.0
+	return hit(stats, weapon, 100.0 + Skills.mod_total(effects, skill, "percent")) * targets * Stats.attacks_per_second(stats, weapon) * 60.0
 
 
 ## スキル列の skills それぞれの DPM（スキル名 -> DPM）。ダメージは weapon（1つ目の武器）を基にする。

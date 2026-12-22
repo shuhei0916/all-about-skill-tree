@@ -44,6 +44,9 @@ var _shop_view: ShopView
 ## スキル列。ツリーでスキルのノードを取ると空いた枠に入る。空いた枠は ""
 var _skills: Array[String] = _empty_skills()
 var _skill_buttons: Array[Button] = []
+## スキル列の先頭に出す、装備している武器の初期スキル（武器ごとに1つ。クリックでは替わらない）
+var _weapon_skill_labels: Array[Label] = []
+var _weapon_skill_box: HBoxContainer
 var _reroll_button: Button
 var _stat_panel: StatPanel
 ## レアリティ -> 今のレベルでのドロップ率のラベル
@@ -268,6 +271,12 @@ func _make_skill_row() -> Control:
 	var title := _make_label("スキル列")
 	title.add_theme_font_size_override("font_size", 16)
 	row.add_child(title)
+	_weapon_skill_box = HBoxContainer.new()
+	_weapon_skill_box.add_theme_constant_override("separation", 6)
+	row.add_child(_weapon_skill_box)
+	var bar := _make_label("|")
+	bar.add_theme_color_override("font_color", Color("8a8fa0"))
+	row.add_child(bar)
 	for i in Skills.SLOT_COUNT:
 		if i > 0:
 			var arrow := _make_label("→")
@@ -313,6 +322,17 @@ func _slot_new_skills() -> void:
 
 
 func _refresh_skills() -> void:
+	for label in _weapon_skill_labels:
+		label.queue_free()
+	_weapon_skill_labels.clear()
+	for weapon in _equipment.weapons():
+		var skill: String = weapon.get("skill", "shot")
+		var label := _make_label(Skills.label(skill))
+		label.add_theme_font_size_override("font_size", 15)
+		label.tooltip_text = Skills.WEAPON_SKILLS[skill]["text"]
+		label.mouse_filter = Control.MOUSE_FILTER_STOP
+		_weapon_skill_box.add_child(label)
+		_weapon_skill_labels.append(label)
 	for i in _skill_buttons.size():
 		_skill_buttons[i].text = Skills.label(_skills[i])
 		_skill_buttons[i].tooltip_text = Skills.DEFS[_skills[i]]["text"] if _skills[i] != "" else ""
@@ -768,6 +788,7 @@ func _on_equipment_changed() -> void:
 func _apply_equipment() -> void:
 	_allocation.extra_sources = _equipment.sources()
 	_refresh_status()
+	_refresh_skills()
 	_autosave()
 
 
