@@ -49,8 +49,6 @@ var _weapon_skill_labels: Array[Label] = []
 var _weapon_skill_box: HBoxContainer
 var _reroll_button: Button
 var _stat_panel: StatPanel
-## レアリティ -> 今のレベルでのドロップ率のラベル
-var _odds_labels := {}
 ## 見出しの下に出す一言（結果の詳細や、保存・読み込みの結果）
 var _message_label: Label
 var _tooltip: NodeTooltip
@@ -256,9 +254,6 @@ func _make_status_column() -> Control:
 			for control: Control in _stat_panel.row_controls(stat):
 				control.gui_input.connect(_on_view_gui_input.bind(control))
 	lines.add_child(_stat_panel)
-	lines.add_child(HSeparator.new())
-	lines.add_child(_make_label("落ちるアイテムのレアリティ"))
-	lines.add_child(_make_odds_row())
 	var column := _make_column([frame])
 	column.custom_minimum_size.x = 276
 	return column
@@ -357,22 +352,6 @@ func _make_shop_row() -> Control:
 	_reroll_button.size_flags_vertical = Control.SIZE_SHRINK_END
 	_reroll_button.custom_minimum_size.y = ShopView.HEIGHT - ShopView.HEADER
 	row.add_child(_reroll_button)
-	return row
-
-
-## アイテムが落ちるときの、今のレベルでのレアリティごとの確率を、レアリティの色で並べる。
-func _make_odds_row() -> Control:
-	var row := HBoxContainer.new()
-	for rarity in Item.RARITIES:
-		var label := _make_label("")
-		label.add_theme_color_override("font_color", Item.RARITY_COLORS[rarity])
-		label.add_theme_font_size_override("font_size", 15)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.tooltip_text = Item.RARITY_LABELS[rarity]
-		label.mouse_filter = Control.MOUSE_FILTER_PASS
-		row.add_child(label)
-		_odds_labels[rarity] = label
 	return row
 
 
@@ -643,9 +622,6 @@ func _refresh_status() -> void:
 	_start_button.text = "GO（ウェーブ %d / %d）" % [_stage_number, StageRoute.LENGTH]
 	_route_bar.current = _stage_number
 	_stat_panel.show_stats(_allocation.stats())
-	var odds := ItemGenerator.rarity_odds(_level.level)
-	for i in odds.size():
-		_odds_labels[Item.RARITIES[i]].text = "%d%%" % odds[i]
 
 
 func _on_node_hovered(node: SkillNode) -> void:
@@ -737,7 +713,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_stat_hovered(stat: String) -> void:
-	_tooltip.show_stat(stat, _allocation)
+	_tooltip.show_stat(stat, _allocation, ItemGenerator.rarity_odds(_level.level) if stat == "drop_rate" else [])
 	if stat == "":
 		return
 	var row: Control = _stat_panel.row_controls(stat)[1]

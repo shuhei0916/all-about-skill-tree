@@ -79,13 +79,17 @@ func test_ノードの遺伝子の説明はF3のデバッグ表示のときだ�
 	assert_string_contains(main._tooltip.text, "遺伝子")
 
 
-func test_今のレベルでのレアリティごとのドロップ率を表示する():
+func test_ドロップ率にカーソルを合わせると今のレベルでのレアリティごとの確率を出す():
 	main._level.level = 7
 	main._refresh_status()
 
-	assert_eq(Item.RARITIES.map(func(r): return main._odds_labels[r].text), ["16%", "30%", "43%", "10%", "1%"])
-	for rarity in Item.RARITIES:
-		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(main._odds_labels[rarity].get_global_rect()), rarity)
+	main._on_stat_hovered("drop_rate")
+
+	var text: String = main._tooltip.text
+	var odds := [16, 30, 43, 10, 1]
+	for i in Item.RARITIES.size():
+		assert_string_contains(text, "%s：%d%%" % [Item.RARITY_LABELS[Item.RARITIES[i]], odds[i]])
+	assert_string_contains(main._tooltip.bbcode, Item.RARITY_COLORS["epic"].to_html(false), "レアリティの色で出す")
 
 
 func test_合成するとステータスに反映される():
@@ -153,8 +157,8 @@ func test_次のウェーブに装備中の武器を2つとも渡す():
 	assert_eq(main._stage_view.stage.weapons.size(), 2)
 
 
-func test_分類したステータスの行とレアリティの確率がすべて画面に収まる():
-	var controls: Array = main._odds_labels.values()
+func test_分類したステータスの行がすべて画面に収まる():
+	var controls: Array = []
 	for group in Stats.GROUPS:
 		for stat in group["stats"]:
 			controls.append_array(main._stat_panel.row_controls(stat))

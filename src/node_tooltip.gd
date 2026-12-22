@@ -118,7 +118,8 @@ func show_item(item: Item, equipment: Equipment, tree_effects := [], comparing :
 
 
 ## stat の値と基礎値からの変化、何に効くか、それが何によるものか（出どころごとの内訳）を表示する。stat が "" なら隠れる。
-func show_stat(stat: String, allocation: SkillAllocation) -> void:
+## rarity_odds（Item.RARITIES の順の確率 %）を渡すと、落ちるアイテムのレアリティごとの確率も出す（ドロップ率用）。
+func show_stat(stat: String, allocation: SkillAllocation, rarity_odds := []) -> void:
 	if stat == "":
 		hide()
 		return
@@ -135,6 +136,9 @@ func show_stat(stat: String, allocation: SkillAllocation) -> void:
 		_set_header(title, Color.WHITE, StatInfo.change(stat, value), COLOR_NOTE if trend == 0 else _trend_color(trend))
 	var lines: Array[String] = []
 	lines.append_array(StatInfo.meaning(stat, value))
+	for i in rarity_odds.size():
+		var rarity: String = Item.RARITIES[i]
+		lines.append(_paint("%s：%d%%" % [Item.RARITY_LABELS[rarity], rarity_odds[i]], Item.RARITY_COLORS[rarity]))
 	var breakdown := Stats.breakdown(stat, allocation.sources())
 	if not breakdown.is_empty():
 		lines.append("")
