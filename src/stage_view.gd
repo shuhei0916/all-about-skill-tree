@@ -431,7 +431,7 @@ func debug_lines() -> Array[String]:
 		"湧いた数 %d（予定 %.1f / ウェーブ全体 %.1f）" % [stage.spawned, stage.expected_spawns(stage.time), stage.expected_spawns(stage.duration)],
 		"画面上の敵 %d（%s）" % [stage.enemies.size(), "　".join(alive)],
 		"種類の重み %s" % "　".join(weights),
-		"湧く数の倍率 ×%.2f（ウェーブ1が基準）" % Stage.count_multiplier(stage.number),
+		"必要 DPM %d（総HP %d）" % [roundi(Stage.required_dpm(stage.number)), roundi(stage.expected_hp(stage.duration))],
 		"湧いたHP %d（画面上 %d）　DPM %d（敵5体なら %d）" % [roundi(stage.spawned_hp), roundi(_alive_hp()), roundi(stage.dpm()), roundi(stage.dpm(5))],
 	]
 

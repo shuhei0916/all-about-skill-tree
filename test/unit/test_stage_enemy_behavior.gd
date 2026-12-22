@@ -267,17 +267,27 @@ func test_毎秒の湧く数はウェーブの終わりに向けて指数関数�
 	assert_almost_eq(middle / start, end / middle, 0.001, "同じ時間で同じ倍率だけ増える")
 
 
-func test_後のウェーブほど同じ時刻に湧く数が多い():
-	var first := Stage.new([], 1, 1)
-	var third := Stage.new([], 1, 3)
-	var last := Stage.new([], 1, StageRoute.LENGTH)
-	# 時間の長さの違いを除くため、同じ時刻の割合で比べる
-	for ratio in [0.0, 0.5, 1.0]:
-		var rate_first := first.spawn_rate(first.duration * ratio)
-		assert_almost_eq(third.spawn_rate(third.duration * ratio), rate_first * Stage.count_multiplier(3), 0.0001)
-		assert_almost_eq(last.spawn_rate(last.duration * ratio), rate_first * Stage.count_multiplier(StageRoute.LENGTH), 0.0001)
-	assert_gt(Stage.count_multiplier(3), Stage.count_multiplier(1))
-	assert_eq(Stage.count_multiplier(1), 1.0)
+func test_必要DPMはウェーブ1を基準にウェーブごとに一定の倍率で増える():
+	assert_almost_eq(Stage.required_dpm(1), Stage.REQUIRED_DPM_START, 0.001)
+	for number in range(1, StageRoute.LENGTH):
+		assert_almost_eq(Stage.required_dpm(number + 1) / Stage.required_dpm(number), Stage.REQUIRED_DPM_GROWTH, 0.0001)
+
+
+func test_ウェーブの総HPは必要DPMでウェーブの時間だけ削れる量():
+	for number in [1, 5, StageRoute.LENGTH]:
+		var stage := Stage.new([], 1, number)
+		assert_almost_eq(stage.expected_hp(stage.duration), Stage.required_dpm(number) / 60.0 * stage.duration, 0.01)
+
+
+func test_毎秒の湧く数を積分すると予定の累計になる():
+	var stage := Stage.new([], 1, 5)
+	var sum := 0.0
+	var steps := 2000
+	for i in steps:
+		sum += stage.spawn_rate(stage.duration * (i + 0.5) / steps) * stage.duration / steps
+
+	assert_almost_eq(sum, stage.expected_spawns(stage.duration), 0.01)
+	assert_almost_eq(stage.expected_spawns(0.0), 0.0, 0.0001)
 
 
 func test_実際に湧いた数は予定の累計に沿う():
@@ -331,9 +341,12 @@ func test_時間ごとの湧いた敵のHPの累計と画面上の敵のHPの合
 
 
 func test_湧く数の増え方は後のウェーブほど大きくなる():
-	for number in range(2, StageRoute.LENGTH):
-		assert_gt(Stage.count_multiplier(number + 1) - Stage.count_multiplier(number),
-			Stage.count_multiplier(number) - Stage.count_multiplier(number - 1))
+	var totals := []
+	for number in range(1, StageRoute.LENGTH + 1):
+		var stage := Stage.new([], 1, number)
+		totals.append(stage.expected_spawns(stage.duration))
+	for i in range(1, totals.size() - 1):
+		assert_gt(totals[i + 1] - totals[i], totals[i] - totals[i - 1])
 
 
 func test_敵が大勢いても重なった敵はすべて離れていく():

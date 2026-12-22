@@ -43,8 +43,8 @@ const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "break": 1.5, "brand": 1.
 const SKILL_INTERVAL := 1.0
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
-## 毎秒湧く敵の数。ウェーブの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）
-## 湧く数は1ウェーブ目が約11体、10ウェーブ目（60秒・倍率20.7）が約680体
+## 毎秒湧く敵の数の、ウェーブの始めと終わりの比（終わりは始めの 1.5 / 0.12 倍）。その間は指数関数的に増える（同じ時間ごとに同じ倍率）。
+## 湧く数の合計は総HPから決まる（required_dpm）ので、ここで決まるのは湧き方の形だけ
 const SPAWN_RATE_START := 0.12
 const SPAWN_RATE_END := 1.5
 ## 敵どうしが重なったとき、重なりのうち1秒あたりに押し戻す割合（多少の重なりは残る）
@@ -67,11 +67,12 @@ const CHARGER_FROM := 4
 const SHOOTER_FROM := 6
 ## 湧いた数と画面上の敵の数を記録する間隔（秒）。デバッグ表示のグラフに使う
 const HISTORY_INTERVAL := 0.25
-## ウェーブが1つ進むごとに、湧く数がこの倍率で増える（1ウェーブ目が基準）。
-## 育つほど敵も速く倒せるので、一定の数ずつ増やすと序盤だけが壁になり、後半は楽になる。そのため後半ほど大きく増やす。
-## 2026-12-21 に、強くなるノードと装備を選んで敵を避ける自動操縦で、80回中12回が完走するように合わせた。
-## 敵の強さはウェーブで変えない。敵が強くなると、こちらが強くなっても火力が伸びた実感がないため、難しさは数で上げる
-const COUNT_GROWTH := 1.4
+## ウェーブ1で必要な DPM と、ウェーブが1つ進むごとに掛ける倍率。ウェーブで湧く敵の総HPは「必要 DPM × ウェーブの時間」で、
+## 湧く数はそれを敵1体の平均のHPで割って決める（Brotato の総HPも1ウェーブごとにおよそ1.4〜1.5倍）。
+## 敵の強さはウェーブで変えない。敵が強くなると、こちらが強くなっても火力が伸びた実感がないため、難しさは数で上げる。
+## 2026-12-22: ウェーブ1は基礎のステータスの DPM（約615）とほぼ同じ。それまでの湧き方（1ウェーブごとに約1.43倍）より後半を厳しくした
+const REQUIRED_DPM_START := 650.0
+const REQUIRED_DPM_GROWTH := 1.5
 ## 制限時間（秒）。Brotato のウェーブ時間に倣い、1ウェーブ目から1つ進むごとに伸びて上限で止まる
 const DURATION_START := 20.0
 const DURATION_GROWTH := 5.0
@@ -211,31 +212,42 @@ static func kind_weights(p_number: int) -> Dictionary:
 	return weights
 
 
-## ウェーブの番号ごとの、湧く数の倍率。1ウェーブ目が1
-static func count_multiplier(p_number: int) -> float:
-	return pow(COUNT_GROWTH, p_number - 1)
+## ウェーブ p_number で必要な DPM（このくらいの火力がないと敵が溜まっていく）。
+static func required_dpm(p_number: int) -> float:
+	return REQUIRED_DPM_START * pow(REQUIRED_DPM_GROWTH, p_number - 1)
 
 
-## 時刻 t の、毎秒湧く敵の数。
-func spawn_rate(t: float) -> float:
-	return count_multiplier(number) * SPAWN_RATE_START * pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration)
-
-
-## 時刻 t までに湧く予定の敵の数（spawn_rate を0から t まで積分したもの）。
-func expected_spawns(t: float) -> float:
-	var growth := log(SPAWN_RATE_END / SPAWN_RATE_START)
-	return count_multiplier(number) * SPAWN_RATE_START * duration / growth * (pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration) - 1.0)
-
-
-## 時刻 t までに湧く予定の敵の最大HPの合計（予定の数 × 種類の重みで平均した1体のHP）。
-func expected_hp(t: float) -> float:
-	var weights := kind_weights(number)
+## ウェーブ p_number で湧く敵1体の平均の最大HP（種類の重みで平均する）。
+static func average_hp(p_number: int) -> float:
+	var weights := kind_weights(p_number)
 	var total_weight := 0.0
 	var weighted_hp := 0.0
 	for kind in weights:
 		total_weight += weights[kind]
 		weighted_hp += weights[kind] * StageEnemy.KINDS[kind]["hp"]
-	return expected_spawns(t) * weighted_hp / total_weight
+	return weighted_hp / total_weight
+
+
+## このウェーブで湧く予定の敵の数の合計（総HP ÷ 1体の平均のHP）。
+func total_spawns() -> float:
+	return required_dpm(number) / 60.0 * duration / average_hp(number)
+
+
+## 時刻 t の、毎秒湧く敵の数。終わりに向けて指数関数的に増え、終わりは始めの SPAWN_RATE_END / SPAWN_RATE_START 倍になる。
+func spawn_rate(t: float) -> float:
+	var ratio := SPAWN_RATE_END / SPAWN_RATE_START
+	return total_spawns() * log(ratio) / duration * pow(ratio, t / duration) / (ratio - 1.0)
+
+
+## 時刻 t までに湧く予定の敵の数（spawn_rate を0から t まで積分したもの）。
+func expected_spawns(t: float) -> float:
+	var ratio := SPAWN_RATE_END / SPAWN_RATE_START
+	return total_spawns() * (pow(ratio, t / duration) - 1.0) / (ratio - 1.0)
+
+
+## 時刻 t までに湧く予定の敵の最大HPの合計。
+func expected_hp(t: float) -> float:
+	return expected_spawns(t) * average_hp(number)
 
 
 ## delta 秒だけ時間を進める。move はプレイヤーの移動方向。
