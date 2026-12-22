@@ -145,3 +145,19 @@ func test_スキル列があると画面の下の中央に並びを出す():
 
 func test_スキル列がなければ並びは出さない():
 	assert_eq(view.skill_strip_rects().size(), 0)
+
+
+func test_武器の絵は狙う向きに回り撃った直後は手前に引く():
+	var bow := ItemGenerator.create("short_bow", "common").weapon
+	var armed := Stage.new([], 1, 1, null, [bow])
+	armed.spawning = false
+	view.start(armed)
+	armed.weapon_aims[0] = Vector2.DOWN
+
+	var still: Transform2D = view.weapon_transform(0)
+	armed.weapon_fired_at[0] = armed.time
+	var kicked: Transform2D = view.weapon_transform(0)
+
+	# 弓の絵は左（弧の側）が前
+	assert_almost_eq((still.basis_xform(Vector2.LEFT)).normalized().angle(), Vector2.DOWN.angle(), 0.01)
+	assert_lt(kicked.origin.y, still.origin.y, "撃った直後は狙う向きの反対へ引く")

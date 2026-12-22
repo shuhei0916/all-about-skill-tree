@@ -107,7 +107,7 @@ func test_射程内に敵がいなければ攻撃せず準備を溜めたまま�
 	assert_eq(enemy.hp, enemy.max_hp)
 
 	# 射程に入ったらすぐに1発だけ撃ち、それが届く
-	enemy.position = stage.player_position + Vector2(100, 0)
+	enemy.position = stage.player_position + Vector2(150, 0)
 	stage.step(0.1, Vector2.ZERO)
 	assert_eq(stage.projectiles.size(), 1)
 	stage.step(0.2, Vector2.ZERO)
@@ -310,7 +310,8 @@ func test_攻撃するといちばん近い敵に向かって弾を撃ち撃っ�
 		stage.step(0.1, Vector2.ZERO)
 
 	assert_eq(stage.projectiles.size(), 1)
-	assert_almost_eq(stage.projectiles[0].velocity.normalized().y, -1.0, 0.001)
+	# 弾は右に浮かぶ武器から出るので、わずかに斜めになる
+	assert_almost_eq(stage.projectiles[0].velocity.normalized().y, -1.0, 0.01)
 	assert_eq(enemy.hp, enemy.max_hp)
 
 

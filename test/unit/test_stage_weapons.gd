@@ -150,3 +150,37 @@ func test_続けて当てても押される距離には上限があり戦場の�
 func test_重い敵ほどノックバックに強い():
 	assert_eq(StageEnemy.new(Vector2.ZERO, "chaser").knockback_resistance, 0.0)
 	assert_gt(StageEnemy.new(Vector2.ZERO, "charger").knockback_resistance, 0.5)
+
+
+func test_武器は自分の左右の決まった位置にあり弾はそこから出る():
+	var stage := _stage([{"damage": 10}, {"damage": 10}])
+	_target(stage, 150)
+
+	var left: Vector2 = stage.weapon_position(0)
+	var right: Vector2 = stage.weapon_position(1)
+	assert_almost_eq(left.distance_to(stage.player_position), Stage.WEAPON_DISTANCE, 0.01)
+	assert_lt(left.x, stage.player_position.x)
+	assert_gt(right.x, stage.player_position.x)
+	_run(stage, 1.05)
+	var origins := stage.projectiles.map(func(p: StageProjectile): return p.position.y)
+	assert_eq(origins.size(), 2)
+	assert_almost_eq(stage.projectiles[0].position.y, left.y, 1.0)
+
+
+func test_武器が1つなら自分の右にある():
+	var stage := _stage([{"damage": 10}])
+
+	assert_gt(stage.weapon_position(0).x, stage.player_position.x)
+
+
+func test_武器はそれぞれ届く範囲のいちばん近い敵の方を向き撃った時刻を残す():
+	var stage := _stage([{"damage": 10, "range": 400}, {"damage": 10, "range": 100}])
+	var far := _target(stage, 0)
+	far.position = stage.player_position + Vector2(0, -300)
+
+	_run(stage, 1.05)
+
+	assert_almost_eq(stage.weapon_aims[0].angle(), stage.weapon_position(0).direction_to(far.position).angle(), 0.05)
+	assert_eq(stage.weapon_aims[1], Vector2.RIGHT, "届く敵がいなければ向きは変えない")
+	assert_almost_eq(stage.weapon_fired_at[0], 1.0, 0.02)
+	assert_lt(stage.weapon_fired_at[1], 0.0, "撃っていない")

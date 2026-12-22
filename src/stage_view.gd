@@ -76,6 +76,14 @@ const SKILL_EFFECT_LIFETIME := 0.35
 const SKILL_COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb")}
 const COLOR_BREAK := Color("ffcf5a")
 const COLOR_BRAND := Color("ff5a6e")
+## 戦闘中に浮かべる武器の絵の、長いほうの辺の長さ（アリーナの座標）と、撃った直後に手前へ引く距離・時間
+const WEAPON_LENGTH := 46.0
+## 武器の絵を描くときの1マスの大きさ。インベントリ（36）より小さく描いてから縮めると、線が太く見える
+const WEAPON_CELL := 20.0
+const WEAPON_KICK := 7.0
+const WEAPON_KICK_TIME := 0.12
+## 武器の絵の、前（狙う向き）にあたる向き。弓は弧の側（左）、ほかは上
+const WEAPON_FORWARD := {"short_bow": Vector2.LEFT, "long_bow": Vector2.LEFT, "far_bow": Vector2.LEFT}
 ## 画面の下のスキル列の枠
 const SKILL_STRIP_SIZE := Vector2(120, 34)
 const SKILL_STRIP_GAP := 22.0
@@ -343,6 +351,7 @@ func _draw() -> void:
 	_draw_burst_rings(view_scale)
 	_draw_skill_effects(view_scale)
 	_draw_player(player, view_scale)
+	_draw_weapons()
 	for projectile in stage.enemy_projectiles:
 		var center := to_screen(projectile.position)
 		_draw_disc(center, (Stage.ENEMY_PROJECTILE_RADIUS + 2.0) * view_scale, COLOR_OUTLINE)
@@ -397,6 +406,32 @@ func _draw_player(center: Vector2, view_scale: float) -> void:
 	_draw_disc(center, radius + 2.5, COLOR_OUTLINE)
 	_draw_disc(center, radius, COLOR_PLAYER)
 	_draw_eyes(center, radius, _facing)
+
+
+## index 番目の武器の絵を描く変換。絵の中心を武器の位置に置き、前を狙う向きに回し、撃った直後は手前に引く。
+## 絵は1マス WEAPON_CELL の大きさで描いて縮める。
+func weapon_transform(index: int) -> Transform2D:
+	var id: String = stage.weapons[index].get("base_id", "")
+	var cells: Vector2 = Vector2(ItemGenerator.find_base(id).get("size", Vector2i.ONE))
+	var shrink := WEAPON_LENGTH * _view_scale() / (maxf(cells.x, cells.y) * WEAPON_CELL)
+	var aim: Vector2 = stage.weapon_aims[index]
+	var since: float = stage.time - stage.weapon_fired_at[index]
+	var kick := WEAPON_KICK * clampf(1.0 - since / WEAPON_KICK_TIME, 0.0, 1.0) if stage.weapon_fired_at[index] >= 0.0 else 0.0
+	var origin := to_screen(stage.weapon_position(index) - aim * kick)
+	var forward: Vector2 = WEAPON_FORWARD.get(id, Vector2.UP)
+	return Transform2D(aim.angle() - forward.angle(), Vector2.ONE * shrink, 0.0, origin)
+
+
+## Brotato のように、武器をプレイヤーの横に浮かべ、狙う敵の方へ向ける。
+func _draw_weapons() -> void:
+	for i in stage.weapons.size():
+		var id: String = stage.weapons[i].get("base_id", "")
+		if id == "":
+			continue
+		var cells := Vector2(ItemGenerator.find_base(id)["size"]) * WEAPON_CELL
+		draw_set_transform_matrix(weapon_transform(i))
+		ItemGlyph.draw(self, id, Rect2(-cells / 2.0, cells))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## 白目と黒目。黒目は looking の向きに寄せる。

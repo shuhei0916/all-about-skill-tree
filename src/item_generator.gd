@@ -94,6 +94,9 @@ static func create(base_id: String, rarity: String) -> Item:
 	item.rarity = rarity
 	item.effects = _effects_for(base, rarity)
 	item.weapon = _at_rarity(base.get("weapon", {}), base, rarity)
+	if not item.weapon.is_empty():
+		# 戦闘中に武器の絵を出すため、どの種類の武器かも持たせる
+		item.weapon["base_id"] = base["id"]
 	return item
 
 

@@ -15,8 +15,8 @@ const PROJECTILE_RANGE_RATIO := 1.5
 const PROJECTILE_SPREAD := deg_to_rad(12.0)
 ## 攻撃ゲージがこの値まで溜まると1回攻撃する。攻撃間隔1秒の武器なら、攻撃速度100%で1秒に1回
 const ACTION_GAUGE := 100.0
-## 武器を2つ持つときの、弾が出る位置の左右の間隔。同時に撃っても弾が重ならないようにする
-const MUZZLE_GAP := 16.0
+## 武器はプレイヤーの中心からこの距離に浮かべる（Brotato に倣う）。1つなら右、2つなら左右。弾は武器の位置から出る
+const WEAPON_DISTANCE := 30.0
 ## ノックバック 1 につき敵を押す距離（ピクセル）と、続けて当てたときに溜まる距離の上限、押す速さ（毎秒、残りの何倍か）
 const KNOCKBACK_DISTANCE := 2.0
 const KNOCKBACK_LIMIT := 120.0
@@ -136,6 +136,9 @@ var _loot_rng := RandomNumberGenerator.new()
 var _credit_rng := RandomNumberGenerator.new()
 ## 武器ごとの攻撃ゲージ（weapons と同じ並び）
 var _gauges: Array[float] = []
+## 武器ごとの向き（狙った敵の方向）と、最後に撃った時刻（撃っていなければ負）。表示用
+var weapon_aims: Array[Vector2] = []
+var weapon_fired_at: Array[float] = []
 ## スキル列の、次に撃つスキルの位置と攻撃ゲージ
 var skill_index := 0
 var _skill_gauge := 0.0
@@ -159,6 +162,9 @@ func _init(player_effects: Array, seed: int, p_number := 1, p_level: PlayerLevel
 	weapons = p_weapons if not p_weapons.is_empty() else [{}]
 	_gauges.resize(weapons.size())
 	_gauges.fill(0.0)
+	for i in weapons.size():
+		weapon_aims.append(Vector2.RIGHT)
+		weapon_fired_at.append(-1.0)
 	_level = p_level if p_level != null else PlayerLevel.new()
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_effects = player_effects
@@ -299,7 +305,10 @@ func _random_edge_position() -> Vector2:
 func _player_attack(delta: float) -> void:
 	for i in weapons.size():
 		var reach: float = _stats(null, weapons[i])["range"]
-		var stats := _stats(_nearest_enemy_within(reach), weapons[i])
+		var nearest := _nearest_enemy_within(reach)
+		if nearest != null:
+			weapon_aims[i] = weapon_position(i).direction_to(nearest.position)
+		var stats := _stats(nearest, weapons[i])
 		_gauges[i] += ACTION_GAUGE * Stats.attacks_per_second(stats, weapons[i]) * delta
 		while _gauges[i] >= ACTION_GAUGE:
 			var target := _nearest_enemy_within(reach)
@@ -397,13 +406,21 @@ func _nearest_enemies(reach: float, count: int) -> Array[StageEnemy]:
 	return result
 
 
+## index 番目の武器が浮かんでいる位置。1つなら右、2つなら左と右に並べる
+func weapon_position(index: int) -> Vector2:
+	if weapons.size() == 1:
+		return player_position + Vector2.RIGHT * WEAPON_DISTANCE
+	return player_position + Vector2.LEFT.rotated(TAU * index / weapons.size()) * WEAPON_DISTANCE
+
+
 ## index 番目の武器で、target を中心に、投射物の数だけ扇状に弾を撃つ。
 func _fire(index: int, target: Vector2) -> void:
 	_events.append("shoot")
 	var stats := _stats(null, weapons[index])
-	var side := player_position.direction_to(target).orthogonal()
-	var muzzle := player_position + side * (index - (weapons.size() - 1) / 2.0) * MUZZLE_GAP
+	var muzzle := weapon_position(index)
 	var direction := muzzle.direction_to(target)
+	weapon_aims[index] = direction
+	weapon_fired_at[index] = time
 	var count := int(stats["projectile_count"])
 	for i in count:
 		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
