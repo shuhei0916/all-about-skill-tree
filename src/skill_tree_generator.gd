@@ -143,6 +143,9 @@ const THEMES := [
 ]
 ## 1つのツリーに入れるテーマの数 [最小, 最大]
 var theme_count := [1, 2]
+## 1つのツリーに置くアクティブスキルのノードの数 [最小, 最大]。枝ごとに1つまで、深さ SKILL_DEPTHS に置く
+var skill_count := [2, 3]
+const SKILL_DEPTHS := [2, 3]
 
 
 func generate(seed: int) -> SkillTree:
@@ -156,6 +159,7 @@ func generate(seed: int) -> SkillTree:
 	_assign_genes(tree, rng)
 	_assign_kinds(tree, rng)
 	_assign_themes(tree, rng)
+	_assign_skills(tree, rng)
 	RadialTreeLayout.new().apply(tree)
 	return tree
 
@@ -269,6 +273,42 @@ func _theme_nodes(tree: SkillTree, candidates: Array, archetype: String, count: 
 	picked = picked.slice(0, count)
 	picked.sort_custom(func(a: SkillNode, b: SkillNode): return a.depth < b.depth)
 	return picked
+
+
+## アクティブスキルのノードを置く。別々の枝の浅いところの、子を持つ小ノードを選び、
+## なるべくスキルの系統に合う枝にする。子はそのスキルを強化するノードにする（小ノードは強化だけ、ノータブルは強化を足す）。
+func _assign_skills(tree: SkillTree, rng: RandomNumberGenerator) -> void:
+	var candidates := tree.nodes.filter(func(n: SkillNode): return n.kind == "small" and SKILL_DEPTHS.has(n.depth) \
+		and not tree.children_of(n.id).is_empty())
+	_shuffle(candidates, rng)
+	var skills := Skills.DEFS.keys()
+	_shuffle(skills, rng)
+	var used_branches := []
+	var count := rng.randi_range(skill_count[0], skill_count[1])
+	for skill in skills.slice(0, count):
+		var open := candidates.filter(func(n: SkillNode): return not used_branches.has(_branch_of(tree, n)))
+		if open.is_empty():
+			return
+		var matching := open.filter(func(n: SkillNode): return n.archetype == Skills.DEFS[skill]["archetype"])
+		var node: SkillNode = (matching if not matching.is_empty() else open)[0]
+		used_branches.append(_branch_of(tree, node))
+		_make_skill(tree, node, skill, rng)
+
+
+func _make_skill(tree: SkillTree, node: SkillNode, skill: String, rng: RandomNumberGenerator) -> void:
+	node.kind = "skill"
+	node.name = Skills.label(skill)
+	node.effects.assign([{"type": "skill", "skill": skill}])
+	var mods: Array = Skills.DEFS[skill]["mods"].keys()
+	for child in tree.children_of(node.id):
+		if child.kind == "keystone":
+			continue
+		var mod: String = _pick(mods, rng)
+		var effect := {"type": "skill_mod", "skill": skill, "mod": mod, "value": _roll(Skills.MODS[mod]["range"], rng)}
+		if child.kind == "small":
+			child.effects.assign([effect])
+		else:
+			child.effects.append(effect)
 
 
 ## node が属するルート直下の枝（深さ1のノード）

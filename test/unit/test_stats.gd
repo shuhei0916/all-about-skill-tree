@@ -324,3 +324,18 @@ func test_マイナスの防御力は受けるダメージを増やすが2倍は
 	assert_almost_eq(Stats.damage_rate(-15.0), 1.5, 0.001)
 	assert_almost_eq(Stats.damage_rate(-30.0), 1.6667, 0.001)
 	assert_lt(Stats.damage_rate(-100000.0), 2.0)
+
+
+
+func test_スキルの効果とスキルの強化はステータスを変えない():
+	var effects := [{"type": "skill", "skill": "slam"}, {"type": "skill_mod", "skill": "slam", "mod": "percent", "value": 30}]
+
+	assert_eq(Stats.calculate(effects), Stats.calculate([]))
+	assert_eq(Stats.effect_stat(effects[0]), "")
+	assert_eq(Stats.effect_stat(effects[1]), "")
+
+
+func test_スキルの効果とスキルの強化の説明():
+	assert_eq(Stats.describe([{"type": "skill", "skill": "slam"}]), "スキル：叩きつけ（%s）" % Skills.DEFS["slam"]["text"])
+	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "slam", "mod": "percent", "value": 30}]), "叩きつけのダメージ +30%")
+	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "brand", "mod": "count", "value": 1}]), "烙印を付ける数 +1")

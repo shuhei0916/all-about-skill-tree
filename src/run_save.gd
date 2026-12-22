@@ -124,14 +124,14 @@ static func _restore_shop(data: Dictionary) -> Shop:
 	return shop
 
 
-## スキル列ができる前の保存や、今のゲームにないスキルなら、最初の並び（Main が決める）に戻せるよう空にする。
+## スキル列ができる前の保存や、今のゲームにないスキルなら、空の列（Main が決める）に戻せるよう空にする。空いた枠は ""。
 static func _restore_skills(data: Dictionary) -> Array[String]:
 	var result: Array[String] = []
 	var skills = data.get("skills", [])
 	if not skills is Array or skills.size() != Skills.SLOT_COUNT:
 		return result
 	for skill in skills:
-		if not Skills.DEFS.has(skill):
+		if skill != "" and not Skills.DEFS.has(skill):
 			return [] as Array[String]
 		result.append(skill)
 	return result

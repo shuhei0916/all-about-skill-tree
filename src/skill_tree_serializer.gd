@@ -6,8 +6,8 @@ extends RefCounted
 ## 3 で防御力の式が変わり、1ポイントの重さが約7倍になった
 const VERSION := 3
 const REQUIRED_KEYS := ["id", "parent", "kind", "effects"]
-const KINDS := ["root", "small", "notable", "keystone"]
-const EFFECT_TYPES := ["flat", "increased", "more", "on_hit", "override", "convert", "per", "grow", "trigger"]
+const KINDS := ["root", "small", "notable", "keystone", "skill"]
+const EFFECT_TYPES := ["flat", "increased", "more", "on_hit", "override", "convert", "per", "grow", "trigger", "skill", "skill_mod"]
 
 ## 直前の読み込みで見つかった問題。AIに修正を依頼するときにもそのまま渡せる文言にする。
 var errors: Array[String] = []
@@ -189,8 +189,24 @@ func _validate_effects(index: int, effects: Variant) -> void:
 			_validate_convert(index, effect)
 		elif type == "trigger":
 			_validate_trigger(index, effect)
+		elif type == "skill" or type == "skill_mod":
+			_validate_skill(index, effect)
 		else:
 			_validate_stat_effect(index, effect)
+
+
+func _validate_skill(index: int, effect: Dictionary) -> void:
+	var skill = effect.get("skill")
+	if not Skills.DEFS.has(skill):
+		errors.append("nodes[%d] の %s の skill %s は未知のスキルです（使えるのは %s）" % [index, effect["type"], skill, ", ".join(Skills.DEFS.keys())])
+		return
+	if effect["type"] == "skill":
+		return
+	var mods: Dictionary = Skills.DEFS[skill]["mods"]
+	if not mods.has(effect.get("mod")):
+		errors.append("nodes[%d] の %s の強化 %s は未知です（使えるのは %s）" % [index, skill, effect.get("mod"), ", ".join(mods.keys())])
+	else:
+		_validate_positive(index, effect, "value")
 
 
 func _validate_on_hit(index: int, effect: Dictionary) -> void:

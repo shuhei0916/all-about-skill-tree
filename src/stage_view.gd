@@ -224,14 +224,14 @@ func _draw_skill_effects(view_scale: float) -> void:
 		var color: Color = SKILL_COLORS[cast["skill"]]
 		var origin := to_screen(cast["position"])
 		if cast["skill"] == "slam":
-			var radius := Skills.SLAM_RADIUS * view_scale * lerpf(0.5, 1.0, sqrt(t))
+			var radius: float = cast.get("radius", Skills.SLAM_RADIUS) * view_scale * lerpf(0.5, 1.0, sqrt(t))
 			draw_circle(origin, radius, Color(color, 0.25 * (1.0 - t)))
 			draw_arc(origin, radius, 0.0, TAU, 48, Color(color, 1.0 - t), 4.0, true)
 		for target: Vector2 in cast["targets"]:
 			var width := (6.0 if cast.get("combo", false) or cast["skill"] == "shatter" else 3.0) * (1.0 - t)
 			draw_line(origin, to_screen(target), Color(color, 0.9 * (1.0 - t)), maxf(width, 1.0), true)
 		for center: Vector2 in cast["bursts"]:
-			var burst := Skills.SHATTER_BURST_RADIUS * view_scale * lerpf(0.3, 1.0, sqrt(t))
+			var burst: float = cast.get("burst_radius", Skills.SHATTER_BURST_RADIUS) * view_scale * lerpf(0.3, 1.0, sqrt(t))
 			draw_circle(to_screen(center), burst, Color(color, 0.35 * (1.0 - t)))
 			draw_arc(to_screen(center), burst, 0.0, TAU, 40, Color(Color.WHITE, 1.0 - t), 5.0, true)
 

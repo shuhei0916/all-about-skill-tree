@@ -12,7 +12,7 @@ const ICON_SIZE := 16
 const CURSOR_OFFSET := Vector2(16, 16)
 const BORDER_COLOR := Color("5b6070")
 ## 名前のあるノードの、種類の表示名
-const KIND_LABELS := {"notable": "ノータブル", "keystone": "キーストーン"}
+const KIND_LABELS := {"notable": "ノータブル", "keystone": "キーストーン", "skill": "アクティブスキル"}
 ## 比較の説明どうしの隙間
 const GAP := 6.0
 

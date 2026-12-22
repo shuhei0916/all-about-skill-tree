@@ -135,7 +135,7 @@ static func effect_stat(effect: Dictionary) -> String:
 	match effect["type"]:
 		"convert":
 			return effect["to"]
-		"on_hit", "trigger":
+		"on_hit", "trigger", "skill", "skill_mod":
 			return ""
 	return effect["stat"]
 
@@ -211,6 +211,10 @@ static func _describe_one(effect: Dictionary) -> String:
 			unit, LABELS[effect["to"]], _format_number(effect["ratio"] / 100.0)]
 	if effect["type"] == "override":
 		return "%sは常に%s" % [LABELS[effect["stat"]], format_value(effect["stat"], effect["value"])]
+	if effect["type"] == "skill":
+		return "スキル：%s（%s）" % [Skills.label(effect["skill"]), Skills.DEFS[effect["skill"]]["text"]]
+	if effect["type"] == "skill_mod":
+		return Skills.describe_mod(effect)
 	var label: String = LABELS[effect["stat"]]
 	var text := ""
 	match effect["type"]:
@@ -276,14 +280,14 @@ static func breakdown(stat: String, sources: Array) -> Array[String]:
 
 ## 条件のない flat / increased / more で stat に効くもの（内訳でまとめられる効果）
 static func _is_plain(stat: String, effect: Dictionary) -> bool:
-	return ["flat", "increased", "more"].has(effect["type"]) and effect["stat"] == stat \
+	return ["flat", "increased", "more"].has(effect["type"]) and effect.get("stat") == stat \
 		and not effect.has("condition")
 
 
 ## まとめられない効果の内訳での表し方。stat に効かないかまとめられる効果なら ""。
 static func _breakdown_piece(stat: String, effect: Dictionary) -> String:
 	match effect["type"]:
-		"on_hit", "trigger":
+		"on_hit", "trigger", "skill", "skill_mod":
 			return ""
 		"convert":
 			if effect["from"] == stat:
@@ -353,7 +357,7 @@ static func _combine(effects: Array, context: Dictionary, extra: Dictionary, wea
 		increased[stat] = 1.0
 		more[stat] = 1.0
 	for effect in effects:
-		if effect["type"] in ["on_hit", "trigger", "per"]:
+		if effect["type"] in ["on_hit", "trigger", "per", "skill", "skill_mod"]:
 			continue
 		if effect.has("condition") and not context.get(effect["condition"], false):
 			continue

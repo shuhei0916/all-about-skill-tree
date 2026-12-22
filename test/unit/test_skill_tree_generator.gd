@@ -96,8 +96,10 @@ func test_ルートは効果を持たない():
 	assert_true(tree.root().effects.is_empty())
 
 
+## kind のノードのうち、アクティブスキルを強化するノード（遺伝子ではなくスキルの強化を持つ）を除いたもの
 func _nodes_of_kind(tree: SkillTree, kind: String) -> Array:
-	return tree.nodes.filter(func(n: SkillNode): return n.kind == kind)
+	return tree.nodes.filter(func(n: SkillNode): return n.kind == kind \
+		and not n.effects.any(func(e): return e["type"] == "skill_mod"))
 
 
 func test_生成されたツリーにはsmall・notable・keystoneが含まれる():
@@ -452,3 +454,49 @@ func _find_named(tree: SkillTree, node_name: String) -> SkillNode:
 		if node.name == node_name:
 			return node
 	return null
+
+
+
+func _skill_nodes(tree: SkillTree) -> Array:
+	return tree.nodes.filter(func(n: SkillNode): return n.kind == "skill")
+
+
+func test_どのツリーにもアクティブスキルのノードが決まった数だけあり同じスキルは出ない():
+	for seed in 30:
+		var skills := _skill_nodes(generator.generate(seed))
+		assert_between(skills.size(), generator.skill_count[0], generator.skill_count[1], "シード %d" % seed)
+		var ids := skills.map(func(n: SkillNode): return n.effects[0]["skill"])
+		for id in ids:
+			assert_true(Skills.DEFS.has(id))
+			assert_eq(ids.count(id), 1, "シード %d で %s が重複" % [seed, id])
+
+
+func test_アクティブスキルのノードは名前がスキル名で取得すると使えるようになる効果を持つ():
+	var node: SkillNode = _skill_nodes(generator.generate(3))[0]
+
+	assert_eq(node.effects.size(), 1)
+	assert_eq(node.effects[0]["type"], "skill")
+	assert_eq(node.name, Skills.label(node.effects[0]["skill"]))
+
+
+func test_アクティブスキルのノードの子はそのスキルを強化するノードになる():
+	for seed in 10:
+		var tree := generator.generate(seed)
+		for node in _skill_nodes(tree):
+			var skill: String = node.effects[0]["skill"]
+			for child in tree.children_of(node.id):
+				if child.kind == "keystone":
+					continue
+				assert_true(child.effects.any(func(e): return e["type"] == "skill_mod" and e["skill"] == skill),
+					"シード %d: %s の子 %d" % [seed, skill, child.id])
+
+
+func test_アクティブスキルのノードは別々の枝の浅いところに置く():
+	for seed in 10:
+		var tree := generator.generate(seed)
+		var branches := []
+		for node in _skill_nodes(tree):
+			assert_between(node.depth, 2, 3)
+			branches.append(generator._branch_of(tree, node).id)
+		for b in branches:
+			assert_eq(branches.count(b), 1, "シード %d" % seed)

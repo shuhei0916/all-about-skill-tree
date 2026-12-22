@@ -346,3 +346,26 @@ func test_防御力の式が変わる前の版は防御力の値を新しい式�
 	assert_eq(tree.get_node(2).effects, [_flat("defense", 1), _flat("defense", -1)], "0にはしない")
 	assert_eq(tree.get_node(3).effects[0]["ratio"], 30)
 	assert_eq(data["nodes"][1]["effects"][0]["value"], 15, "渡したデータは変えない")
+
+
+
+func test_アクティブスキルのノードとスキルの強化を保存して読み込める():
+	var tree := SkillTreeGenerator.new().generate(5)
+	var serializer := SkillTreeSerializer.new()
+
+	var loaded := serializer.from_json(serializer.to_json(tree))
+
+	assert_not_null(loaded, str(serializer.errors))
+	var skills := loaded.nodes.filter(func(n: SkillNode): return n.kind == "skill")
+	assert_gt(skills.size(), 0)
+
+
+func test_知らないスキルや強化は読み込めない():
+	var serializer := SkillTreeSerializer.new()
+	var data := {"version": SkillTreeSerializer.VERSION, "nodes": [
+		{"id": 0, "parent": -1, "kind": "root", "effects": []},
+		{"id": 1, "parent": 0, "kind": "skill", "effects": [{"type": "skill", "skill": "nothing"}]},
+		{"id": 2, "parent": 1, "kind": "small", "effects": [{"type": "skill_mod", "skill": "slam", "mod": "nothing", "value": 1}]}]}
+
+	assert_null(serializer.from_dict(data))
+	assert_eq(serializer.errors.size(), 2, str(serializer.errors))

@@ -193,3 +193,49 @@ func test_スキルの命中にも命中時の効果とライフスティール�
 
 	assert_true(enemy.statuses.has("poison"))
 	assert_gt(stage.player_hp, 50.0)
+
+
+
+func _mod(skill: String, mod: String, value: int) -> Dictionary:
+	return {"type": "skill_mod", "skill": skill, "mod": mod, "value": value}
+
+
+func test_スキルの強化でダメージの倍率が足される():
+	var plain := _stage(["slam"])
+	var modded := _stage(["slam"], [_mod("slam", "percent", 60)])
+	var a := _target(plain, Vector2(60, 0))
+	var b := _target(modded, Vector2(60, 0))
+
+	_run(plain, Stage.SKILL_INTERVAL + 0.05)
+	_run(modded, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_almost_eq(_taken(b), _taken(a) * (Skills.SLAM_PERCENT + 60) / Skills.SLAM_PERCENT, 0.01)
+
+
+func test_スキルの強化で叩きつけの範囲が広がる():
+	var stage := _stage(["slam"], [_mod("slam", "radius", 50)])
+	var enemy := _target(stage, Vector2(Skills.SLAM_RADIUS + 40, 0))
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_gt(_taken(enemy), 0.0)
+
+
+func test_スキルの強化で烙印を付ける数が増える():
+	var stage := _stage(["brand"], [_mod("brand", "count", 2)])
+	var targets: Array[StageEnemy] = []
+	for i in Skills.BRAND_COUNT + 2:
+		targets.append(_target(stage, Vector2(80 + i * 30, 0)))
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_true(targets.all(func(e: StageEnemy): return e.statuses.has("brand")))
+
+
+func test_スキルの強化で付けた状態が長く残る():
+	var stage := _stage(["slam"], [_mod("slam", "duration", 5)])
+	var enemy := _target(stage, Vector2(60, 0))
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_almost_eq(enemy.statuses["break"], Stage.STATUS_DURATION["break"] + 0.5 - 0.05, 0.05, "duration は 0.1 秒単位")

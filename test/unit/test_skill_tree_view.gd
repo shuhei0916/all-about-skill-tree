@@ -217,3 +217,11 @@ func test_カーソルが外に出るとどのノードにも合っていない�
 	view.notification(Control.NOTIFICATION_MOUSE_EXIT)
 
 	assert_signal_emitted_with_parameters(view, "node_hovered", [null])
+
+
+func test_アクティブスキルのノードはひし形で描く():
+	var shape := SkillTreeView.skill_shape(Vector2(100, 100), 10.0)
+
+	assert_eq(shape.size(), 4)
+	assert_true(Geometry2D.is_point_in_polygon(Vector2(100, 100), shape))
+	assert_false(Geometry2D.is_point_in_polygon(Vector2(109, 109), shape), "角は欠ける")

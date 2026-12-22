@@ -41,7 +41,8 @@ var _credits_label: Label
 var _exp_button: Button
 var _shop_view: ShopView
 ## スキル列（試作）: 並べたスキルと、その枠のボタン
-var _skills: Array[String] = Skills.STARTER.duplicate()
+## スキル列。ツリーでスキルのノードを取ると空いた枠に入る。空いた枠は ""
+var _skills: Array[String] = _empty_skills()
 var _skill_buttons: Array[Button] = []
 var _reroll_button: Button
 var _stat_panel: StatPanel
@@ -101,7 +102,7 @@ func _restore_run(run: Dictionary) -> void:
 	_inventory = run["inventory"]
 	_equipment = run["equipment"]
 	_shop = run["shop"]
-	_skills = run["skills"] if not run["skills"].is_empty() else Skills.STARTER.duplicate()
+	_skills = run["skills"] if not run["skills"].is_empty() else _empty_skills()
 	if _shop.offers.size() != Shop.OFFER_COUNT:
 		_shop.restock(_shop_rng, _level)
 	_stage_number = run["stage_number"]
@@ -280,16 +281,41 @@ func _make_skill_row() -> Control:
 	return row
 
 
+static func _empty_skills() -> Array[String]:
+	var empty: Array[String] = []
+	empty.resize(Skills.SLOT_COUNT)
+	empty.fill("")
+	return empty
+
+
+## ツリーで取ったスキル（取った順）
+func _learned_skills() -> Array:
+	var learned := []
+	for effect in _allocation.unlocked_effects():
+		if effect["type"] == "skill" and not learned.has(effect["skill"]):
+			learned.append(effect["skill"])
+	return learned
+
+
+## 枠をクリックすると、空きと取ったスキルを順に入れ替える。
 func _cycle_skill(index: int) -> void:
-	_skills[index] = Skills.next(_skills[index])
+	_skills[index] = Skills.next(_skills[index], _learned_skills())
 	_refresh_skills()
 	_autosave()
+
+
+## 取ったスキルがまだ列になければ、空いた枠に入れる。
+func _slot_new_skills() -> void:
+	for skill in _learned_skills():
+		var empty := _skills.find("")
+		if not _skills.has(skill) and empty >= 0:
+			_skills[empty] = skill
 
 
 func _refresh_skills() -> void:
 	for i in _skill_buttons.size():
 		_skill_buttons[i].text = Skills.label(_skills[i])
-		_skill_buttons[i].tooltip_text = Skills.DEFS[_skills[i]]["text"]
+		_skill_buttons[i].tooltip_text = Skills.DEFS[_skills[i]]["text"] if _skills[i] != "" else ""
 
 
 ## ツリーの下の店: 棚とリロールのボタン。
@@ -484,6 +510,7 @@ func _show_tree(tree: SkillTree) -> void:
 	_equipment = Equipment.starter()
 	_shop = Shop.new()
 	_shop.restock(_shop_rng, _level)
+	_skills = _empty_skills()
 	_allocation.extra_sources = _equipment.sources()
 	_stage_number = 1
 	_title_label.text = "スキルツリー"
@@ -531,7 +558,7 @@ func _start_stage() -> void:
 	_hide_tooltip()
 	_stage_view.show()
 	var stage := Stage.new(_allocation.all_effects(), randi(), _stage_number, _level, _equipment.weapons())
-	stage.skills.assign(_skills)
+	stage.skills.assign(_skills.filter(func(s: String): return s != ""))
 	_stage_view.start(stage, _level)
 
 
@@ -605,6 +632,8 @@ func _on_node_hovered(node: SkillNode) -> void:
 
 func _on_node_unlocked(node: SkillNode) -> void:
 	_sound.play("unlock")
+	_slot_new_skills()
+	_refresh_skills()
 	_refresh_status()
 	_autosave()
 	# 取得済みになったので、出ている説明を更新する

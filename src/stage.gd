@@ -338,7 +338,7 @@ func _cast_skills(delta: float) -> void:
 	_skill_gauge += ACTION_GAUGE * _stats()["speed"] / 100.0 / SKILL_INTERVAL * delta
 	while _skill_gauge >= ACTION_GAUGE:
 		var skill := skills[skill_index]
-		if _nearest_enemy_within(Skills.reach(skill)) == null:
+		if _nearest_enemy_within(Skills.reach(skill, _skill_mod(skill, "radius"))) == null:
 			_skill_gauge = ACTION_GAUGE
 			return
 		_skill_gauge -= ACTION_GAUGE
@@ -346,41 +346,56 @@ func _cast_skills(delta: float) -> void:
 		skill_index = (skill_index + 1) % skills.size()
 
 
+## ツリーで取った skill の強化 mod の合計（Skills.MODS の倍率を掛けたもの）
+func _skill_mod(skill: String, mod: String) -> float:
+	var total := 0.0
+	for effect in _effects:
+		if effect["type"] == "skill_mod" and effect["skill"] == skill and effect["mod"] == mod:
+			total += effect["value"]
+	return total * Skills.MODS[mod]["scale"]
+
+
 func _cast(skill: String) -> void:
+	var percent := _skill_mod(skill, "percent")
+	var radius := _skill_mod(skill, "radius")
+	var count := int(_skill_mod(skill, "count"))
+	var duration := _skill_mod(skill, "duration")
 	var cast := {"skill": skill, "position": player_position, "targets": [] as Array[Vector2], "bursts": [] as Array[Vector2]}
 	_casts.append(cast)
 	_events.append("skill")
 	match skill:
 		"slam":
-			for enemy in _enemies_within(player_position, Skills.SLAM_RADIUS):
-				_apply_status(enemy, "break", 0.0)
-				_skill_hit(enemy, Skills.SLAM_PERCENT)
+			cast["radius"] = Skills.SLAM_RADIUS + radius
+			for enemy in _enemies_within(player_position, Skills.SLAM_RADIUS + radius):
+				_apply_status(enemy, "break", 0.0, duration)
+				_skill_hit(enemy, Skills.SLAM_PERCENT + percent)
 		"brand":
-			for enemy in _nearest_enemies(Skills.BRAND_RANGE, Skills.BRAND_COUNT):
+			for enemy in _nearest_enemies(Skills.BRAND_RANGE, Skills.BRAND_COUNT + count):
 				cast["targets"].append(enemy.position)
-				_apply_status(enemy, "brand", 0.0)
-				_skill_hit(enemy, Skills.BRAND_PERCENT)
+				_apply_status(enemy, "brand", 0.0, duration)
+				_skill_hit(enemy, Skills.BRAND_PERCENT + percent)
 		"shatter":
 			var target := _nearest_enemy_within(Skills.SHATTER_RANGE)
 			cast["targets"].append(target.position)
 			var broken := target.statuses.has("break")
 			target.statuses.erase("break")
 			var center := target.position
-			_skill_hit(target, Skills.SHATTER_PERCENT)
+			_skill_hit(target, Skills.SHATTER_PERCENT + percent)
 			if broken:
 				_events.append("combo")
 				cast["bursts"].append(center)
-				for enemy in _enemies_within(center, Skills.SHATTER_BURST_RADIUS):
-					_skill_hit(enemy, Skills.SHATTER_BURST_PERCENT)
+				cast["burst_radius"] = Skills.SHATTER_BURST_RADIUS + radius
+				for enemy in _enemies_within(center, Skills.SHATTER_BURST_RADIUS + radius):
+					_skill_hit(enemy, Skills.SHATTER_BURST_PERCENT + percent)
 		"sweep":
-			for enemy in _nearest_enemies(Skills.SWEEP_RANGE, Skills.SWEEP_COUNT):
+			for enemy in _nearest_enemies(Skills.SWEEP_RANGE, Skills.SWEEP_COUNT + count):
 				cast["targets"].append(enemy.position)
 				var branded := enemy.statuses.has("brand")
 				var multiplier := Skills.BRAND_MULTIPLIER if branded else 1.0
 				enemy.statuses.erase("brand")
 				if branded:
 					cast["combo"] = true
-				_skill_hit(enemy, Skills.SWEEP_PERCENT * multiplier)
+				_skill_hit(enemy, (Skills.SWEEP_PERCENT + percent) * multiplier)
 			if cast.get("combo", false):
 				_events.append("combo")
 
@@ -564,9 +579,9 @@ func _context(enemy: StageEnemy) -> Dictionary:
 	}
 
 
-## 重ねがけすると持続時間が戻る。damage は付与した弾のダメージ。
-func _apply_status(enemy: StageEnemy, status: String, damage: float) -> void:
-	enemy.statuses[status] = STATUS_DURATION[status]
+## 重ねがけすると持続時間が戻る。damage は付与した弾のダメージ、extra は持続時間に足す秒数（スキルの強化）。
+func _apply_status(enemy: StageEnemy, status: String, damage: float, extra := 0.0) -> void:
+	enemy.statuses[status] = STATUS_DURATION[status] + extra
 	if status == "poison":
 		enemy.poison_dps = damage * POISON_DAMAGE_RATIO
 

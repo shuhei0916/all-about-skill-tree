@@ -15,6 +15,7 @@ const RADIUS_BY_KIND := {
 	"small": NODE_RADIUS,
 	"notable": 13.0,
 	"keystone": 18.0,
+	"skill": 14.0,
 }
 ## 表示領域の短辺に対して、ツリーの半径が占める割合
 const FIT_RATIO := 0.45
@@ -130,11 +131,25 @@ func _draw() -> void:
 		var center := to_screen(node.position)
 		if is_highlighted(node):
 			_draw_glow(node, center)
+		if node.kind == "skill":
+			# アクティブスキルはひし形にして、ステータスのノードと見分けられるようにする
+			draw_colored_polygon(skill_shape(center, _radius_of(node)), _color_of(node))
+			if node == _hovered:
+				var outline := skill_shape(center, _radius_of(node) + 4.0)
+				outline.append(outline[0])
+				draw_polyline(outline, COLOR_HOVER, 2.0, true)
+			continue
 		draw_circle(center, _radius_of(node), _color_of(node))
 		if node == _hovered:
 			draw_arc(center, _radius_of(node) + 3.0, 0.0, TAU, 32, COLOR_HOVER, 2.0, true)
 	if debug_visible:
 		_draw_family()
+
+
+## アクティブスキルのノードの形（center を中心とし、頂点まで radius のひし形）。ひし形は円より小さく見えるので少し大きくする
+static func skill_shape(center: Vector2, radius: float) -> PackedVector2Array:
+	var r := radius * 1.25
+	return PackedVector2Array([center + Vector2(0, -r), center + Vector2(r, 0), center + Vector2(0, r), center + Vector2(-r, 0)])
 
 
 ## 見えない親（ノードの相手）を描く画面上の位置。相手のノードの、中心から見て横の隣に出す。

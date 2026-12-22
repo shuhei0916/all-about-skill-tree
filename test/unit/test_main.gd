@@ -316,20 +316,59 @@ func test_店は中央の列でツリーの下に収まる():
 	assert_lte(shop.end.x, main._inventory_view.get_global_rect().position.x)
 
 
-func test_スキル列の枠をクリックするとスキルが順に替わりウェーブに渡る():
-	var before: String = main._skills[1]
+## ツリーのアクティブスキルのノードを、ルートからの道ごと取得する。取得したスキル名を返す
+func _unlock_skill(index := 0) -> String:
+	var tree: SkillTree = main._allocation.tree
+	var node: SkillNode = tree.nodes.filter(func(n: SkillNode): return n.kind == "skill")[index]
+	var path: Array[SkillNode] = []
+	var at := node
+	while at.kind != "root":
+		path.push_front(at)
+		at = tree.get_node(at.parent_id)
+	main._allocation.points += path.size()
+	for n in path:
+		if main._allocation.unlock(n.id):
+			main._view.node_unlocked.emit(n)
+	return node.effects[0]["skill"]
 
-	main._skill_buttons[1].pressed.emit()
 
-	assert_ne(main._skills[1], before)
-	assert_string_contains(main._skill_buttons[1].text, Skills.label(main._skills[1]))
+func test_ランの始めはスキル列が空で武器だけで戦う():
+	main._reset()
+
+	assert_eq(main._skills, ["", "", ""])
 	main._start_stage()
-	assert_eq(main._stage_view.stage.skills, main._skills)
+	assert_eq(main._stage_view.stage.skills, [] as Array[String])
 	main._show_tree_screen()
 
 
+func test_アクティブスキルのノードを取得するとスキル列の空いた枠に入りウェーブに渡る():
+	main._reset()
+	var skill := _unlock_skill()
+
+	assert_eq(main._skills, [skill, "", ""])
+	assert_string_contains(main._skill_buttons[0].text, Skills.label(skill))
+	main._start_stage()
+	assert_eq(main._stage_view.stage.skills, [skill] as Array[String])
+	main._show_tree_screen()
+
+
+func test_スキル列の枠をクリックすると取得したスキルと空きの間で替わる():
+	main._reset()
+	var first := _unlock_skill(0)
+	var second := _unlock_skill(1)
+	assert_eq(main._skills, [first, second, ""])
+
+	main._skill_buttons[2].pressed.emit()
+	assert_true([first, second].has(main._skills[2]), "取得したスキルだけが入る")
+	for i in 3:
+		main._skill_buttons[2].pressed.emit()
+	assert_true(main._skills[2] in ["", first, second])
+
+
 func test_スキル列は保存して続きから元どおりになる():
-	main._skill_buttons[0].pressed.emit()
+	main._reset()
+	_unlock_skill()
+	main._skill_buttons[1].pressed.emit()
 	var skills: Array[String] = main._skills.duplicate()
 
 	var again := _launch()
