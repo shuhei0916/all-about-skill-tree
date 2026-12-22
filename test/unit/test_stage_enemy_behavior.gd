@@ -291,14 +291,17 @@ func test_毎秒の湧く数を積分すると予定の累計になる():
 
 
 func test_実際に湧いた数は予定の累計に沿う():
-	var stage := Stage.new([], 1)
+	# まとまりで湧くので、数の多いウェーブで形を見る
+	var stage := Stage.new([], 1, 5)
 	var half := stage.duration / 2.0
 	_run_until(stage, half)
 	var first_half := stage.spawned
 
-	assert_almost_eq(float(first_half), stage.expected_spawns(half), 1.0)
+	# まとまりで湧くので、予定より最大でまとまり1つ分（から1体引いた数）だけ先に湧く
+	var ahead := Stage.GROUP_SIZE_MAX - 1
+	assert_between(float(first_half), stage.expected_spawns(half) - 1.0, stage.expected_spawns(half) + ahead)
 	_run_until(stage, stage.duration - 0.05)
-	assert_almost_eq(float(stage.spawned), stage.expected_spawns(stage.duration - 0.05), 1.0)
+	assert_between(float(stage.spawned), stage.expected_spawns(stage.duration - 0.05) - 1.0, stage.expected_spawns(stage.duration - 0.05) + ahead)
 	assert_gt(stage.spawned - first_half, first_half * 2, "後半は前半よりずっと多く湧く")
 
 
@@ -378,3 +381,41 @@ func test_予定の湧く敵のHPの累計は予定の数に種類の重みで�
 		weighted_hp += weights[kind] * StageEnemy.KINDS[kind]["hp"]
 
 	assert_almost_eq(stage.expected_hp(10.0), stage.expected_spawns(10.0) * weighted_hp / total_weight, 0.001)
+
+
+## 湧いた順に、同じ時刻に同じ種類で湧いたものを1つのまとまりとして分ける
+func _groups(stage: Stage, seconds: float) -> Array:
+	var groups := []
+	var time := 0.0
+	while time < seconds:
+		stage.step(0.05, Vector2.ZERO)
+		time += 0.05
+		var fresh := stage.enemies.duplicate()
+		stage.enemies.clear()
+		if not fresh.is_empty():
+			groups.append(fresh)
+	return groups
+
+
+func test_敵は同じ種類の数体のまとまりで画面の端の同じ所から湧く():
+	var stage := Stage.new([], 5, StageRoute.LENGTH)
+	stage.duration = 1000.0
+	var groups := _groups(stage, 30.0)
+
+	assert_gt(groups.size(), 3)
+	var sizes := {}
+	for group in groups:
+		sizes[group.size()] = true
+		assert_between(group.size(), 1, Stage.GROUP_SIZE_MAX)
+		for enemy in group:
+			assert_eq(enemy.kind, group[0].kind, "まとまりは同じ種類")
+			assert_lt(enemy.position.distance_to(group[0].position), Stage.GROUP_SPREAD * 2.0 + 0.01, "まとまりは近くから湧く")
+	assert_true(sizes.keys().any(func(size): return size >= 3), "数体のまとまりがある: %s" % [sizes.keys()])
+
+
+func test_ウェーブ全体で湧く数は予定を超えない():
+	var stage := Stage.new([], 2, 3)
+	_run_until(stage, stage.duration - 0.01)
+
+	assert_lte(stage.spawned, roundi(stage.expected_spawns(stage.duration)))
+	assert_gte(stage.spawned, roundi(stage.expected_spawns(stage.duration)) - Stage.GROUP_SIZE_MAX)

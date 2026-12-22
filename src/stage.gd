@@ -64,6 +64,10 @@ const ENEMY_PROJECTILE_RADIUS := 6.0
 const ENEMY_PROJECTILE_RANGE := 700.0
 ## 突進する敵と弾を撃つ敵が出はじめるウェーブ
 const CHARGER_FROM := 4
+## 敵はまとまりで湧く（Brotato に倣う）。種類ごとの1つのまとまりの数の範囲と、まとまりの中心から外周に沿ったばらつき（ピクセル）
+const GROUP_SIZES := {"chaser": [3, 5], "charger": [2, 3], "shooter": [2, 3]}
+const GROUP_SIZE_MAX := 5
+const GROUP_SPREAD := 50.0
 const SHOOTER_FROM := 6
 ## 湧いた数と画面上の敵の数を記録する間隔（秒）。デバッグ表示のグラフに使う
 const HISTORY_INTERVAL := 0.25
@@ -296,11 +300,18 @@ func _stats(enemy: StageEnemy = null, weapon := {}) -> Dictionary:
 	return Stats.calculate(_effects, _context(enemy), weapon)
 
 
-## 予定の累計（四捨五入）に追いつくまで湧かせる。
+## 予定の累計（四捨五入）に追いつくまで、まとまりで湧かせる。まとまりの分だけ予定より先に湧くことがあるが、
+## ウェーブ全体の予定の数は超えない。
 func _spawn(_delta: float) -> void:
+	var total := roundi(expected_spawns(duration))
 	while _auto_spawned < roundi(expected_spawns(time)):
-		_auto_spawned += 1
-		spawn_enemy(_random_edge_position(), _random_kind())
+		var kind := _random_kind()
+		var size: Array = GROUP_SIZES[kind]
+		var count := mini(_rng.randi_range(size[0], size[1]), total - _auto_spawned)
+		var center := _rng.randf() * _perimeter()
+		for i in maxi(count, 1):
+			_auto_spawned += 1
+			spawn_enemy(_edge_point(center + _rng.randf_range(-GROUP_SPREAD, GROUP_SPREAD)), kind)
 
 
 func _random_kind() -> String:
@@ -326,11 +337,15 @@ func _record_history() -> void:
 		_next_history_time += HISTORY_INTERVAL
 
 
-## アリーナの外周上のランダムな点。
-func _random_edge_position() -> Vector2:
+func _perimeter() -> float:
+	return (ARENA_SIZE.x + ARENA_SIZE.y) * 2.0
+
+
+## アリーナの外周を、左上から時計回りに d だけ進んだ点（一周を超えた分・負の分は回り込む）。
+func _edge_point(d: float) -> Vector2:
 	var w := ARENA_SIZE.x
 	var h := ARENA_SIZE.y
-	var d := _rng.randf() * (w + h) * 2.0
+	d = fposmod(d, _perimeter())
 	if d < w:
 		return Vector2(d, 0)
 	d -= w

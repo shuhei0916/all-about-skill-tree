@@ -248,8 +248,9 @@ func test_時間とともに敵がアリーナの端に湧く():
 		if not stage.enemies.is_empty():
 			break
 
-	assert_eq(stage.enemies.size(), 1)
-	assert_true(_on_edge(stage.enemies[0].position), "湧いた位置: %s" % stage.enemies[0].position)
+	assert_between(stage.enemies.size(), Stage.GROUP_SIZES["chaser"][0], Stage.GROUP_SIZES["chaser"][1], "まとまりで湧く")
+	for enemy in stage.enemies:
+		assert_true(_on_edge(enemy.position), "湧いた位置: %s" % enemy.position)
 
 
 func test_制限時間まで生き延びるとクリアし時間が止まる():
