@@ -397,20 +397,42 @@ func _groups(stage: Stage, seconds: float) -> Array:
 	return groups
 
 
-func test_敵は同じ種類の数体のまとまりで画面の端の同じ所から湧く():
+func test_敵は同じ種類の数体が同じ時刻にばらばらの所から湧く():
 	var stage := Stage.new([], 5, StageRoute.LENGTH)
 	stage.duration = 1000.0
 	var groups := _groups(stage, 30.0)
 
 	assert_gt(groups.size(), 3)
 	var sizes := {}
+	var spread := 0.0
 	for group in groups:
 		sizes[group.size()] = true
 		assert_between(group.size(), 1, Stage.GROUP_SIZE_MAX)
 		for enemy in group:
-			assert_eq(enemy.kind, group[0].kind, "まとまりは同じ種類")
-			assert_lt(enemy.position.distance_to(group[0].position), Stage.GROUP_SPREAD * 2.0 + 0.01, "まとまりは近くから湧く")
-	assert_true(sizes.keys().any(func(size): return size >= 3), "数体のまとまりがある: %s" % [sizes.keys()])
+			assert_eq(enemy.kind, group[0].kind, "同じ時刻に湧くのは同じ種類")
+			spread = maxf(spread, enemy.position.distance_to(group[0].position))
+	assert_true(sizes.keys().any(func(size): return size >= 3), "数体ずつ湧く: %s" % [sizes.keys()])
+	assert_gt(spread, 400.0, "位置は固まらない")
+
+
+func test_画面上の敵は上限を超えず湧かなかった分はあとで湧く():
+	var stage := Stage.new([], 4, StageRoute.LENGTH)
+	stage.duration = 1000.0
+	var time := 0.0
+	while stage.spawned < Stage.MAX_ALIVE + 20:
+		stage.step(0.05, Vector2.ZERO)
+		time += 0.05
+		assert_lte(stage.enemies.size(), Stage.MAX_ALIVE)
+		# プレイヤーは倒れない
+		stage.player_hp = stage.player_max_hp
+		if time > 300.0:
+			break
+		if stage.enemies.size() >= Stage.MAX_ALIVE:
+			# 上限に達したら半分を片付ける。待っていた分が湧く
+			for i in Stage.MAX_ALIVE / 2:
+				stage.enemies.pop_back()
+
+	assert_gte(stage.spawned, Stage.MAX_ALIVE + 20)
 
 
 func test_ウェーブ全体で湧く数は予定を超えない():

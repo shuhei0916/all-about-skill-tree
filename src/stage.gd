@@ -64,10 +64,11 @@ const ENEMY_PROJECTILE_RADIUS := 6.0
 const ENEMY_PROJECTILE_RANGE := 700.0
 ## 突進する敵と弾を撃つ敵が出はじめるウェーブ
 const CHARGER_FROM := 4
-## 敵はまとまりで湧く（Brotato に倣う）。種類ごとの1つのまとまりの数の範囲と、まとまりの中心から外周に沿ったばらつき（ピクセル）
+## 敵は同じ種類の数体が同じ時刻に湧く（位置はそれぞれ外周のどこか。Brotato に倣う）。種類ごとの、同時に湧く数の範囲
 const GROUP_SIZES := {"chaser": [3, 5], "charger": [2, 3], "shooter": [2, 3]}
 const GROUP_SIZE_MAX := 5
-const GROUP_SPREAD := 50.0
+## 画面上の敵の数の上限（Brotato も100）。上限に達している間は湧かせず、湧かなかった分は空きができたら湧く
+const MAX_ALIVE := 100
 const SHOOTER_FROM := 6
 ## 湧いた数と画面上の敵の数を記録する間隔（秒）。デバッグ表示のグラフに使う
 const HISTORY_INTERVAL := 0.25
@@ -300,18 +301,17 @@ func _stats(enemy: StageEnemy = null, weapon := {}) -> Dictionary:
 	return Stats.calculate(_effects, _context(enemy), weapon)
 
 
-## 予定の累計（四捨五入）に追いつくまで、まとまりで湧かせる。まとまりの分だけ予定より先に湧くことがあるが、
-## ウェーブ全体の予定の数は超えない。
+## 予定の累計（四捨五入）に追いつくまで、同じ種類の数体ずつ同時に湧かせる。その分だけ予定より先に湧くことがあるが、
+## ウェーブ全体の予定の数は超えない。画面上の敵は MAX_ALIVE を超えない。
 func _spawn(_delta: float) -> void:
 	var total := roundi(expected_spawns(duration))
-	while _auto_spawned < roundi(expected_spawns(time)):
+	while _auto_spawned < roundi(expected_spawns(time)) and enemies.size() < MAX_ALIVE:
 		var kind := _random_kind()
 		var size: Array = GROUP_SIZES[kind]
-		var count := mini(_rng.randi_range(size[0], size[1]), total - _auto_spawned)
-		var center := _rng.randf() * _perimeter()
+		var count := mini(mini(_rng.randi_range(size[0], size[1]), total - _auto_spawned), MAX_ALIVE - enemies.size())
 		for i in maxi(count, 1):
 			_auto_spawned += 1
-			spawn_enemy(_edge_point(center + _rng.randf_range(-GROUP_SPREAD, GROUP_SPREAD)), kind)
+			spawn_enemy(_edge_point(_rng.randf() * _perimeter()), kind)
 
 
 func _random_kind() -> String:
