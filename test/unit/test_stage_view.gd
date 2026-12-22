@@ -161,3 +161,42 @@ func test_武器の絵は狙う向きに回り撃った直後は手前に引く(
 	# 弓の絵は左（弧の側）が前
 	assert_almost_eq((still.basis_xform(Vector2.LEFT)).normalized().angle(), Vector2.DOWN.angle(), 0.01)
 	assert_lt(kicked.origin.y, still.origin.y, "撃った直後は狙う向きの反対へ引く")
+
+
+func test_攻撃が当たった直後の敵は白く光りすぐに戻る():
+	var enemy := stage.spawn_enemy(Vector2(100, 100))
+	assert_eq(view.hit_flash(enemy), 0.0)
+
+	enemy.hit_at = stage.time
+	assert_eq(view.hit_flash(enemy), 1.0)
+	stage.time += StageView.HIT_FLASH_TIME
+	assert_eq(view.hit_flash(enemy), 0.0)
+
+
+func test_敵を倒すと破片が飛び散り消えたあとに染みが残る():
+	var enemy := stage.spawn_enemy(Vector2(100, 100))
+	stage._defeat(enemy)
+
+	view._update_effects(0.0)
+	assert_eq(view.particle_count(), StageView.DEATH_PARTICLES)
+	view._update_effects(StageView.PARTICLE_LIFETIME + 0.01)
+	assert_eq(view.particle_count(), 0)
+	assert_eq(view.stain_count(), 1)
+
+
+func test_染みは数に上限があり古いものから消える():
+	for i in StageView.STAIN_LIMIT + 5:
+		stage._defeat(stage.spawn_enemy(Vector2(100, 100)))
+	view._update_effects(0.0)
+	view._update_effects(StageView.PARTICLE_LIFETIME + 0.01)
+
+	assert_eq(view.stain_count(), StageView.STAIN_LIMIT)
+
+
+func test_プレイヤーがダメージを受けると赤い数字が出る():
+	stage._hurt_player(3.0, {})
+
+	view._update_effects(0.0)
+
+	assert_eq(view.hurt_numbers().size(), 1)
+	assert_eq(view.hurt_numbers()[0]["text"], "-3")

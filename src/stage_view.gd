@@ -87,6 +87,40 @@ const WEAPON_FORWARD := {"short_bow": Vector2.LEFT, "long_bow": Vector2.LEFT, "f
 ## 画面の下のスキル列の枠
 const SKILL_STRIP_SIZE := Vector2(120, 34)
 const SKILL_STRIP_GAP := 22.0
+## 手触りの演出（Brotato のプレイ動画に倣う）
+## 攻撃が当たった敵を白く光らせる秒数と、そのとき膨らませる割合
+const HIT_FLASH_TIME := 0.08
+const HIT_SQUASH := 0.18
+## 倒した敵から飛び散る破片の数・飛ぶ速さの範囲・消えるまでの秒数・減速（毎秒、速さの何倍が残るか）
+const DEATH_PARTICLES := 9
+const PARTICLE_SPEED := Vector2(90, 260)
+const PARTICLE_LIFETIME := 0.45
+const PARTICLE_DRAG := 0.02
+const COLOR_BLOOD := Color("b3202a")
+## 破片が止まったあとに地面に残る染み。数に上限があり、時間で薄くなる
+const STAIN_LIMIT := 150
+const STAIN_LIFETIME := 4.0
+## 倒した瞬間に広がる白い煙
+const PUFF_LIFETIME := 0.25
+const COLOR_PUFF := Color(1, 1, 1, 0.85)
+## プレイヤーが攻撃を受けたときの、赤い数字・放射状の線・HPバーの点滅の秒数
+const HURT_NUMBER_LIFETIME := 0.6
+const HURT_RAYS_TIME := 0.18
+const HURT_BAR_FLASH_TIME := 0.2
+const COLOR_HURT := Color("ff3b3b")
+## ダメージの数字が出た瞬間の大きさの倍率（すぐに1に戻る）と、戻るまでの秒数
+const NUMBER_POP := 1.6
+const NUMBER_POP_TIME := 0.08
+## 決着の演出で画面を暗くする濃さと、拾ったものがプレイヤーに吸い寄せられる秒数
+const END_DIM := 0.35
+const COLLECT_TIME := 0.45
+## 飛び散っている破片 {position, velocity, color, size, age}・地面の染み {position, color, size, age}・煙 {position, radius, age}・プレイヤーの頭上の赤い数字 {text, age}
+var _particles: Array[Dictionary] = []
+var _stains: Array[Dictionary] = []
+var _puffs: Array[Dictionary] = []
+var _hurt_numbers: Array[Dictionary] = []
+## 破片の飛び方の乱数（見た目だけなので戦闘の乱数とは分ける）
+var _fx_rng := RandomNumberGenerator.new()
 ## 地面の模様: {position, kind, size, angle}
 var _ground: Array[Dictionary] = []
 ## プレイヤーの目の向き（最後に動いた向き）
@@ -108,6 +142,10 @@ func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
 	stage = p_stage
 	level = p_level if p_level != null else PlayerLevel.new()
 	_damage_numbers.clear()
+	_particles.clear()
+	_stains.clear()
+	_puffs.clear()
+	_hurt_numbers.clear()
 	_burst_rings.clear()
 	_skill_effects.clear()
 	_end_time = -1.0
@@ -141,7 +179,7 @@ func _physics_process(delta: float) -> void:
 			# 受け取った側がその場で stop（stage を null に）することがあるので、ここで終える
 			finished.emit(stage)
 			return
-	_update_damage_numbers(delta)
+	_update_effects(delta)
 	_update_burst_rings(delta)
 	_update_skill_effects(delta)
 	queue_redraw()
@@ -238,12 +276,125 @@ func _draw_burst_rings(view_scale: float) -> void:
 		draw_arc(to_screen(ring["position"]), radius, 0.0, TAU, 40, Color(COLOR_BURST, 1.0 - t), 3.0, true)
 
 
-func _update_damage_numbers(delta: float) -> void:
+## ダメージの数字・破片・染み・煙・プレイヤーの頭上の数字を delta 秒進め、戦闘で新しく起きた分を足す。
+func _update_effects(delta: float) -> void:
 	for number in _damage_numbers:
 		number["age"] += delta
 	_damage_numbers = _damage_numbers.filter(func(n: Dictionary): return n["age"] < DAMAGE_NUMBER_LIFETIME)
 	for hit in stage.take_hits():
 		_damage_numbers.append({"position": hit["position"], "text": str(maxi(roundi(hit["damage"]), 1)), "crit": hit["crit"], "age": 0.0})
+	for particle in _particles:
+		particle["age"] += delta
+		particle["position"] += particle["velocity"] * delta
+		particle["velocity"] *= pow(PARTICLE_DRAG, delta)
+		if particle["age"] >= PARTICLE_LIFETIME and particle.get("stain", false):
+			_stains.append({"position": particle["position"], "color": particle["color"], "size": particle["size"], "age": 0.0})
+	_particles = _particles.filter(func(p: Dictionary): return p["age"] < PARTICLE_LIFETIME)
+	for stain in _stains:
+		stain["age"] += delta
+	_stains = _stains.filter(func(s: Dictionary): return s["age"] < STAIN_LIFETIME)
+	if _stains.size() > STAIN_LIMIT:
+		_stains = _stains.slice(_stains.size() - STAIN_LIMIT)
+	for puff in _puffs:
+		puff["age"] += delta
+	_puffs = _puffs.filter(func(p: Dictionary): return p["age"] < PUFF_LIFETIME)
+	for number in _hurt_numbers:
+		number["age"] += delta
+	_hurt_numbers = _hurt_numbers.filter(func(n: Dictionary): return n["age"] < HURT_NUMBER_LIFETIME)
+	for death in stage.take_deaths():
+		_add_death(death)
+	for damage in stage.take_hurts():
+		_hurt_numbers.append({"text": "-%d" % maxi(roundi(damage), 1), "age": 0.0})
+
+
+## 倒した敵の所に白い煙を出し、血と敵の色の破片を飛び散らせる。1つの破片だけ、止まったあとに染みを残す。
+func _add_death(death: Dictionary) -> void:
+	_puffs.append({"position": death["position"], "radius": death["radius"], "age": 0.0})
+	for i in DEATH_PARTICLES:
+		var velocity := Vector2.from_angle(_fx_rng.randf() * TAU) * _fx_rng.randf_range(PARTICLE_SPEED.x, PARTICLE_SPEED.y)
+		var color: Color = COLOR_BLOOD if i % 3 != 0 else ENEMY_COLORS[death["kind"]].darkened(0.2)
+		_particles.append({"position": death["position"], "velocity": velocity, "color": color,
+			"size": _fx_rng.randf_range(3.5, 6.5), "age": 0.0, "stain": i == 0})
+
+
+func particle_count() -> int:
+	return _particles.size()
+
+
+func stain_count() -> int:
+	return _stains.size()
+
+
+func hurt_numbers() -> Array[Dictionary]:
+	return _hurt_numbers
+
+
+## 攻撃が当たった直後の敵ほど1に近い、白く光らせる強さ（0〜1）。
+func hit_flash(enemy: StageEnemy) -> float:
+	if enemy.hit_at < 0.0:
+		return 0.0
+	var since := stage.time - enemy.hit_at
+	return 1.0 if since < HIT_FLASH_TIME else 0.0
+
+
+## プレイヤーが攻撃を受けてからの秒数。受けていなければ INF
+func _since_player_hit() -> float:
+	return stage.time - stage.player_hit_at if stage.player_hit_at >= 0.0 else INF
+
+
+func _draw_stains(view_scale: float) -> void:
+	for stain in _stains:
+		var alpha: float = 0.55 * (1.0 - stain["age"] / STAIN_LIFETIME)
+		_draw_ellipse(to_screen(stain["position"]), Vector2(1.6, 1.1) * stain["size"] * view_scale, Color(stain["color"], alpha))
+
+
+func _draw_particles(view_scale: float) -> void:
+	for particle in _particles:
+		var t: float = particle["age"] / PARTICLE_LIFETIME
+		_draw_disc(to_screen(particle["position"]), particle["size"] * view_scale * (1.0 - 0.4 * t), particle["color"])
+	for puff in _puffs:
+		var t: float = puff["age"] / PUFF_LIFETIME
+		var radius: float = puff["radius"] * view_scale * lerpf(0.9, 1.8, sqrt(t))
+		_draw_disc(to_screen(puff["position"]), radius, Color(COLOR_PUFF, COLOR_PUFF.a * (1.0 - t)))
+
+
+## 攻撃を受けた瞬間に、プレイヤーから白い線を放射状に出し、頭上に赤い数字を出す。
+func _draw_hurt(player: Vector2, view_scale: float) -> void:
+	var since := _since_player_hit()
+	if since < HURT_RAYS_TIME:
+		var t := since / HURT_RAYS_TIME
+		for i in 8:
+			var direction := Vector2.from_angle(TAU * i / 8.0 + 0.3)
+			var inner := (Stage.PLAYER_RADIUS + 4.0 + 18.0 * t) * view_scale
+			var outer := (Stage.PLAYER_RADIUS + 16.0 + 26.0 * t) * view_scale
+			draw_line(player + direction * inner, player + direction * outer, Color(1, 1, 1, 1.0 - t), 3.0 * (1.0 - t) + 1.0)
+	var font := ThemeDB.fallback_font
+	for number in _hurt_numbers:
+		var t: float = number["age"] / HURT_NUMBER_LIFETIME
+		var color := Color(COLOR_HURT, clampf((1.0 - t) * 3.0, 0.0, 1.0))
+		var position := player + Vector2(-30, -Stage.PLAYER_RADIUS * view_scale - 12.0 - 22.0 * t)
+		var font_size := roundi(24 * _pop(number["age"]))
+		draw_string_outline(font, position, number["text"], HORIZONTAL_ALIGNMENT_CENTER, 60, font_size, 5, Color(COLOR_OUTLINE, color.a))
+		draw_string(font, position, number["text"], HORIZONTAL_ALIGNMENT_CENTER, 60, font_size, color)
+
+
+## 出た直後だけ大きく、すぐに1に戻る倍率
+func _pop(age: float) -> float:
+	return lerpf(NUMBER_POP, 1.0, clampf(age / NUMBER_POP_TIME, 0.0, 1.0))
+
+
+## 決着の演出: 画面を少し暗くし、自動で拾ったクレジットとアイテムをプレイヤーへ吸い寄せる。
+func _draw_end_effects(view_scale: float) -> void:
+	if _end_time < 0.0:
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, END_DIM * clampf(_end_time / 0.3, 0.0, 1.0)))
+	if stage.state != Stage.State.CLEARED or _end_time >= COLLECT_TIME:
+		return
+	var t := _end_time / COLLECT_TIME
+	for position in stage.collected:
+		var at := to_screen(position.lerp(stage.player_position, t * t))
+		_draw_disc(at, 6.0 * view_scale, COLOR_OUTLINE)
+		_draw_disc(at, 4.5 * view_scale, COLOR_COIN)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -335,6 +486,7 @@ func _draw() -> void:
 	var arena := Rect2(to_screen(Vector2.ZERO), Stage.ARENA_SIZE * view_scale)
 	draw_rect(arena, COLOR_ARENA)
 	_draw_ground(view_scale)
+	_draw_stains(view_scale)
 	draw_rect(arena, COLOR_ARENA_BORDER, false, 4.0)
 
 	var player := to_screen(stage.player_position)
@@ -348,10 +500,12 @@ func _draw() -> void:
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
+	_draw_particles(view_scale)
 	_draw_burst_rings(view_scale)
 	_draw_skill_effects(view_scale)
 	_draw_player(player, view_scale)
 	_draw_weapons()
+	_draw_hurt(player, view_scale)
 	for projectile in stage.enemy_projectiles:
 		var center := to_screen(projectile.position)
 		_draw_disc(center, (Stage.ENEMY_PROJECTILE_RADIUS + 2.0) * view_scale, COLOR_OUTLINE)
@@ -363,6 +517,7 @@ func _draw() -> void:
 		draw_line(tail, tip, COLOR_PROJECTILE, Stage.PROJECTILE_RADIUS * view_scale)
 		_draw_disc(tip, Stage.PROJECTILE_RADIUS * view_scale, COLOR_PROJECTILE)
 	_draw_damage_numbers()
+	_draw_end_effects(view_scale)
 	_draw_hud()
 	_draw_skill_strip()
 	if debug_visible:
@@ -404,7 +559,7 @@ func _draw_range(center: Vector2, radius: float, arena: Rect2) -> void:
 func _draw_player(center: Vector2, view_scale: float) -> void:
 	var radius := Stage.PLAYER_RADIUS * view_scale
 	_draw_disc(center, radius + 2.5, COLOR_OUTLINE)
-	_draw_disc(center, radius, COLOR_PLAYER)
+	_draw_disc(center, radius, COLOR_PLAYER.lerp(Color.WHITE, 0.8) if _since_player_hit() < HIT_FLASH_TIME * 1.5 else COLOR_PLAYER)
 	_draw_eyes(center, radius, _facing)
 
 
@@ -445,7 +600,8 @@ func _draw_eyes(center: Vector2, radius: float, looking: Vector2) -> void:
 
 func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 	var center := to_screen(enemy.position)
-	var radius := enemy.radius * view_scale
+	var flash := hit_flash(enemy)
+	var radius := enemy.radius * view_scale * (1.0 + HIT_SQUASH * flash)
 	var color: Color = ENEMY_COLORS[enemy.kind]
 	var blind := enemy.statuses.has("blind")
 	# 盲目ならうろついている向き、そうでなければプレイヤーを見る
@@ -474,7 +630,7 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 			# 砲身
 			draw_line(center, center + looking * radius * 1.5, COLOR_OUTLINE, radius * 0.7)
 			draw_line(center, center + looking * radius * 1.4, color.darkened(0.3), radius * 0.45)
-	_draw_disc(center, radius, color)
+	_draw_disc(center, radius, color.lerp(Color.WHITE, 0.9 * flash))
 	_draw_eyes(center, radius, looking)
 	if blind:
 		var font := ThemeDB.fallback_font
@@ -556,7 +712,7 @@ func _draw_damage_numbers() -> void:
 	var font := ThemeDB.fallback_font
 	for number in _damage_numbers:
 		var t: float = number["age"] / DAMAGE_NUMBER_LIFETIME
-		var font_size := 22 if number["crit"] else 16
+		var font_size := roundi((22 if number["crit"] else 16) * _pop(number["age"]))
 		var color: Color = COLOR_CRIT if number["crit"] else COLOR_TEXT
 		color.a = clampf((1.0 - t) * 3.0, 0.0, 1.0)
 		var outline := COLOR_OUTLINE
@@ -568,7 +724,8 @@ func _draw_damage_numbers() -> void:
 
 func _draw_hud() -> void:
 	var top_left := Vector2(20, 16)
-	_draw_big_bar(top_left, stage.player_hp / stage.player_max_hp, COLOR_HP,
+	var hp_color := Color.WHITE if _since_player_hit() < HURT_BAR_FLASH_TIME else COLOR_HP
+	_draw_big_bar(top_left, stage.player_hp / stage.player_max_hp, hp_color,
 		"%d / %d" % [ceili(stage.player_hp), roundi(stage.player_max_hp)], HORIZONTAL_ALIGNMENT_CENTER)
 	var preview := level.preview(stage.exp)
 	_draw_big_bar(top_left + Vector2(0, BAR_SIZE.y + 8), preview["ratio"], COLOR_EXP,

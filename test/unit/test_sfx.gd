@@ -43,3 +43,23 @@ func test_同じ名前なら毎回同じ音になる():
 
 func test_知らない名前ならnullを返す():
 	assert_null(Sfx.make("nothing"))
+
+
+## 符号が変わる回数。高い音ほど多い
+func _crossings(samples: PackedInt32Array) -> int:
+	var count := 0
+	for i in range(1, samples.size()):
+		if (samples[i - 1] < 0) != (samples[i] < 0):
+			count += 1
+	return count
+
+
+func test_声にローパスを掛けると高い音が減りこもった音になる():
+	var plain := {"t": 0.0, "dur": 0.2, "f": [0.0, 0.0], "wave": "noise", "amp": 0.5}
+	var muffled := plain.duplicate()
+	muffled["lp"] = 400.0
+
+	var a := _crossings(_samples(Sfx.synthesize([plain], 1)))
+	var b := _crossings(_samples(Sfx.synthesize([muffled], 1)))
+
+	assert_lt(b, a / 3)

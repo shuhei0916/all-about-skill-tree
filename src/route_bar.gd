@@ -99,9 +99,18 @@ func _draw_crown(center: Vector2, color: Color) -> void:
 	draw_colored_polygon(points, color)
 
 
+## 残り時間がこの秒数以下になると、数字を赤くして急かす（Brotato に倣う）
+const TIMER_WARNING := 5.0
+const COLOR_TIMER_WARNING := Color("ff4a4a")
+
+
+func timer_color() -> Color:
+	return COLOR_TIMER_WARNING if ceili(time_left) <= TIMER_WARNING else Color.WHITE
+
+
 ## パネルの下の中央に、残り時間を大きな数字で出す（Brotato の戦闘画面に倣う）。
 func _draw_timer(font: Font) -> void:
 	var text := str(ceili(time_left))
 	var position := Vector2(0, PANEL_HEIGHT + TIMER_FONT_SIZE)
 	draw_string_outline(font, position, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, TIMER_FONT_SIZE, 8, COLOR_PANEL)
-	draw_string(font, position, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, TIMER_FONT_SIZE, Color.WHITE)
+	draw_string(font, position, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, TIMER_FONT_SIZE, timer_color())

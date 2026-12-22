@@ -10,27 +10,30 @@ const FADE_OUT := 0.005
 ## 音の名前 -> 声の並び。
 ## t: 鳴り始め（秒） / dur: 長さ / f: [始めの周波数, 終わりの周波数]（Hz）/ wave: sine, square, tri, saw, noise
 ## amp: 音量（0〜1） / decay: 減衰の時定数（秒。省くと減衰しない） / attack: 立ち上がり（秒）
+## lp: ローパスの周波数（Hz。省くと掛けない）。雑音に掛けると「ドスッ」「グシャッ」のようなこもった音になる
 const SOUNDS := {
 	# ウェーブ
 	"shoot": [
 		{"t": 0.0, "dur": 0.07, "f": [1500.0, 650.0], "wave": "square", "amp": 0.1, "decay": 0.03},
 	],
 	"hit": [
-		{"t": 0.0, "dur": 0.06, "f": [0.0, 0.0], "wave": "noise", "amp": 0.3, "decay": 0.02},
-		{"t": 0.0, "dur": 0.08, "f": [240.0, 100.0], "wave": "sine", "amp": 0.45, "decay": 0.04},
+		{"t": 0.0, "dur": 0.1, "f": [150.0, 55.0], "wave": "sine", "amp": 0.55, "decay": 0.04},
+		{"t": 0.0, "dur": 0.07, "f": [0.0, 0.0], "wave": "noise", "amp": 0.7, "decay": 0.025, "lp": 900.0},
 	],
 	"crit": [
-		{"t": 0.0, "dur": 0.09, "f": [0.0, 0.0], "wave": "noise", "amp": 0.35, "decay": 0.03},
-		{"t": 0.0, "dur": 0.12, "f": [320.0, 110.0], "wave": "sine", "amp": 0.55, "decay": 0.05},
-		{"t": 0.0, "dur": 0.12, "f": [1200.0, 2400.0], "wave": "square", "amp": 0.12, "decay": 0.05},
+		{"t": 0.0, "dur": 0.14, "f": [180.0, 50.0], "wave": "sine", "amp": 0.65, "decay": 0.05},
+		{"t": 0.0, "dur": 0.1, "f": [0.0, 0.0], "wave": "noise", "amp": 0.7, "decay": 0.035, "lp": 1400.0},
+		{"t": 0.0, "dur": 0.06, "f": [0.0, 0.0], "wave": "noise", "amp": 0.25, "decay": 0.02, "lp": 5000.0},
 	],
 	"kill": [
-		{"t": 0.0, "dur": 0.2, "f": [700.0, 80.0], "wave": "sine", "amp": 0.5, "decay": 0.08},
-		{"t": 0.0, "dur": 0.14, "f": [0.0, 0.0], "wave": "noise", "amp": 0.25, "decay": 0.05},
+		{"t": 0.0, "dur": 0.2, "f": [110.0, 40.0], "wave": "sine", "amp": 0.6, "decay": 0.07},
+		{"t": 0.0, "dur": 0.18, "f": [0.0, 0.0], "wave": "noise", "amp": 0.9, "decay": 0.06, "lp": 600.0},
+		{"t": 0.0, "dur": 0.05, "f": [0.0, 0.0], "wave": "noise", "amp": 0.3, "decay": 0.015, "lp": 3000.0},
 	],
 	"hurt": [
-		{"t": 0.0, "dur": 0.28, "f": [280.0, 60.0], "wave": "saw", "amp": 0.35, "decay": 0.12},
-		{"t": 0.0, "dur": 0.12, "f": [0.0, 0.0], "wave": "noise", "amp": 0.3, "decay": 0.04},
+		{"t": 0.0, "dur": 0.22, "f": [200.0, 70.0], "wave": "saw", "amp": 0.5, "decay": 0.1, "lp": 800.0},
+		{"t": 0.0, "dur": 0.15, "f": [0.0, 0.0], "wave": "noise", "amp": 0.6, "decay": 0.05, "lp": 1200.0},
+		{"t": 0.0, "dur": 0.12, "f": [90.0, 45.0], "wave": "sine", "amp": 0.5, "decay": 0.06},
 	],
 	# 突進する敵の溜め（溜めの長さに合わせて音程が上がる）と、敵が弾を撃つ音
 	"charge": [
@@ -55,10 +58,9 @@ const SOUNDS := {
 		{"t": 0.0, "dur": 0.08, "f": [988.0, 988.0], "wave": "tri", "amp": 0.35, "decay": 0.06},
 		{"t": 0.07, "dur": 0.14, "f": [1480.0, 1480.0], "wave": "tri", "amp": 0.35, "decay": 0.07},
 	],
-	# クレジットを拾う・アイテムを売る。続けて鳴るので短くする
+	# クレジットを拾う・アイテムを売る。続けて鳴るので短くし、Brotato の素材を拾う音のように上がる音にする
 	"coin": [
-		{"t": 0.0, "dur": 0.04, "f": [1320.0, 1320.0], "wave": "square", "amp": 0.12, "decay": 0.03},
-		{"t": 0.04, "dur": 0.1, "f": [1760.0, 1760.0], "wave": "square", "amp": 0.12, "decay": 0.05},
+		{"t": 0.0, "dur": 0.07, "f": [1400.0, 2600.0], "wave": "tri", "amp": 0.3, "decay": 0.04},
 	],
 	"clear": [
 		{"t": 0.0, "dur": 0.12, "f": [523.0, 523.0], "wave": "square", "amp": 0.14, "decay": 0.1},
@@ -105,15 +107,19 @@ static var NAMES: Array = SOUNDS.keys()
 static func make(name: String) -> AudioStreamWAV:
 	if not SOUNDS.has(name):
 		return null
-	var voices: Array = SOUNDS[name]
+	# 雑音は名前で決まる乱数にし、同じ名前なら毎回同じ音にする
+	return synthesize(SOUNDS[name], hash(name))
+
+
+## 声の並び voices を合成する。seed は雑音の乱数。
+static func synthesize(voices: Array, seed: int) -> AudioStreamWAV:
 	var length := 0.0
 	for voice in voices:
 		length = maxf(length, voice["t"] + voice["dur"])
 	var buffer := PackedFloat32Array()
 	buffer.resize(ceili(length * MIX_RATE))
-	# 雑音は名前で決まる乱数にし、同じ名前なら毎回同じ音にする
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(name)
+	rng.seed = seed
 	for voice in voices:
 		_add_voice(buffer, voice, rng)
 	var data := PackedByteArray()
@@ -138,6 +144,10 @@ static func _add_voice(buffer: PackedFloat32Array, voice: Dictionary, rng: Rando
 	var attack: float = voice.get("attack", 0.002)
 	var duration: float = voice["dur"]
 	var phase := 0.0
+	# 1次のローパス。係数は lp の周波数から決める
+	var lp: float = voice.get("lp", 0.0)
+	var smoothing := 1.0 - exp(-TAU * lp / MIX_RATE) if lp > 0.0 else 1.0
+	var filtered := 0.0
 	for i in count:
 		var t := i / float(MIX_RATE)
 		var progress := t / duration
@@ -147,7 +157,8 @@ static func _add_voice(buffer: PackedFloat32Array, voice: Dictionary, rng: Rando
 		var envelope := amp * minf(t / attack, 1.0) * minf((duration - t) / FADE_OUT, 1.0)
 		if decay > 0.0:
 			envelope *= exp(-t / decay)
-		buffer[start + i] += _wave(voice["wave"], phase, rng) * envelope
+		filtered += (_wave(voice["wave"], phase, rng) - filtered) * smoothing
+		buffer[start + i] += filtered * envelope
 
 
 static func _wave(wave: String, phase: float, rng: RandomNumberGenerator) -> float:

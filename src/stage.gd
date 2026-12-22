@@ -112,6 +112,10 @@ var coins: Array[Vector2] = []
 var credits := 0
 ## クリアしたときに画面から消した敵（消える演出用）。倒したことにはしない
 var despawned: Array[StageEnemy] = []
+## クリアしたときに自動で拾ったクレジットとアイテムの位置（プレイヤーに吸い寄せる演出用）
+var collected: Array[Vector2] = []
+## 最後にプレイヤーが攻撃を受けた時刻。受けていなければ負（HPバーを光らせる演出用）
+var player_hit_at := -1.0
 
 ## 武器ごとの攻撃の値（Item.weapon）。何も持っていなければ、基本の攻撃（Stats.BASE）1つ
 var weapons: Array
@@ -153,6 +157,9 @@ var _next_history_time := HISTORY_INTERVAL
 var _exp_fraction := 0.0
 ## 表示用に記録した、弾が当たったときの位置・ダメージ・クリティカルかどうか。take_hits で取り出す
 var _hits: Array[Dictionary] = []
+## 演出用に記録した、倒した敵 {position, kind, radius} と、プレイヤーが受けたダメージ。take_deaths・take_hurts で取り出す
+var _deaths: Array[Dictionary] = []
+var _hurts: Array[float] = []
 ## 効果音用に記録した出来事（shoot / hit / crit / kill / hurt / pickup / coin / clear / fail）。take_events で取り出す
 var _events: Array[String] = []
 
@@ -386,6 +393,7 @@ func _skill_hit(enemy: StageEnemy, base_damage: float) -> void:
 		return
 	var dealt := _damage(Stats.weapon_damage(_stats(enemy), {"damage": base_damage}), enemy.defense)
 	enemy.hp -= dealt
+	enemy.hit_at = time
 	_hits.append({"position": enemy.position, "damage": dealt, "crit": false})
 	if enemy.hp <= 0.0:
 		_defeat(enemy)
@@ -485,6 +493,7 @@ func _hit(enemy: StageEnemy, projectile: StageProjectile) -> void:
 	_steal_left -= stolen
 	_heal(stolen)
 	enemy.hp -= dealt
+	enemy.hit_at = time
 	_hits.append({"position": enemy.position, "damage": dealt, "crit": crit})
 	var pushed: float = stats["knockback"] * KNOCKBACK_DISTANCE * (1.0 - enemy.knockback_resistance)
 	enemy.push = (enemy.push + projectile.velocity.normalized() * pushed).limit_length(KNOCKBACK_LIMIT)
@@ -522,6 +531,7 @@ func _burst(center: Vector2, percent: int) -> void:
 			continue
 		var dealt := _damage(attack, enemy.defense)
 		enemy.hp -= dealt
+		enemy.hit_at = time
 		_hits.append({"position": enemy.position, "damage": dealt, "crit": false})
 		if enemy.hp <= 0.0:
 			_defeat(enemy)
@@ -551,6 +561,7 @@ func _apply_status(enemy: StageEnemy, status: String, damage: float) -> void:
 
 func _defeat(enemy: StageEnemy) -> void:
 	enemies.erase(enemy)
+	_deaths.append({"position": enemy.position, "kind": enemy.kind, "radius": enemy.radius})
 	_events.append("kill")
 	# EXP獲得量の倍率を掛ける。整数にならない分は次の撃破に持ち越す
 	_exp_fraction += enemy.exp * _stats()["exp_gain"] / 100.0
@@ -588,6 +599,9 @@ func _clear_field() -> void:
 	enemies.clear()
 	projectiles.clear()
 	enemy_projectiles.clear()
+	collected.assign(coins)
+	for drop in drops:
+		collected.append(drop.position)
 	for drop in drops:
 		loot.append(drop.item)
 	drops.clear()
@@ -601,6 +615,20 @@ func take_hits() -> Array[Dictionary]:
 	var hits := _hits
 	_hits = []
 	return hits
+
+
+## 前回取り出してから倒した敵 {position, kind, radius} を返し、記録を空にする（撃破の演出用）。
+func take_deaths() -> Array[Dictionary]:
+	var deaths := _deaths
+	_deaths = []
+	return deaths
+
+
+## 前回取り出してからプレイヤーが受けたダメージを返し、記録を空にする（被弾の演出用）。
+func take_hurts() -> Array[float]:
+	var hurts := _hurts
+	_hurts = []
+	return hurts
 
 
 ## 前回取り出してから撃ったスキルを返し、記録を空にする（表示用）。
@@ -760,7 +788,10 @@ func _hurt_player(attack: float, context: Dictionary) -> void:
 	if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < stats["dodge"]:
 		_trigger("dodge", player_position)
 		return
-	player_hp -= _damage(attack, stats["defense"])
+	var dealt := _damage(attack, stats["defense"])
+	player_hp -= dealt
+	player_hit_at = time
+	_hurts.append(dealt)
 	_events.append("hurt")
 	if player_hp <= 0.0:
 		player_hp = 0.0

@@ -61,3 +61,9 @@ func test_鳴らすたびに音程が少しだけ揺れる():
 
 func test_知らない音は鳴らさない():
 	assert_false(_player().play("nothing"))
+
+
+func test_起動したときにすべての音を合成しておき初めて鳴らすときに止まらない():
+	var player := _player()
+
+	assert_eq(player._streams.size(), Sfx.NAMES.size())

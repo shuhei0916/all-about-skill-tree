@@ -11,7 +11,9 @@ const MIN_INTERVAL := 0.05
 const PITCH_VARIATION := 0.08
 const VOLUME_DB := -6.0
 
-var _streams := {}
+## 合成した音。同じ音は何度作っても同じなので、プロセスの中で一度だけ作って共有する
+static var _cache := {}
+var _streams := _cache
 var _voices: Array[AudioStreamPlayer] = []
 ## 再生器ごとの、鳴り終わる時刻
 var _busy_until: Array[float] = []
@@ -28,6 +30,18 @@ func _init() -> void:
 		add_child(voice)
 		_voices.append(voice)
 		_busy_until.append(0.0)
+
+
+## 起動したときに、すべての音を合成しておく。初めて鳴らすときに合成すると、その場で数十ミリ秒止まるため。
+func _ready() -> void:
+	prepare()
+
+
+func prepare() -> void:
+	# 全部で0.3秒ほど（2026-12-22 に計測）。起動したときに一度だけ
+	for name in Sfx.NAMES:
+		if not _streams.has(name):
+			_streams[name] = Sfx.make(name)
 
 
 func _process(delta: float) -> void:
