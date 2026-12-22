@@ -37,14 +37,9 @@ const COLOR_BLIND := Color("8a8fa0")
 const COLOR_POISON := Color("7bd36a")
 const COLOR_ENEMY_HP_BACK := Color("33373f")
 const COLOR_ENEMY_HP := Color("e05a5a")
-const COLOR_HP := Color("d03a3a")
-const COLOR_EXP := Color("4cc552")
-const COLOR_BAR_BACK := Color("2a2b30")
 const COLOR_TEXT := Color.WHITE
 const COLOR_CRIT := Color("ffd23f")
 const COLOR_LABEL_BACK := Color(0, 0, 0, 0.75)
-## 左上の HP・EXP バーの大きさ
-const BAR_SIZE := Vector2(260, 26)
 ## ダメージの数値が浮いている秒数と、その間に上がる高さ
 const DAMAGE_NUMBER_LIFETIME := 0.7
 const DAMAGE_NUMBER_RISE := 36.0
@@ -59,6 +54,8 @@ const COLOR_FAILED := Color("ff6b6b")
 var stage: Stage
 ## ウェーブ中のEXPを足したレベルを出すための、ウェーブ開始時のレベル
 var level: PlayerLevel
+## 画面の下の中央の、スキルのアイコンと HP・EXP のバー
+var skill_bar: SkillBar
 ## ウェーブで起きた出来事の効果音を鳴らす先。null なら鳴らさない
 var sound: SoundPlayer
 ## F3 で切り替えるデバッグ表示
@@ -74,8 +71,9 @@ const COLOR_BURST := Color("ffd27a")
 var _skill_effects: Array[Dictionary] = []
 const SKILL_EFFECT_LIFETIME := 0.35
 ## スキルごとの色。崩し（叩きつけ・骨砕き）は黄、烙印（烙印・薙ぎ払い）は赤
-const SKILL_COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb"),
-	"shot": Color("9fd3ff"), "strike": Color("d9dce6")}
+const SKILL_COLORS := SkillBar.COLORS
+## 画面の下の端とスキルバーの隙間
+const SKILL_BAR_MARGIN := 12.0
 const COLOR_BREAK := Color("ffcf5a")
 const COLOR_BRAND := Color("ff5a6e")
 ## 戦闘中に浮かべる武器の絵の、長いほうの辺の長さ（アリーナの座標）と、撃った直後に手前へ引く距離・時間
@@ -88,9 +86,6 @@ const WEAPON_KICK_TIME := 0.12
 const THRUST_TIME := 0.16
 ## 武器の絵の、前（狙う向き）にあたる向き。弓は弧の側（左）、ほかは上
 const WEAPON_FORWARD := {"short_bow": Vector2.LEFT, "long_bow": Vector2.LEFT, "far_bow": Vector2.LEFT}
-## 画面の下のスキル列の枠
-const SKILL_STRIP_SIZE := Vector2(120, 34)
-const SKILL_STRIP_GAP := 22.0
 ## 手触りの演出（Brotato のプレイ動画に倣う）
 ## 攻撃が当たった敵を白く光らせる秒数と、そのとき膨らませる割合
 const HIT_FLASH_TIME := 0.08
@@ -139,6 +134,11 @@ func _init() -> void:
 	_route_bar = RouteBar.new()
 	_route_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(_route_bar)
+	skill_bar = SkillBar.new()
+	skill_bar.show_bars = true
+	# 戦闘中はクリックを受けない
+	skill_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(skill_bar)
 	_ground = _make_ground()
 
 
@@ -156,6 +156,7 @@ func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
 	_finished_emitted = false
 	_route_bar.current = stage.number
 	_route_bar.time_left = stage.duration
+	_update_skill_bar()
 	queue_redraw()
 
 
@@ -186,7 +187,29 @@ func _physics_process(delta: float) -> void:
 	_update_effects(delta)
 	_update_burst_rings(delta)
 	_update_skill_effects(delta)
+	_update_skill_bar()
 	queue_redraw()
+
+
+## 画面の下のスキルバーに、武器の初期スキル・スキル列の溜まり具合と、HP・EXP を写す。
+func _update_skill_bar() -> void:
+	var entries := []
+	for i in stage.weapons.size():
+		entries.append({"skill": stage.weapons[i].get("skill", "shot"), "weapon": true, "charge": stage.weapon_charge(i), "active": true})
+	for i in stage.skills.size():
+		var next := i == stage.skill_index
+		entries.append({"skill": stage.skills[i], "weapon": false, "charge": stage.skill_charge() if next else 0.0, "active": next})
+	skill_bar.entries = entries
+	skill_bar.hp = stage.player_hp
+	skill_bar.max_hp = stage.player_max_hp
+	skill_bar.hp_flash = _since_player_hit() < HURT_BAR_FLASH_TIME
+	var preview := level.preview(stage.exp)
+	skill_bar.level = preview["level"]
+	skill_bar.exp_ratio = preview["ratio"]
+	# 画面の下の中央に置く
+	skill_bar.size = skill_bar.get_minimum_size()
+	skill_bar.position = Vector2((size.x - skill_bar.size.x) / 2.0, size.y - skill_bar.size.y - SKILL_BAR_MARGIN)
+	skill_bar.queue_redraw()
 
 
 func _play_sounds() -> void:
@@ -236,42 +259,6 @@ func _draw_skill_effects(view_scale: float) -> void:
 			var burst: float = cast.get("burst_radius", Skills.SHATTER_BURST_RADIUS) * view_scale * lerpf(0.3, 1.0, sqrt(t))
 			draw_circle(to_screen(center), burst, Color(color, 0.35 * (1.0 - t)))
 			draw_arc(to_screen(center), burst, 0.0, TAU, 40, Color(Color.WHITE, 1.0 - t), 5.0, true)
-
-
-## 画面の下の中央に並べる枠。先頭に武器の初期スキル（武器ごとに1つ）、続けてスキル列のスキル。
-func skill_strip_rects() -> Array[Rect2]:
-	var rects: Array[Rect2] = []
-	if stage == null:
-		return rects
-	var count := stage.weapons.size() + stage.skills.size()
-	var width := SKILL_STRIP_SIZE.x * count + SKILL_STRIP_GAP * (count - 1)
-	var left := (size.x - width) / 2.0
-	for i in count:
-		rects.append(Rect2(Vector2(left + i * (SKILL_STRIP_SIZE.x + SKILL_STRIP_GAP), size.y - SKILL_STRIP_SIZE.y - 14.0), SKILL_STRIP_SIZE))
-	return rects
-
-
-## 武器の初期スキルはそれぞれの攻撃の溜まり具合を塗る。スキル列は次に撃つ枠を明るくし、溜まり具合を塗る。
-func _draw_skill_strip() -> void:
-	var rects := skill_strip_rects()
-	var font := ThemeDB.fallback_font
-	var weapon_count := stage.weapons.size()
-	for i in rects.size():
-		var rect := rects[i]
-		var is_weapon := i < weapon_count
-		var skill: String = stage.weapons[i].get("skill", "shot") if is_weapon else stage.skills[i - weapon_count]
-		var color: Color = SKILL_COLORS[skill]
-		var next := is_weapon or i - weapon_count == stage.skill_index
-		var charge := stage.weapon_charge(i) if is_weapon else stage.skill_charge()
-		draw_rect(rect, Color(0, 0, 0, 0.7))
-		if next:
-			draw_rect(Rect2(rect.position, Vector2(rect.size.x * charge, rect.size.y)), Color(color, 0.35))
-		draw_rect(rect, color if next else Color(color, 0.35), false, 3.0 if next else 1.5)
-		draw_string(font, rect.position + Vector2(0, rect.size.y / 2.0 + 7), Skills.label(skill),
-			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color.WHITE if next else Color(1, 1, 1, 0.55))
-		if i > weapon_count:
-			draw_string(font, Vector2(rect.position.x - SKILL_STRIP_GAP, rect.get_center().y + 7), "›",
-				HORIZONTAL_ALIGNMENT_CENTER, SKILL_STRIP_GAP, 22, Color(1, 1, 1, 0.5))
 
 
 func _draw_burst_rings(view_scale: float) -> void:
@@ -533,7 +520,6 @@ func _draw() -> void:
 	_draw_damage_numbers()
 	_draw_end_effects(view_scale)
 	_draw_hud()
-	_draw_skill_strip()
 	if debug_visible:
 		_draw_debug()
 	_draw_ending()
@@ -742,31 +728,14 @@ func _draw_damage_numbers() -> void:
 		draw_string(font, position, number["text"], HORIZONTAL_ALIGNMENT_CENTER, 40, font_size, color)
 
 
+## 左上に撃破数などを出す。HP と EXP のバーは画面の下のスキルバーに出す。
 func _draw_hud() -> void:
-	var top_left := Vector2(20, 16)
-	var hp_color := Color.WHITE if _since_player_hit() < HURT_BAR_FLASH_TIME else COLOR_HP
-	_draw_big_bar(top_left, stage.player_hp / stage.player_max_hp, hp_color,
-		"%d / %d" % [ceili(stage.player_hp), roundi(stage.player_max_hp)], HORIZONTAL_ALIGNMENT_CENTER)
-	var preview := level.preview(stage.exp)
-	_draw_big_bar(top_left + Vector2(0, BAR_SIZE.y + 8), preview["ratio"], COLOR_EXP,
-		"LV.%d" % preview["level"], HORIZONTAL_ALIGNMENT_RIGHT)
 	var font := ThemeDB.fallback_font
-	var text_pos := top_left + Vector2(2, BAR_SIZE.y * 2 + 40)
+	var text_pos := Vector2(22, 84)
 	var text := "撃破 %d　アイテム %d　クレジット %d" % [stage.kills, stage.loot.size(), stage.credits]
 	draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, COLOR_OUTLINE)
 	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
 
-
-## 黒い枠の付いた太いバー。text はバーの上に重ねて出す。
-func _draw_big_bar(top_left: Vector2, ratio: float, color: Color, text: String, align: HorizontalAlignment) -> void:
-	var rect := Rect2(top_left, BAR_SIZE)
-	draw_rect(rect.grow(3.0), COLOR_OUTLINE)
-	draw_rect(rect, COLOR_BAR_BACK)
-	draw_rect(Rect2(top_left, Vector2(BAR_SIZE.x * clampf(ratio, 0.0, 1.0), BAR_SIZE.y)), color)
-	var font := ThemeDB.fallback_font
-	var text_pos := top_left + Vector2(8, BAR_SIZE.y / 2.0 + 6.0)
-	draw_string_outline(font, text_pos, text, align, BAR_SIZE.x - 16, 17, 4, COLOR_OUTLINE)
-	draw_string(font, text_pos, text, align, BAR_SIZE.x - 16, 17, COLOR_TEXT)
 
 
 ## 右上にデバッグ表示を出す。グラフは横軸がウェーブの時間で、上は敵の数、下は敵のHP。

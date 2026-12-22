@@ -7,11 +7,11 @@ func run(scene: Node) -> void:
 	scene._show_tree_screen()
 	await scene.get_tree().process_frame
 	if OS.get_environment("WEAPON") == "1":
-		scene._weapon_skill_labels[0].mouse_entered.emit()
+		scene._skill_bar.slot_hovered.emit(0)
 	else:
 		var skill := OS.get_environment("SKILL") if OS.has_environment("SKILL") else "slam"
 		scene._skills[0] = skill
 		scene._refresh_skills()
-		scene._skill_buttons[0].mouse_entered.emit()
+		scene._skill_bar.slot_hovered.emit(scene._weapon_count())
 	await scene.get_tree().process_frame
 	print("[scenario] %s" % scene._tooltip.text)

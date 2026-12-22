@@ -1,0 +1,66 @@
+extends GutTest
+## 画面の下の中央に出すスキルバー（Soulstone Survivors に倣う）。武器の初期スキル、少し空けてスキル列の枠をアイコンで並べる。
+## 戦闘中は上に HP、下に EXP のバーも出す。
+
+var bar: SkillBar
+
+
+func before_each():
+	bar = autofree(SkillBar.new())
+	bar.size = Vector2(600, 140)
+
+
+func _entries() -> Array:
+	return [
+		{"skill": "shot", "weapon": true, "charge": 0.5, "active": true},
+		{"skill": "slam", "weapon": false, "charge": 0.0, "active": true},
+		{"skill": "", "weapon": false, "charge": 0.0, "active": false},
+	]
+
+
+func test_枠は正方形で横に並び武器のスキルとスキル列の間は広く空く():
+	bar.entries = _entries()
+	var rects := bar.slot_rects()
+
+	assert_eq(rects.size(), 3)
+	for rect: Rect2 in rects:
+		assert_eq(rect.size, Vector2.ONE * SkillBar.SLOT)
+	assert_almost_eq(rects[2].position.x - rects[1].end.x, SkillBar.GAP, 0.01)
+	assert_gt(rects[1].position.x - rects[0].end.x, SkillBar.GAP, "武器とスキル列の間")
+	assert_almost_eq((rects[0].position.x + rects[2].end.x) / 2.0, bar.size.x / 2.0, 0.5, "中央にそろえる")
+
+
+func test_位置から枠を引ける():
+	bar.entries = _entries()
+	var rects := bar.slot_rects()
+
+	assert_eq(bar.slot_at(rects[1].get_center()), 1)
+	assert_eq(bar.slot_at(Vector2(-10, -10)), -1)
+
+
+func test_すべてのスキルにアイコンがある():
+	for skill in Skills.DEFS.keys() + Skills.WEAPON_SKILLS.keys():
+		assert_not_null(SkillBar.icon(skill), skill)
+
+
+func test_バーを出すときは枠の上にHPと下にEXPを置き枠より広い():
+	bar.entries = _entries()
+	bar.show_bars = true
+	var slots := bar.slot_rects()
+	var hp := bar.hp_rect()
+	var exp := bar.exp_rect()
+
+	assert_lt(hp.end.y, slots[0].position.y)
+	assert_gt(exp.position.y, slots[0].end.y)
+	assert_gte(hp.size.x, slots[-1].end.x - slots[0].position.x)
+	assert_true(Rect2(Vector2.ZERO, bar.size).encloses(hp))
+	assert_true(Rect2(Vector2.ZERO, bar.size).encloses(exp))
+
+
+func test_最小の大きさは中身が収まる大きさ():
+	bar.entries = _entries()
+	bar.show_bars = true
+
+	var minimum := bar.get_minimum_size()
+	assert_gte(minimum.x, bar.hp_rect().size.x)
+	assert_gte(minimum.y, bar.exp_rect().end.y - bar.hp_rect().position.y)

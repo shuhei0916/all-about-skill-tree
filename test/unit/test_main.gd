@@ -350,7 +350,7 @@ func test_アクティブスキルのノードを取得するとスキル列の�
 	var skill := _unlock_skill()
 
 	assert_eq(main._skills, [skill, "", ""])
-	assert_string_contains(main._skill_buttons[0].text, Skills.label(skill))
+	assert_eq(main._skill_bar.entries[_slot(0)]["skill"], skill)
 	main._start_stage()
 	assert_eq(main._stage_view.stage.skills, [skill] as Array[String])
 	main._show_tree_screen()
@@ -362,17 +362,17 @@ func test_スキル列の枠をクリックすると取得したスキルと空�
 	var second := _unlock_skill(1)
 	assert_eq(main._skills, [first, second, ""])
 
-	main._skill_buttons[2].pressed.emit()
+	main._skill_bar.slot_pressed.emit(_slot(2))
 	assert_true([first, second].has(main._skills[2]), "取得したスキルだけが入る")
 	for i in 3:
-		main._skill_buttons[2].pressed.emit()
+		main._skill_bar.slot_pressed.emit(_slot(2))
 	assert_true(main._skills[2] in ["", first, second])
 
 
 func test_スキル列は保存して続きから元どおりになる():
 	main._reset()
 	_unlock_skill()
-	main._skill_buttons[1].pressed.emit()
+	main._skill_bar.slot_pressed.emit(_slot(1))
 	var skills: Array[String] = main._skills.duplicate()
 
 	var again := _launch()
@@ -385,29 +385,40 @@ func test_スキル列の先頭に装備している武器の初期スキルを�
 	main._reset()
 	var weapons: Array = main._equipment.weapons()
 
-	assert_eq(main._weapon_skill_labels.size(), weapons.size())
+	assert_eq(main._skill_bar.entries.size(), weapons.size() + Skills.SLOT_COUNT)
 	for i in weapons.size():
-		assert_eq(main._weapon_skill_labels[i].text, Skills.label(weapons[i].get("skill", "shot")))
+		assert_eq(main._skill_bar.entries[i]["skill"], weapons[i].get("skill", "shot"))
+		assert_true(main._skill_bar.entries[i]["weapon"])
+	main._skill_bar.slot_pressed.emit(0)
+	assert_eq(main._skills, ["", "", ""], "武器のスキルの枠は押しても替わらない")
 
 
 func test_スキル列の枠と武器の初期スキルにカーソルを合わせるとスキルの説明が出る():
 	main._reset()
 	var skill := _unlock_skill()
 
-	main._skill_buttons[0].mouse_entered.emit()
+	main._skill_bar.slot_hovered.emit(_slot(0))
 	assert_true(main._tooltip.visible)
 	assert_string_contains(main._tooltip.text, Skills.label(skill))
 	assert_string_contains(main._tooltip.text, "のダメージ")
-	main._skill_buttons[0].mouse_exited.emit()
+	main._skill_bar.slot_hovered.emit(-1)
 	assert_false(main._tooltip.visible)
 
-	main._weapon_skill_labels[0].mouse_entered.emit()
+	main._skill_bar.slot_hovered.emit(0)
 	assert_string_contains(main._tooltip.text, Skills.label(main._equipment.weapons()[0].get("skill", "shot")))
-	main._weapon_skill_labels[0].mouse_exited.emit()
+	main._skill_bar.slot_hovered.emit(_slot(2))
+	assert_false(main._tooltip.visible, "空き枠では出さない")
 
 
-func test_スキル列の枠は中央の列に収まる():
-	for button: Button in main._skill_buttons:
-		var rect := button.get_global_rect()
-		assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(rect), str(rect))
-		assert_lte(main._view.get_global_rect().end.y, rect.position.y)
+func test_スキルバーは画面の下の中央に収まる():
+	var rect: Rect2 = main._skill_bar.get_global_rect()
+	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(rect), str(rect))
+	assert_lte(main._view.get_global_rect().end.y, rect.position.y + 1.0)
+	var slots: Array[Rect2] = main._skill_bar.slot_rects()
+	var middle: float = rect.position.x + (slots[0].position.x + slots[-1].end.x) / 2.0
+	assert_almost_eq(middle, main._view.get_global_rect().get_center().x, 2.0, "ツリーの下の中央")
+
+
+## スキル列の index 番目の枠の、スキルバーでの番号（先頭は武器の初期スキル）
+func _slot(index: int) -> int:
+	return main._equipment.weapons().size() + index

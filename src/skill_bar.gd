@@ -1,0 +1,178 @@
+class_name SkillBar
+extends Control
+## 画面の下の中央に出すスキルバー（Soulstone Survivors に倣う）。
+## 武器の初期スキル、少し空けてスキル列の枠をアイコンで並べる。戦闘中は上に HP、下に EXP のバーも出す（show_bars）。
+## 枠をクリックすると slot_pressed、カーソルを合わせると slot_hovered（外れたら -1）を出す。
+
+signal slot_pressed(index: int)
+signal slot_hovered(index: int)
+
+## 枠の1辺、枠どうしの隙間、武器のスキルとスキル列の間の隙間
+const SLOT := 56.0
+const GAP := 8.0
+const GROUP_GAP := 26.0
+## HP・EXP のバーの最小の幅と高さ、枠との隙間
+const BAR_MIN_WIDTH := 420.0
+const HP_HEIGHT := 22.0
+const EXP_HEIGHT := 12.0
+const BAR_GAP := 8.0
+const COLOR_SLOT := Color(0.06, 0.06, 0.08, 0.85)
+const COLOR_EMPTY_FRAME := Color(1, 1, 1, 0.18)
+const COLOR_OUTLINE := Color(0, 0, 0, 0.85)
+const COLOR_HP := Color("d83a3a")
+const COLOR_EXP := Color("4cc94c")
+const COLOR_BAR_BACK := Color(0.12, 0.12, 0.14, 0.9)
+## スキルごとの枠の色
+const COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb"),
+	"shot": Color("9fd3ff"), "strike": Color("d9dce6")}
+
+## 並べる枠。{skill（"" は空き枠）, weapon（武器の初期スキルか）, charge（次に撃つまでの溜まり具合 0〜1）, active（溜めている最中か）}
+var entries: Array = []:
+	set(value):
+		entries = value
+		update_minimum_size()
+		queue_redraw()
+var show_bars := false:
+	set(value):
+		show_bars = value
+		update_minimum_size()
+		queue_redraw()
+var hp := 0.0
+var max_hp := 1.0
+## 被弾した直後に HP のバーを白く光らせる
+var hp_flash := false
+var level := 1
+var exp_ratio := 0.0
+
+var _hovered := -1
+static var _icons := {}
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+## skill のアイコン。
+static func icon(skill: String) -> Texture2D:
+	if not _icons.has(skill):
+		_icons[skill] = load("res://assets/icons/skills/%s.svg" % skill)
+	return _icons[skill]
+
+
+func _row_width() -> float:
+	var width := 0.0
+	for i in entries.size():
+		width += SLOT
+		if i > 0:
+			width += GROUP_GAP if entries[i - 1]["weapon"] and not entries[i]["weapon"] else GAP
+	return width
+
+
+func _bar_width() -> float:
+	return maxf(_row_width(), BAR_MIN_WIDTH)
+
+
+func _top() -> float:
+	return HP_HEIGHT + BAR_GAP if show_bars else 0.0
+
+
+func _get_minimum_size() -> Vector2:
+	var height := SLOT + (HP_HEIGHT + EXP_HEIGHT + BAR_GAP * 2 if show_bars else 0.0)
+	return Vector2(_bar_width() if show_bars else _row_width(), height)
+
+
+## 枠の位置（このコントロールの座標）。横は中央にそろえる。
+func slot_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	var x := (size.x - _row_width()) / 2.0
+	for i in entries.size():
+		if i > 0:
+			x += GROUP_GAP if entries[i - 1]["weapon"] and not entries[i]["weapon"] else GAP
+		rects.append(Rect2(Vector2(x, _top()), Vector2.ONE * SLOT))
+		x += SLOT
+	return rects
+
+
+func hp_rect() -> Rect2:
+	return Rect2(Vector2((size.x - _bar_width()) / 2.0, 0.0), Vector2(_bar_width(), HP_HEIGHT))
+
+
+func exp_rect() -> Rect2:
+	return Rect2(Vector2((size.x - _bar_width()) / 2.0, _top() + SLOT + BAR_GAP), Vector2(_bar_width(), EXP_HEIGHT))
+
+
+## position にある枠の番号。なければ -1。
+func slot_at(position: Vector2) -> int:
+	var rects := slot_rects()
+	for i in rects.size():
+		if rects[i].has_point(position):
+			return i
+	return -1
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_set_hovered(slot_at(event.position))
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var index := slot_at(event.position)
+		if index >= 0:
+			slot_pressed.emit(index)
+			accept_event()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT:
+		_set_hovered(-1)
+
+
+func _set_hovered(index: int) -> void:
+	if index == _hovered:
+		return
+	_hovered = index
+	queue_redraw()
+	slot_hovered.emit(index)
+
+
+func _draw() -> void:
+	var rects := slot_rects()
+	for i in rects.size():
+		_draw_slot(rects[i], entries[i], i == _hovered)
+	if show_bars:
+		_draw_bar(hp_rect(), hp / maxf(max_hp, 1.0), Color.WHITE if hp_flash else COLOR_HP,
+			"%d / %d" % [ceili(hp), roundi(max_hp)], HORIZONTAL_ALIGNMENT_CENTER, 15)
+		_draw_bar(exp_rect(), exp_ratio, COLOR_EXP, "", HORIZONTAL_ALIGNMENT_LEFT, 0)
+		var font := ThemeDB.fallback_font
+		var pos := exp_rect().position + Vector2(-46, EXP_HEIGHT - 1)
+		draw_string_outline(font, pos, "LV.%d" % level, HORIZONTAL_ALIGNMENT_RIGHT, 40, 15, 4, COLOR_OUTLINE)
+		draw_string(font, pos, "LV.%d" % level, HORIZONTAL_ALIGNMENT_RIGHT, 40, 15, Color.WHITE)
+
+
+func _draw_slot(rect: Rect2, entry: Dictionary, hovered: bool) -> void:
+	draw_rect(rect, COLOR_SLOT)
+	var skill: String = entry["skill"]
+	if skill == "":
+		draw_rect(rect, COLOR_EMPTY_FRAME.lightened(0.3) if hovered else COLOR_EMPTY_FRAME, false, 2.0)
+		return
+	var color: Color = COLORS.get(skill, Color.WHITE)
+	draw_texture_rect(icon(skill), rect.grow(-6.0), false)
+	if entry["active"]:
+		# 溜まっていない分を上から暗く覆う（クールダウンの表示）
+		var cover := rect.size.y * (1.0 - clampf(entry["charge"], 0.0, 1.0))
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x, cover)), Color(0, 0, 0, 0.55))
+	else:
+		draw_rect(rect, Color(0, 0, 0, 0.45))
+	var frame := color if entry["active"] or hovered else Color(color, 0.4)
+	draw_rect(rect, COLOR_OUTLINE, false, 4.0)
+	draw_rect(rect.grow(-1.0), frame, false, 2.5 if entry["active"] else 1.5)
+
+
+func _draw_bar(rect: Rect2, ratio: float, color: Color, text: String, align: HorizontalAlignment, font_size: int) -> void:
+	draw_rect(rect.grow(2.0), COLOR_OUTLINE)
+	draw_rect(rect, COLOR_BAR_BACK)
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(ratio, 0.0, 1.0), rect.size.y)), color)
+	if text == "":
+		return
+	var font := ThemeDB.fallback_font
+	var pos := rect.position + Vector2(8, rect.size.y / 2.0 + font_size * 0.36)
+	draw_string_outline(font, pos, text, align, rect.size.x - 16, font_size, 4, COLOR_OUTLINE)
+	draw_string(font, pos, text, align, rect.size.x - 16, font_size, Color.WHITE)

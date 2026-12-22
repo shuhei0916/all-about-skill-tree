@@ -139,21 +139,31 @@ func test_デバッグ表示の文章に敵の総HPとプレイヤーのDPMを�
 	assert_string_contains(text, "DPM %d" % roundi(stage.dpm()))
 
 
-func test_武器の初期スキルとスキル列を画面の下の中央に並べる():
+func test_画面の下の中央に武器の初期スキルとスキル列とHPとEXPのバーを出す():
 	view.size = Vector2(1152, 648)
-	stage.skills.assign(["slam", "shatter", "brand"])
+	stage.skills.assign(["slam", "shatter"])
+	_advance(0.1)
 
-	var rects := view.skill_strip_rects()
+	var bar := view.skill_bar
+	assert_eq(bar.entries.map(func(e): return e["skill"]), [stage.weapons[0].get("skill", "shot"), "slam", "shatter"])
+	assert_true(bar.show_bars)
+	var rect := Rect2(bar.position, bar.size)
+	assert_true(Rect2(Vector2.ZERO, view.size).encloses(rect), str(rect))
+	assert_gt(rect.position.y, view.size.y * 0.6, "画面の下")
+	assert_almost_eq(rect.get_center().x, view.size.x / 2.0, 1.0, "中央")
 
-	assert_eq(rects.size(), stage.weapons.size() + 3, "武器の初期スキルが先頭に並ぶ")
-	for rect: Rect2 in rects:
-		assert_true(Rect2(Vector2.ZERO, view.size).encloses(rect), str(rect))
-		assert_gt(rect.position.y, view.size.y * 0.8, "画面の下")
-	assert_almost_eq((rects[0].position.x + rects[-1].end.x) / 2.0, view.size.x / 2.0, 1.0, "中央")
 
+func test_スキルバーは撃つ順番と溜まり具合を持つ():
+	view.size = Vector2(1152, 648)
+	stage.skills.assign(["slam", "shatter"])
+	_advance(0.1)
 
-func test_スキル列がなくても武器の初期スキルは出す():
-	assert_eq(view.skill_strip_rects().size(), stage.weapons.size())
+	var entries := view.skill_bar.entries
+	assert_true(entries[1]["active"], "次に撃つスキル")
+	assert_false(entries[2]["active"])
+	assert_almost_eq(entries[1]["charge"], stage.skill_charge(), 0.001)
+	assert_almost_eq(entries[0]["charge"], stage.weapon_charge(0), 0.001)
+	assert_almost_eq(view.skill_bar.hp, stage.player_hp, 0.001)
 
 
 func test_武器の絵は狙う向きに回り撃った直後は手前に引く():

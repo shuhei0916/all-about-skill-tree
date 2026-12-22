@@ -43,10 +43,8 @@ var _shop_view: ShopView
 ## スキル列（試作）: 並べたスキルと、その枠のボタン
 ## スキル列。ツリーでスキルのノードを取ると空いた枠に入る。空いた枠は ""
 var _skills: Array[String] = _empty_skills()
-var _skill_buttons: Array[Button] = []
-## スキル列の先頭に出す、装備している武器の初期スキル（武器ごとに1つ。クリックでは替わらない）
-var _weapon_skill_labels: Array[Label] = []
-var _weapon_skill_box: HBoxContainer
+## ツリーの下の中央のスキルバー。先頭に装備している武器の初期スキル（押しても替わらない）、続けてスキル列の枠
+var _skill_bar: SkillBar
 var _reroll_button: Button
 var _stat_panel: StatPanel
 ## 見出しの下に出す一言（結果の詳細や、保存・読み込みの結果）
@@ -161,7 +159,7 @@ func _build_ui() -> void:
 	_view.gui_input.connect(_on_view_gui_input.bind(_view))
 	_view.mouse_exited.connect(func(): _hide_tooltip())
 	center.add_child(_view)
-	center.add_child(_make_skill_row())
+	center.add_child(_make_skill_bar())
 	center.add_child(_make_shop_row())
 
 	var hint := _make_label("緑のノードをクリックで取得　ホイールで拡縮　ドラッグで移動　Esc でメニュー")
@@ -259,34 +257,35 @@ func _make_status_column() -> Control:
 	return column
 
 
-## ツリーの下のスキル列: 左から順に撃つスキルの枠。クリックでスキルが替わる。
-func _make_skill_row() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var title := _make_label("スキル列")
-	title.add_theme_font_size_override("font_size", 16)
-	row.add_child(title)
-	_weapon_skill_box = HBoxContainer.new()
-	_weapon_skill_box.add_theme_constant_override("separation", 6)
-	row.add_child(_weapon_skill_box)
-	var bar := _make_label("|")
-	bar.add_theme_color_override("font_color", Color("8a8fa0"))
-	row.add_child(bar)
-	for i in Skills.SLOT_COUNT:
-		if i > 0:
-			var arrow := _make_label("→")
-			arrow.add_theme_color_override("font_color", Color("8a8fa0"))
-			row.add_child(arrow)
-		var button := _make_button("", _cycle_skill.bind(i))
-		button.mouse_entered.connect(func():
-			if _skills[i] != "":
-				_show_skill_tooltip(_skills[i], _first_weapon(), button))
-		button.mouse_exited.connect(_hide_tooltip)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 15)
-		row.add_child(button)
-		_skill_buttons.append(button)
-	return row
+## ツリーの下のスキルバー。スキル列の枠をクリックするとスキルが替わり、カーソルを合わせると説明が出る。
+func _make_skill_bar() -> Control:
+	_skill_bar = SkillBar.new()
+	_skill_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_skill_bar.slot_pressed.connect(_on_skill_slot_pressed)
+	_skill_bar.slot_hovered.connect(_on_skill_slot_hovered)
+	return _skill_bar
+
+
+func _weapon_count() -> int:
+	return _equipment.weapons().size()
+
+
+func _on_skill_slot_pressed(index: int) -> void:
+	if index >= _weapon_count():
+		_cycle_skill(index - _weapon_count())
+
+
+func _on_skill_slot_hovered(index: int) -> void:
+	if index < 0:
+		_hide_tooltip()
+		return
+	var entry: Dictionary = _skill_bar.entries[index]
+	if entry["skill"] == "":
+		_hide_tooltip()
+		return
+	var weapon: Dictionary = _equipment.weapons()[index] if entry["weapon"] else _first_weapon()
+	var rect := _skill_bar.slot_rects()[index]
+	_show_skill_tooltip(entry["skill"], weapon, Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
 
 
 static func _empty_skills() -> Array[String]:
@@ -321,20 +320,12 @@ func _slot_new_skills() -> void:
 
 
 func _refresh_skills() -> void:
-	for label in _weapon_skill_labels:
-		label.queue_free()
-	_weapon_skill_labels.clear()
+	var entries := []
 	for weapon in _equipment.weapons():
-		var skill: String = weapon.get("skill", "shot")
-		var label := _make_label(Skills.label(skill))
-		label.add_theme_font_size_override("font_size", 15)
-		label.mouse_filter = Control.MOUSE_FILTER_STOP
-		label.mouse_entered.connect(_show_skill_tooltip.bind(skill, weapon, label))
-		label.mouse_exited.connect(_hide_tooltip)
-		_weapon_skill_box.add_child(label)
-		_weapon_skill_labels.append(label)
-	for i in _skill_buttons.size():
-		_skill_buttons[i].text = Skills.label(_skills[i])
+		entries.append({"skill": weapon.get("skill", "shot"), "weapon": true, "charge": 1.0, "active": true})
+	for skill in _skills:
+		entries.append({"skill": skill, "weapon": false, "charge": 1.0, "active": true})
+	_skill_bar.entries = entries
 
 
 ## ツリーの下の店: 棚とリロールのボタン。
@@ -656,12 +647,11 @@ func _on_item_hovered(item: Item) -> void:
 	_update_compare()
 
 
-## スキル列の枠や武器の初期スキルにカーソルを合わせたときに、skill の説明を control の上に出す。
+## スキルバーの枠にカーソルを合わせたときに、skill の説明を枠（rect、画面の座標）の上に出す。
 ## ダメージは weapon と、ツリー・装備の効果で計算する。
-func _show_skill_tooltip(skill: String, weapon: Dictionary, control: Control) -> void:
+func _show_skill_tooltip(skill: String, weapon: Dictionary, rect: Rect2) -> void:
 	_tooltip.show_skill(skill, _allocation.all_effects(), weapon)
 	var tooltip_size := _tooltip.get_combined_minimum_size()
-	var rect := control.get_global_rect()
 	var bounds := get_viewport_rect()
 	_tooltip.position = Vector2(rect.position.x, rect.position.y - tooltip_size.y - 6.0) \
 		.clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
