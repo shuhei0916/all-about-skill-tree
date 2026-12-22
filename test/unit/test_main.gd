@@ -392,7 +392,8 @@ func test_スキル列の枠と武器の初期スキルにカーソルを合わ�
 
 	main._skill_buttons[0].mouse_entered.emit()
 	assert_true(main._tooltip.visible)
-	assert_string_contains(main._tooltip.text, Skills.DEFS[skill]["flavor"])
+	assert_string_contains(main._tooltip.text, Skills.label(skill))
+	assert_string_contains(main._tooltip.text, "のダメージ")
 	main._skill_buttons[0].mouse_exited.emit()
 	assert_false(main._tooltip.visible)
 

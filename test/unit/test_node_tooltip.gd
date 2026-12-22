@@ -344,48 +344,44 @@ func test_何も上乗せしていないステータスの説明は空行で終�
 	assert_false(tooltip.text.ends_with("\n"), tooltip.text)
 
 
-# --- スキルの説明（TFT に倣い、計算した値と効いているステータスのアイコンを出す） ---
+# --- スキルの説明（計算した値の後ろの括弧に、倍率と効いているステータスのアイコンを出す。Brotato・TFT に倣う） ---
 
 const SKILL_WEAPON := {"damage": 10.0, "interval": 1.0}
 
 
-func test_スキルの説明は名前とフレーバーテキストと計算したダメージを出す():
+func test_スキルの説明は名前と計算したダメージと括弧の中に倍率を出す():
 	tooltip.show_skill("slam", [], SKILL_WEAPON)
 
 	assert_true(tooltip.visible)
 	assert_string_contains(tooltip.text, Skills.label("slam"))
-	assert_string_contains(tooltip.text, Skills.DEFS["slam"]["flavor"])
-	assert_string_contains(tooltip.text, "周りの敵すべてに 12", "武器のダメージ10 × 120%")
-	assert_string_contains(tooltip.bbcode, Stats.icon_path("attack"), "ダメージには攻撃力のアイコンを付ける")
+	assert_string_contains(tooltip.text, "周りの敵すべてに 12（120%", "武器のダメージ10 × 120%")
+	assert_string_contains(tooltip.bbcode, Stats.icon_path("attack"), "倍率には攻撃力のアイコンを付ける")
+	assert_eq(tooltip.text.split("\n").size(), 3, "名前・種類・説明の3行だけ")
 
 
-func test_スキルのダメージには攻撃力とスキルの強化が効き式も出す():
+func test_スキルのダメージには攻撃力とスキルの強化が効く():
 	var effects := [{"type": "flat", "stat": "attack", "value": 50},
 		{"type": "skill_mod", "skill": "slam", "mod": "percent", "value": 30}]
 
 	tooltip.show_skill("slam", effects, SKILL_WEAPON)
 
 	# 10 × 150% × 攻撃力150% = 22.5
-	assert_string_contains(tooltip.text, "周りの敵すべてに 22.5")
-	assert_string_contains(tooltip.text, "武器のダメージ 10 × 150% × 攻撃力 150%")
+	assert_string_contains(tooltip.text, "周りの敵すべてに 22.5（150%")
 
 
 func test_数を強化するスキルは強化した数を出す():
 	tooltip.show_skill("sweep", [{"type": "skill_mod", "skill": "sweep", "mod": "count", "value": 1}], SKILL_WEAPON)
 
 	assert_string_contains(tooltip.text, "近い敵%d体" % (Skills.SWEEP_COUNT + 1))
-	assert_string_contains(tooltip.text, "烙印の敵には 30", "10 × 100% × 3倍")
+	assert_string_contains(tooltip.text, "烙印の敵には 30（300%", "10 × 100% × 3倍")
 
 
 func test_武器の初期スキルの説明はその武器のダメージで計算する():
 	tooltip.show_skill("strike", [], {"damage": 14.0, "interval": 1.0, "skill": "strike"})
 
-	assert_string_contains(tooltip.text, Skills.WEAPON_SKILLS["strike"]["flavor"])
-	assert_string_contains(tooltip.text, "突き、14")
+	assert_string_contains(tooltip.text, "14（100%")
 
 
-func test_すべてのスキルにフレーバーテキストと説明の型がある():
+func test_すべてのスキルに説明の型がある():
 	for skill in Skills.DEFS.keys() + Skills.WEAPON_SKILLS.keys():
-		var def := Skills.definition(skill)
-		assert_ne(def.get("flavor", ""), "", skill)
-		assert_string_contains(def.get("detail", ""), "{damage}", skill)
+		assert_string_contains(Skills.definition(skill).get("detail", ""), "{damage}", skill)

@@ -145,8 +145,8 @@ func show_stat(stat: String, allocation: SkillAllocation) -> void:
 	_show_body(lines)
 
 
-## skill の説明を表示する。TFT に倣い、ダメージは effects（ツリーと装備の効果）と weapon で計算した値にし、
-## 効いているステータスのアイコンを後ろに付ける。下に式を出す。
+## skill の説明を表示する。ダメージは effects（ツリーと装備の効果）と weapon で計算した値にし、
+## 後ろの括弧に武器のダメージに掛ける倍率と、効いているステータスのアイコンを出す（Brotato・TFT に倣う）。
 func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	_style.border_color = BORDER_COLOR
 	picture.hide()
@@ -156,16 +156,14 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	var stats := Stats.calculate(effects, {}, weapon)
 	var base := Stats.weapon_damage(stats, weapon)
 	var values := Skills.skill_values(skill, effects)
-	var icons := "（%s）" % "".join(SKILL_DAMAGE_STATS.map(func(stat: String): return _icon(stat).strip_edges()))
+	var icons := "".join(SKILL_DAMAGE_STATS.map(func(stat: String): return _icon(stat).strip_edges()))
 	var detail: String = def["detail"]
 	for key in values:
 		var value: float = values[key]
-		var shown := str(value) if key == "count" else "%s%s" % [_paint(_format(base * value / 100.0), COLOR_GOOD), icons]
-		detail = detail.replace("{%s}" % key, shown if key != "count" else str(int(value)))
-	var lines: Array[String] = [_paint(def["flavor"], COLOR_NOTE), detail]
-	lines.append(_paint("武器のダメージ %s × %s%% × 攻撃力 %s%%" % [_format(float(weapon.get("damage", Stats.BASE_DAMAGE))),
-		_format(values["damage"]), _format(stats["attack"])], COLOR_NOTE))
-	_show_body(lines)
+		var shown := str(int(value)) if key == "count" \
+			else "%s（%s%%%s）" % [_paint(_format(base * value / 100.0), COLOR_GOOD), _format(value), icons]
+		detail = detail.replace("{%s}" % key, shown)
+	_show_body([detail])
 
 
 ## 小数第1位までの数。整数なら小数点を付けない
