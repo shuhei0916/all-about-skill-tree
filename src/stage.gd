@@ -143,6 +143,8 @@ var _gauges: Array[float] = []
 ## 武器ごとの向き（狙った敵の方向）と、最後に撃った時刻（撃っていなければ負）。表示用
 var weapon_aims: Array[Vector2] = []
 var weapon_fired_at: Array[float] = []
+## ストライクで最後に打った敵までの距離（武器を突き出す長さ）。表示用
+var weapon_reach: Array[float] = []
 ## スキル列の、次に撃つスキルの位置と攻撃ゲージ
 var skill_index := 0
 var _skill_gauge := 0.0
@@ -172,6 +174,7 @@ func _init(player_effects: Array, seed: int, p_number := 1, p_level: PlayerLevel
 	for i in weapons.size():
 		weapon_aims.append(Vector2.RIGHT)
 		weapon_fired_at.append(-1.0)
+		weapon_reach.append(0.0)
 	_level = p_level if p_level != null else PlayerLevel.new()
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_effects = player_effects
@@ -351,24 +354,24 @@ func _cast(skill: String) -> void:
 		"slam":
 			for enemy in _enemies_within(player_position, Skills.SLAM_RADIUS):
 				_apply_status(enemy, "break", 0.0)
-				_skill_hit(enemy, Skills.SLAM_DAMAGE)
+				_skill_hit(enemy, Skills.SLAM_PERCENT)
 		"brand":
 			for enemy in _nearest_enemies(Skills.BRAND_RANGE, Skills.BRAND_COUNT):
 				cast["targets"].append(enemy.position)
 				_apply_status(enemy, "brand", 0.0)
-				_skill_hit(enemy, Skills.BRAND_DAMAGE)
+				_skill_hit(enemy, Skills.BRAND_PERCENT)
 		"shatter":
 			var target := _nearest_enemy_within(Skills.SHATTER_RANGE)
 			cast["targets"].append(target.position)
 			var broken := target.statuses.has("break")
 			target.statuses.erase("break")
 			var center := target.position
-			_skill_hit(target, Skills.SHATTER_DAMAGE)
+			_skill_hit(target, Skills.SHATTER_PERCENT)
 			if broken:
 				_events.append("combo")
 				cast["bursts"].append(center)
 				for enemy in _enemies_within(center, Skills.SHATTER_BURST_RADIUS):
-					_skill_hit(enemy, Skills.SHATTER_BURST_DAMAGE)
+					_skill_hit(enemy, Skills.SHATTER_BURST_PERCENT)
 		"sweep":
 			for enemy in _nearest_enemies(Skills.SWEEP_RANGE, Skills.SWEEP_COUNT):
 				cast["targets"].append(enemy.position)
@@ -377,7 +380,7 @@ func _cast(skill: String) -> void:
 				enemy.statuses.erase("brand")
 				if branded:
 					cast["combo"] = true
-				_skill_hit(enemy, Skills.SWEEP_DAMAGE * multiplier)
+				_skill_hit(enemy, Skills.SWEEP_PERCENT * multiplier)
 			if cast.get("combo", false):
 				_events.append("combo")
 
@@ -387,16 +390,9 @@ func skill_charge() -> float:
 	return clampf(_skill_gauge / ACTION_GAUGE, 0.0, 1.0)
 
 
-## スキルのダメージを与える。攻撃力と敵の防御力が掛かる。クリティカルや命中時の効果はない（試作）。
-func _skill_hit(enemy: StageEnemy, base_damage: float) -> void:
-	if not enemies.has(enemy):
-		return
-	var dealt := _damage(Stats.weapon_damage(_stats(enemy), {"damage": base_damage}), enemy.defense)
-	enemy.hp -= dealt
-	enemy.hit_at = time
-	_hits.append({"position": enemy.position, "damage": dealt, "crit": false})
-	if enemy.hp <= 0.0:
-		_defeat(enemy)
+## スキル列のスキルの攻撃を当てる。1つ目の武器のダメージの percent% で、プレイヤーから離れる向きに押す。
+func _skill_hit(enemy: StageEnemy, percent: float) -> void:
+	_strike(enemy, weapons[0], percent, player_position.direction_to(enemy.position))
 
 
 ## center から radius 以内（敵の縁まで）の敵。
@@ -421,14 +417,21 @@ func weapon_position(index: int) -> Vector2:
 	return player_position + Vector2.LEFT.rotated(TAU * index / weapons.size()) * WEAPON_DISTANCE
 
 
-## index 番目の武器で、target を中心に、投射物の数だけ扇状に弾を撃つ。
+## index 番目の武器の初期スキルで target を攻撃する。射撃なら投射物の数だけ扇状に弾を撃ち、ストライクならすぐに打つ。
 func _fire(index: int, target: Vector2) -> void:
-	_events.append("shoot")
 	var stats := _stats(null, weapons[index])
 	var muzzle := weapon_position(index)
 	var direction := muzzle.direction_to(target)
 	weapon_aims[index] = direction
 	weapon_fired_at[index] = time
+	if weapons[index].get("skill", "shot") == "strike":
+		_events.append("strike")
+		var enemy := _nearest_enemy_within(stats["range"])
+		if enemy != null:
+			weapon_reach[index] = muzzle.distance_to(enemy.position)
+			_strike(enemy, weapons[index], 100.0, direction)
+		return
+	_events.append("shoot")
 	var count := int(stats["projectile_count"])
 	for i in count:
 		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
@@ -481,10 +484,19 @@ func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEne
 	return first
 
 
-## 弾が当たった敵にダメージと on_hit を与え、弾の向きに押す。条件付き効果はその敵の状態で判定する。
+## 弾が当たった敵に、弾を撃った武器の攻撃を当てる。
 func _hit(enemy: StageEnemy, projectile: StageProjectile) -> void:
-	var stats := _stats(enemy, projectile.weapon)
-	var damage := Stats.weapon_damage(stats, projectile.weapon)
+	_strike(enemy, projectile.weapon, 100.0, projectile.velocity.normalized())
+
+
+## 武器 weapon のダメージの percent% の攻撃を enemy に当てる。武器の攻撃もスキルもここを通る。
+## 攻撃力・クリティカル・ライフスティール・命中時の効果が掛かり、direction の向きに押す。条件付き効果はその敵の状態で判定する。
+func _strike(enemy: StageEnemy, weapon: Dictionary, percent: float, direction: Vector2) -> void:
+	if not enemies.has(enemy):
+		return
+	var stats := _stats(enemy, weapon)
+	var base_damage := Stats.weapon_damage(stats, weapon) * percent / 100.0
+	var damage := base_damage
 	var crit: bool = _rng.randf() * 100.0 < stats["crit_chance"]
 	if crit:
 		damage *= stats["crit_damage"] / 100.0
@@ -496,11 +508,11 @@ func _hit(enemy: StageEnemy, projectile: StageProjectile) -> void:
 	enemy.hit_at = time
 	_hits.append({"position": enemy.position, "damage": dealt, "crit": crit})
 	var pushed: float = stats["knockback"] * KNOCKBACK_DISTANCE * (1.0 - enemy.knockback_resistance)
-	enemy.push = (enemy.push + projectile.velocity.normalized() * pushed).limit_length(KNOCKBACK_LIMIT)
+	enemy.push = (enemy.push + direction * pushed).limit_length(KNOCKBACK_LIMIT)
 	_events.append("crit" if crit else "hit")
 	for on_hit in _on_hits:
 		if _rng.randf() * 100.0 < on_hit["chance"]:
-			_apply_status(enemy, on_hit["apply"], Stats.weapon_damage(stats, projectile.weapon))
+			_apply_status(enemy, on_hit["apply"], base_damage)
 	if enemy.hp <= 0.0:
 		_defeat(enemy)
 	if crit:

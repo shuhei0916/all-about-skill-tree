@@ -173,3 +173,11 @@ func test_アイテムにステータスに応じて別のステータスが伸�
 	for base in ItemGenerator.BASES:
 		for effect in base.get("effects", []):
 			assert_ne(effect["type"], "per", base["name"])
+
+
+func test_武器はそれぞれ初期スキルを持つ():
+	for base in ItemGenerator.BASES.filter(func(b): return b["slot"] == "weapon"):
+		var skill: String = ItemGenerator.create(base["id"], ItemGenerator.rarities_of(base)[0]).weapon.get("skill", "")
+		assert_true(Skills.WEAPON_SKILLS.has(skill), "%s: %s" % [base["id"], skill])
+	assert_eq(ItemGenerator.create("short_bow", "common").weapon["skill"], "shot")
+	assert_eq(ItemGenerator.create("mist_dagger", "common").weapon["skill"], "strike")

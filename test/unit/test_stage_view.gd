@@ -200,3 +200,21 @@ func test_プレイヤーがダメージを受けると赤い数字が出る():
 
 	assert_eq(view.hurt_numbers().size(), 1)
 	assert_eq(view.hurt_numbers()[0]["text"], "-3")
+
+
+func test_ストライクの武器は打った敵まで突き出してから戻る():
+	var dagger := ItemGenerator.create("mist_dagger", "common").weapon
+	var armed := Stage.new([], 1, 1, null, [dagger])
+	armed.spawning = false
+	view.start(armed)
+	var rest: Vector2 = view.weapon_transform(0).origin
+	armed.weapon_fired_at[0] = armed.time
+	armed.weapon_reach[0] = 100.0
+
+	armed.time += StageView.THRUST_TIME / 2.0
+	var out: Vector2 = view.weapon_transform(0).origin
+	armed.time += StageView.THRUST_TIME
+	var back: Vector2 = view.weapon_transform(0).origin
+
+	assert_gt(out.x - rest.x, 50.0 * view._view_scale(), "狙った向き（右）へ突き出す")
+	assert_almost_eq(back.x, rest.x, 0.01, "戻る")

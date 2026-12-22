@@ -82,6 +82,8 @@ const WEAPON_LENGTH := 46.0
 const WEAPON_CELL := 20.0
 const WEAPON_KICK := 7.0
 const WEAPON_KICK_TIME := 0.12
+## ストライクの武器が敵まで突き出して戻るまでの秒数
+const THRUST_TIME := 0.16
 ## 武器の絵の、前（狙う向き）にあたる向き。弓は弧の側（左）、ほかは上
 const WEAPON_FORWARD := {"short_bow": Vector2.LEFT, "long_bow": Vector2.LEFT, "far_bow": Vector2.LEFT}
 ## 画面の下のスキル列の枠
@@ -571,8 +573,14 @@ func weapon_transform(index: int) -> Transform2D:
 	var shrink := WEAPON_LENGTH * _view_scale() / (maxf(cells.x, cells.y) * WEAPON_CELL)
 	var aim: Vector2 = stage.weapon_aims[index]
 	var since: float = stage.time - stage.weapon_fired_at[index]
-	var kick := WEAPON_KICK * clampf(1.0 - since / WEAPON_KICK_TIME, 0.0, 1.0) if stage.weapon_fired_at[index] >= 0.0 else 0.0
-	var origin := to_screen(stage.weapon_position(index) - aim * kick)
+	var offset := 0.0
+	if stage.weapon_fired_at[index] >= 0.0:
+		if stage.weapons[index].get("skill", "shot") == "strike":
+			# 打った敵まで突き出して戻る（Brotato の近接武器に倣う）
+			offset = stage.weapon_reach[index] * sin(PI * clampf(since / THRUST_TIME, 0.0, 1.0))
+		else:
+			offset = -WEAPON_KICK * clampf(1.0 - since / WEAPON_KICK_TIME, 0.0, 1.0)
+	var origin := to_screen(stage.weapon_position(index) + aim * offset)
 	var forward: Vector2 = WEAPON_FORWARD.get(id, Vector2.UP)
 	return Transform2D(aim.angle() - forward.angle(), Vector2.ONE * shrink, 0.0, origin)
 

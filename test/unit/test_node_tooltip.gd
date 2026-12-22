@@ -300,8 +300,14 @@ func test_武器は最終的な性能を1つにまとめ足し引きの行や空
 		[{"type": "flat", "stat": "attack", "value": 100}])
 
 	# ナイフ 7 × (1 + 100%) = 14 を2発
-	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "ダメージ：14 × 2",
+	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "スキル：射撃", "ダメージ：14 × 2",
 		"クリティカル：×2（確率 10%）", "攻撃間隔：0.95 秒", "射程：260", "ノックバック：3"]))
+
+
+func test_武器は初期スキルの名前を書く():
+	tooltip.show_item(ItemGenerator.create("mist_dagger", "common"), Equipment.new())
+
+	assert_string_contains(tooltip.text, "スキル：ストライク")
 
 
 func test_武器の数字はその武器だけのときより良くなっていれば緑にする():

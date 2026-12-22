@@ -184,3 +184,34 @@ func test_武器はそれぞれ届く範囲のいちばん近い敵の方を向�
 	assert_eq(stage.weapon_aims[1], Vector2.RIGHT, "届く敵がいなければ向きは変えない")
 	assert_almost_eq(stage.weapon_fired_at[0], 1.0, 0.02)
 	assert_lt(stage.weapon_fired_at[1], 0.0, "撃っていない")
+
+
+func test_ストライクの武器は弾を出さず射程内のいちばん近い敵をすぐに打つ():
+	var stage := _stage([{"damage": 12, "skill": "strike", "range": 200}])
+	var near := _target(stage, 150)
+	var far := _target(stage, 190)
+
+	_run(stage, 1.02)
+
+	assert_eq(stage.projectiles.size(), 0)
+	assert_almost_eq(100000.0 - near.hp, 12.0, 0.01)
+	assert_eq(far.hp, 100000.0)
+	assert_almost_eq(stage.weapon_fired_at[0], 1.0, 0.02)
+
+
+func test_ストライクは射程の外の敵は打たない():
+	var stage := _stage([{"damage": 12, "skill": "strike", "range": 100}])
+	var enemy := _target(stage, 160)
+
+	_run(stage, 2.0)
+
+	assert_eq(enemy.hp, 100000.0)
+
+
+func test_ストライクは打った敵までの距離を残す():
+	var stage := _stage([{"damage": 12, "skill": "strike", "range": 200}])
+	_target(stage, 150)
+
+	_run(stage, 1.02)
+
+	assert_almost_eq(stage.weapon_reach[0], stage.weapon_position(0).distance_to(stage.player_position + Vector2(150, 0)), 0.5)

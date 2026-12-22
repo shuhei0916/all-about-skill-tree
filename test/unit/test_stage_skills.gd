@@ -2,12 +2,14 @@ extends GutTest
 ## スキル列: 並べたスキルを左から順に一定間隔で自動で撃ち、最後まで行ったら最初に戻る。
 ## 前のスキルが敵に残した状態（崩し・烙印）を、後のスキルが使う。状態はすぐに消えるので、並べる順番で強さが変わる。
 
-## 武器は撃たせない（スキルだけを見る）
-const NO_WEAPON := {"damage": 0, "interval": 1000.0}
+## 武器は撃たせない（スキルだけを見る）。スキルのダメージはこの武器のダメージを基にする
+const WEAPON_DAMAGE := 10.0
+const NO_WEAPON := {"damage": WEAPON_DAMAGE, "interval": 1000.0}
+const NO_CRIT := {"type": "override", "stat": "crit_chance", "value": 0}
 
 
-func _stage(skills: Array, effects := []) -> Stage:
-	var stage := Stage.new(effects, 1, 1, null, [NO_WEAPON])
+func _stage(skills: Array, effects := [], weapon := NO_WEAPON) -> Stage:
+	var stage := Stage.new([NO_CRIT] + effects, 1, 1, null, [weapon])
 	stage.spawning = false
 	stage.skills.assign(skills)
 	return stage
@@ -155,3 +157,39 @@ func test_付けた状態を使ったときだけ連携の出来事を出す():
 	target.statuses["break"] = 5.0
 	_run(stage, Stage.SKILL_INTERVAL)
 	assert_true(stage.take_events().has("combo"))
+
+
+func test_スキルのダメージは武器のダメージに倍率を掛けたもの():
+	var weak := _stage(["slam"])
+	var strong := _stage(["slam"], [], {"damage": WEAPON_DAMAGE * 3, "interval": 1000.0})
+	var a := _target(weak, Vector2(60, 0))
+	var b := _target(strong, Vector2(60, 0))
+
+	_run(weak, Stage.SKILL_INTERVAL + 0.05)
+	_run(strong, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_almost_eq(_taken(a), WEAPON_DAMAGE * Skills.SLAM_PERCENT / 100.0, 0.01)
+	assert_almost_eq(_taken(b), _taken(a) * 3.0, 0.01)
+
+
+func test_スキルの命中にもクリティカルが乗る():
+	var plain := _stage(["slam"])
+	var crit := _stage(["slam"], [{"type": "override", "stat": "crit_chance", "value": 100}])
+	var a := _target(plain, Vector2(60, 0))
+	var b := _target(crit, Vector2(60, 0))
+
+	_run(plain, Stage.SKILL_INTERVAL + 0.05)
+	_run(crit, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_almost_eq(_taken(b), _taken(a) * Stats.BASE["crit_damage"] / 100.0, 0.01)
+
+
+func test_スキルの命中にも命中時の効果とライフスティールが効く():
+	var stage := _stage(["slam"], [{"type": "on_hit", "chance": 100, "apply": "poison"}, {"type": "flat", "stat": "life_steal", "value": 50}])
+	var enemy := _target(stage, Vector2(60, 0))
+	stage.player_hp = 50.0
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_true(enemy.statuses.has("poison"))
+	assert_gt(stage.player_hp, 50.0)

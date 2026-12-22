@@ -60,6 +60,7 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	var own := Stats.calculate([], {}, weapon)
 	var count := int(stats["projectile_count"])
 	var lines := [
+		{"label": "スキル", "text": Skills.label(weapon.get("skill", "shot")), "trend": 0},
 		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else ""),
 			["attack", "projectile_count"], stats, own),
 		_weapon_line("クリティカル", "×%s（確率 %d%%）" % [_number(stats["crit_damage"] / 100.0), roundi(stats["crit_chance"])],
