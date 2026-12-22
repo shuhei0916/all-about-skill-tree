@@ -67,3 +67,11 @@ func test_合計は武器とスキル列のDPMを足したもの():
 	var weapons := [WEAPON, WEAPON.merged({"skill": "strike"})]
 
 	assert_almost_eq(Dpm.total([NO_CRIT], weapons, ["shatter"]), 600.0 + 600.0 + 10.0 * Skills.SHATTER_PERCENT / 100.0 * 60.0 / Stage.SKILL_INTERVAL, 0.001)
+
+
+func test_ウェーブのDPMは持っている武器とスキル列から計算する():
+	var stage := Stage.new([NO_CRIT], 1, 1, null, [WEAPON])
+	stage.skills.assign(["slam"])
+
+	assert_almost_eq(stage.dpm(), Dpm.total([NO_CRIT], [WEAPON], ["slam"]), 0.001)
+	assert_almost_eq(stage.dpm(4), Dpm.total([NO_CRIT], [WEAPON], ["slam"], 4), 0.001)

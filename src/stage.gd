@@ -97,7 +97,10 @@ var projectiles: Array[StageProjectile] = []
 var enemy_projectiles: Array[StageProjectile] = []
 ## このウェーブで湧いた敵の数
 var spawned := 0
-## 一定間隔で記録した {time, alive（画面上の敵の数）, spawned（それまでに湧いた数）}
+## それまでに湧いた敵の最大HPの合計（ウェーブの総HPを測る）
+var spawned_hp := 0.0
+## 一定間隔で記録した {time, alive（画面上の敵の数）, spawned（それまでに湧いた数）,
+## alive_hp（画面上の敵の今のHPの合計）, spawned_hp（それまでに湧いた敵の最大HPの合計）}
 var history: Array[Dictionary] = []
 ## このウェーブで得たEXPと倒した敵の数
 var exp := 0
@@ -194,6 +197,7 @@ func spawn_enemy(position: Vector2, kind := "chaser") -> StageEnemy:
 		enemy.cooldown = SHOOT_INTERVAL
 	enemies.append(enemy)
 	spawned += 1
+	spawned_hp += enemy.max_hp
 	return enemy
 
 
@@ -221,6 +225,17 @@ func spawn_rate(t: float) -> float:
 func expected_spawns(t: float) -> float:
 	var growth := log(SPAWN_RATE_END / SPAWN_RATE_START)
 	return count_multiplier(number) * SPAWN_RATE_START * duration / growth * (pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration) - 1.0)
+
+
+## 時刻 t までに湧く予定の敵の最大HPの合計（予定の数 × 種類の重みで平均した1体のHP）。
+func expected_hp(t: float) -> float:
+	var weights := kind_weights(number)
+	var total_weight := 0.0
+	var weighted_hp := 0.0
+	for kind in weights:
+		total_weight += weights[kind]
+		weighted_hp += weights[kind] * StageEnemy.KINDS[kind]["hp"]
+	return expected_spawns(t) * weighted_hp / total_weight
 
 
 ## delta 秒だけ時間を進める。move はプレイヤーの移動方向。
@@ -291,7 +306,11 @@ func _random_kind() -> String:
 
 func _record_history() -> void:
 	while time >= _next_history_time - 0.0001:
-		history.append({"time": _next_history_time, "alive": enemies.size(), "spawned": spawned})
+		var alive_hp := 0.0
+		for enemy in enemies:
+			alive_hp += maxf(enemy.hp, 0.0)
+		history.append({"time": _next_history_time, "alive": enemies.size(), "spawned": spawned,
+			"alive_hp": alive_hp, "spawned_hp": spawned_hp})
 		_next_history_time += HISTORY_INTERVAL
 
 
@@ -344,6 +363,11 @@ func _cast_skills(delta: float) -> void:
 		_skill_gauge -= ACTION_GAUGE
 		_cast(skill)
 		skill_index = (skill_index + 1) % skills.size()
+
+
+## 持っている武器とスキル列での DPM（Dpm.total）。crowd は届く所にいる敵の数
+func dpm(crowd := 1) -> float:
+	return Dpm.total(_effects, weapons, skills, crowd)
 
 
 ## ツリーで取った skill の強化 mod の合計（Skills.MODS の倍率を掛けたもの）

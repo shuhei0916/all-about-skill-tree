@@ -25,13 +25,14 @@ const KIND_LABELS := {"chaser": "追跡", "charger": "突進", "shooter": "射�
 const COLOR_ENEMY_PROJECTILE := Color("ff7a5c")
 const COLOR_CHARGE_WARNING := Color(1.0, 0.3, 0.2, 0.35)
 ## デバッグ表示
-const DEBUG_PANEL_SIZE := Vector2(440, 330)
+const DEBUG_PANEL_SIZE := Vector2(440, 520)
 const DEBUG_GRAPH_HEIGHT := 170.0
 const COLOR_DEBUG_BACK := Color(0, 0, 0, 0.6)
 const COLOR_DEBUG_GRID := Color(1, 1, 1, 0.12)
 const COLOR_DEBUG_EXPECTED := Color("8a8fa0")
 const COLOR_DEBUG_SPAWNED := Color("f2c14e")
 const COLOR_DEBUG_ALIVE := Color("e05a5a")
+const COLOR_DEBUG_DPM := Color("5aa9e6")
 const COLOR_BLIND := Color("8a8fa0")
 const COLOR_POISON := Color("7bd36a")
 const COLOR_ENEMY_HP_BACK := Color("33373f")
@@ -431,7 +432,15 @@ func debug_lines() -> Array[String]:
 		"画面上の敵 %d（%s）" % [stage.enemies.size(), "　".join(alive)],
 		"種類の重み %s" % "　".join(weights),
 		"湧く数の倍率 ×%.2f（ウェーブ1が基準）" % Stage.count_multiplier(stage.number),
+		"湧いたHP %d（画面上 %d）　DPM %d（敵5体なら %d）" % [roundi(stage.spawned_hp), roundi(_alive_hp()), roundi(stage.dpm()), roundi(stage.dpm(5))],
 	]
+
+
+func _alive_hp() -> float:
+	var total := 0.0
+	for enemy in stage.enemies:
+		total += maxf(enemy.hp, 0.0)
+	return total
 
 
 ## 入力マップを増やさずに済むよう、キーを直接見る。
@@ -757,8 +766,9 @@ func _draw_big_bar(top_left: Vector2, ratio: float, color: Color, text: String, 
 	draw_string(font, text_pos, text, align, BAR_SIZE.x - 16, 17, COLOR_TEXT)
 
 
-## 右上にデバッグ表示を出す。グラフは横軸がウェーブの時間、縦軸が敵の数で、
-## 予定の湧く数の累計（灰）・実際に湧いた数の累計（黄）・画面上の敵の数（赤）を描く。
+## 右上にデバッグ表示を出す。グラフは横軸がウェーブの時間で、上は敵の数、下は敵のHP。
+## 上: 予定の湧く数の累計（灰）・実際に湧いた数の累計（黄）・画面上の敵の数（赤）
+## 下: 予定の湧くHPの累計（灰）・湧いた敵のHPの累計（黄）・画面上の敵のHPの合計（赤）・プレイヤーの DPM で削れる量の累計（青。敵1体に当て続けた場合）
 func _draw_debug() -> void:
 	var font := ThemeDB.fallback_font
 	var panel := Rect2(Vector2(size.x - DEBUG_PANEL_SIZE.x - 16, 90), DEBUG_PANEL_SIZE)
@@ -768,39 +778,65 @@ func _draw_debug() -> void:
 		draw_string(font, Vector2(panel.position.x + 12, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, COLOR_TEXT)
 		y += 20
 
-	var graph := Rect2(Vector2(panel.position.x + 40, y + 6), Vector2(panel.size.x - 56, DEBUG_GRAPH_HEIGHT - 40))
-	var top := stage.expected_spawns(stage.duration)
-	for record in stage.history:
-		top = maxf(top, record["spawned"])
-	top = maxf(ceilf(top * 1.1 / 5.0) * 5.0, 5.0)
-	for i in 6:
-		var gy := graph.end.y - graph.size.y * i / 5.0
-		draw_line(Vector2(graph.position.x, gy), Vector2(graph.end.x, gy), COLOR_DEBUG_GRID)
-		draw_string(font, Vector2(panel.position.x + 4, gy + 5), "%d" % roundi(top * i / 5.0), HORIZONTAL_ALIGNMENT_RIGHT, 30, 12, COLOR_DEBUG_EXPECTED)
-	draw_string(font, Vector2(graph.position.x, graph.end.y + 16), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_DEBUG_EXPECTED)
-	draw_string(font, Vector2(graph.end.x - 60, graph.end.y + 16), "%d 秒" % roundi(stage.duration), HORIZONTAL_ALIGNMENT_RIGHT, 60, 12, COLOR_DEBUG_EXPECTED)
-
-	var to_graph := func(t: float, count: float) -> Vector2:
-		return graph.position + Vector2(graph.size.x * t / stage.duration, graph.size.y * (1.0 - count / top))
-	var expected := PackedVector2Array()
+	draw_string(font, Vector2(panel.position.x + 12, y + 14), "敵の数", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COLOR_DEBUG_EXPECTED)
+	var count_graph := Rect2(Vector2(panel.position.x + 48, y + 24), Vector2(panel.size.x - 64, DEBUG_GRAPH_HEIGHT - 50))
+	var expected := []
+	var expected_hp := []
 	for i in 41:
 		var t := stage.duration * i / 40.0
-		expected.append(to_graph.call(t, stage.expected_spawns(t)))
-	draw_polyline(expected, COLOR_DEBUG_EXPECTED, 1.5, true)
-	var spawned := PackedVector2Array([to_graph.call(0.0, 0.0)])
-	var alive := PackedVector2Array([to_graph.call(0.0, 0.0)])
+		expected.append(Vector2(t, stage.expected_spawns(t)))
+		expected_hp.append(Vector2(t, stage.expected_hp(t)))
+	var spawned := [Vector2.ZERO]
+	var alive := [Vector2.ZERO]
+	var spawned_hp := [Vector2.ZERO]
+	var alive_hp := [Vector2.ZERO]
 	for record in stage.history:
-		spawned.append(to_graph.call(record["time"], record["spawned"]))
-		alive.append(to_graph.call(record["time"], record["alive"]))
-	if spawned.size() > 1:
-		# 倒していなければ2本は重なるので、湧いた累計を上に細く描く
-		draw_polyline(alive, COLOR_DEBUG_ALIVE, 3.0, true)
-		draw_polyline(spawned, COLOR_DEBUG_SPAWNED, 1.5, true)
-	var now_x: float = to_graph.call(stage.time, 0.0).x
-	draw_line(Vector2(now_x, graph.position.y), Vector2(now_x, graph.end.y), Color(1, 1, 1, 0.4))
+		spawned.append(Vector2(record["time"], record["spawned"]))
+		alive.append(Vector2(record["time"], record["alive"]))
+		spawned_hp.append(Vector2(record["time"], record["spawned_hp"]))
+		alive_hp.append(Vector2(record["time"], record["alive_hp"]))
+	# 倒していなければ湧いた累計と画面上の線は重なるので、湧いた累計を上に細く描く
+	_draw_graph(count_graph, [[expected, COLOR_DEBUG_EXPECTED, 1.5], [alive, COLOR_DEBUG_ALIVE, 3.0], [spawned, COLOR_DEBUG_SPAWNED, 1.5]])
 
-	var legend := Vector2(panel.position.x + 12, panel.end.y - 10)
+	draw_string(font, Vector2(panel.position.x + 12, count_graph.end.y + 36), "敵のHP", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COLOR_DEBUG_EXPECTED)
+	var hp_graph := Rect2(Vector2(count_graph.position.x, count_graph.end.y + 46), count_graph.size)
+	var dpm := stage.dpm()
+	var damage := [Vector2.ZERO, Vector2(stage.duration, dpm / 60.0 * stage.duration)]
+	_draw_graph(hp_graph, [[expected_hp, COLOR_DEBUG_EXPECTED, 1.5], [damage, COLOR_DEBUG_DPM, 1.5], [alive_hp, COLOR_DEBUG_ALIVE, 3.0], [spawned_hp, COLOR_DEBUG_SPAWNED, 1.5]])
+
+	var legend := Vector2(panel.position.x + 12, panel.end.y - 30)
 	for entry in [["予定の累計", COLOR_DEBUG_EXPECTED], ["湧いた累計", COLOR_DEBUG_SPAWNED], ["画面上の敵", COLOR_DEBUG_ALIVE]]:
 		draw_line(legend + Vector2(0, -5), legend + Vector2(18, -5), entry[1], 3.0)
 		draw_string(font, legend + Vector2(24, 0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COLOR_TEXT)
 		legend.x += 130
+	legend = Vector2(panel.position.x + 12, panel.end.y - 8)
+	for entry in [["DPM で削れる量", COLOR_DEBUG_DPM]]:
+		draw_line(legend + Vector2(0, -5), legend + Vector2(18, -5), entry[1], 3.0)
+		draw_string(font, legend + Vector2(24, 0), entry[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COLOR_TEXT)
+		legend.x += 170
+
+
+## graph の枠に、横軸が時間の折れ線を描く。lines は [点（Vector2(秒, 値)）の配列, 色, 太さ] の配列。縦軸の上限は値の最大から決める。
+func _draw_graph(graph: Rect2, lines: Array) -> void:
+	var font := ThemeDB.fallback_font
+	var top := 0.0
+	for line in lines:
+		for point in line[0]:
+			top = maxf(top, point.y)
+	top = maxf(ceilf(top * 1.1 / 5.0) * 5.0, 5.0)
+	for i in 6:
+		var gy := graph.end.y - graph.size.y * i / 5.0
+		draw_line(Vector2(graph.position.x, gy), Vector2(graph.end.x, gy), COLOR_DEBUG_GRID)
+		draw_string(font, Vector2(graph.position.x - 44, gy + 5), "%d" % roundi(top * i / 5.0), HORIZONTAL_ALIGNMENT_RIGHT, 40, 12, COLOR_DEBUG_EXPECTED)
+	draw_string(font, Vector2(graph.end.x - 60, graph.end.y + 16), "%d 秒" % roundi(stage.duration), HORIZONTAL_ALIGNMENT_RIGHT, 60, 12, COLOR_DEBUG_EXPECTED)
+	var to_graph := func(point: Vector2) -> Vector2:
+		return graph.position + Vector2(graph.size.x * point.x / stage.duration, graph.size.y * (1.0 - point.y / top))
+	for line in lines:
+		if line[0].size() < 2:
+			continue
+		var points := PackedVector2Array()
+		for point in line[0]:
+			points.append(to_graph.call(point))
+		draw_polyline(points, line[1], line[2], true)
+	var now_x: float = to_graph.call(Vector2(stage.time, 0.0)).x
+	draw_line(Vector2(now_x, graph.position.y), Vector2(now_x, graph.end.y), Color(1, 1, 1, 0.4))

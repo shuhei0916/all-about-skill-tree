@@ -315,6 +315,21 @@ func test_時間ごとの湧いた数と画面上の敵の数を記録する():
 	assert_eq(stage.history[0]["alive"], 1)
 
 
+func test_時間ごとの湧いた敵のHPの累計と画面上の敵のHPの合計を記録する():
+	var stage := Stage.new([], 1)
+	stage.spawning = false
+	stage.duration = 1000.0
+	var chaser := stage.spawn_enemy(Vector2(100, 100))
+	stage.spawn_enemy(Vector2(100, 700), "charger")
+	chaser.hp -= 5.0
+	_run(stage, 0.5)
+
+	var full: float = StageEnemy.KINDS["chaser"]["hp"] + StageEnemy.KINDS["charger"]["hp"]
+	assert_almost_eq(stage.spawned_hp, full, 0.001, "湧いたときの最大HPで数える")
+	assert_almost_eq(stage.history[-1]["spawned_hp"], full, 0.001)
+	assert_almost_eq(stage.history[-1]["alive_hp"], full - 5.0, 0.001, "画面上の敵は今のHP")
+
+
 func test_湧く数の増え方は後のウェーブほど大きくなる():
 	for number in range(2, StageRoute.LENGTH):
 		assert_gt(Stage.count_multiplier(number + 1) - Stage.count_multiplier(number),
@@ -338,3 +353,15 @@ func test_敵が大勢いても重なった敵はすべて離れていく():
 			var b := stage.enemies[j]
 			deepest = maxf(deepest, a.radius + b.radius - a.position.distance_to(b.position))
 	assert_lt(deepest, 6.0)
+
+
+func test_予定の湧く敵のHPの累計は予定の数に種類の重みで平均したHPを掛けたもの():
+	var stage := _stage(8)
+	var weights := Stage.kind_weights(8)
+	var total_weight := 0.0
+	var weighted_hp := 0.0
+	for kind in weights:
+		total_weight += weights[kind]
+		weighted_hp += weights[kind] * StageEnemy.KINDS[kind]["hp"]
+
+	assert_almost_eq(stage.expected_hp(10.0), stage.expected_spawns(10.0) * weighted_hp / total_weight, 0.001)

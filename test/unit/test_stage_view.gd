@@ -130,6 +130,15 @@ func test_デバッグ表示の文章に湧き方と敵の内訳を出す():
 	assert_string_contains(text, "湧く数の倍率 ×%.2f" % Stage.count_multiplier(stage.number))
 
 
+func test_デバッグ表示の文章に敵の総HPとプレイヤーのDPMを出す():
+	stage.spawn_enemy(Vector2(100, 100))
+
+	var text := "\n".join(view.debug_lines())
+
+	assert_string_contains(text, "湧いたHP %d" % roundi(stage.spawned_hp))
+	assert_string_contains(text, "DPM %d" % roundi(stage.dpm()))
+
+
 func test_スキル列があると画面の下の中央に並びを出す():
 	view.size = Vector2(1152, 648)
 	stage.skills.assign(["slam", "shatter", "brand"])
