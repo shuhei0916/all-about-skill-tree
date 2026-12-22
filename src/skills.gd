@@ -68,6 +68,15 @@ static func reach(skill: String, radius_bonus := 0.0) -> float:
 	return 0.0
 
 
+## effects のうち、skill の強化 mod の合計（MODS の倍率を掛けたもの）
+static func mod_total(effects: Array, skill: String, mod: String) -> float:
+	var total := 0.0
+	for effect in effects:
+		if effect["type"] == "skill_mod" and effect["skill"] == skill and effect["mod"] == mod:
+			total += effect["value"]
+	return total * MODS[mod]["scale"]
+
+
 static func label(skill: String) -> String:
 	if skill == "":
 		return "（空き）"

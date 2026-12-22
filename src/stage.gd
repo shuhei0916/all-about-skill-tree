@@ -348,11 +348,7 @@ func _cast_skills(delta: float) -> void:
 
 ## ツリーで取った skill の強化 mod の合計（Skills.MODS の倍率を掛けたもの）
 func _skill_mod(skill: String, mod: String) -> float:
-	var total := 0.0
-	for effect in _effects:
-		if effect["type"] == "skill_mod" and effect["skill"] == skill and effect["mod"] == mod:
-			total += effect["value"]
-	return total * Skills.MODS[mod]["scale"]
+	return Skills.mod_total(_effects, skill, mod)
 
 
 func _cast(skill: String) -> void:
