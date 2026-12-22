@@ -8,7 +8,10 @@ signal stat_hovered(stat: String)
 
 const ICON_SIZE := 18
 const FONT_SIZE := 15
+## 分類の見出しの文字の大きさ。行より大きくして、どこからどこまでが同じ分類かを一目で分かるようにする
+const GROUP_FONT_SIZE := 19
 const COLOR_GROUP := Color("eae2a6")
+const COLOR_GROUP_LINE := Color(0.92, 0.89, 0.65, 0.35)
 const COLOR_UP := Color("7ee07e")
 const COLOR_DOWN := Color("ff6b6b")
 const COLOR_SAME := Color("e8e8e8")
@@ -22,13 +25,27 @@ var _rows := {}
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 1)
+	add_theme_constant_override("separation", 2)
 	for group in Stats.GROUPS:
 		var header := Label.new()
 		header.text = group["label"]
-		header.add_theme_font_size_override("font_size", 13)
+		header.add_theme_font_size_override("font_size", GROUP_FONT_SIZE)
 		header.add_theme_color_override("font_color", COLOR_GROUP)
-		add_child(header)
+		# 見出しの下に、分類の色の細い線を引く
+		var underline := StyleBoxLine.new()
+		underline.color = COLOR_GROUP_LINE
+		underline.thickness = 1
+		underline.vertical = false
+		var style := StyleBoxEmpty.new()
+		header.add_theme_stylebox_override("normal", style)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 0)
+		box.add_child(header)
+		var line := HSeparator.new()
+		line.add_theme_stylebox_override("separator", underline)
+		line.add_theme_constant_override("separation", 2)
+		box.add_child(line)
+		add_child(box)
 		_group_labels[group["label"]] = header
 		add_child(_make_rows(group["stats"]))
 

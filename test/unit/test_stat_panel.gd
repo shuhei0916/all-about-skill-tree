@@ -38,3 +38,9 @@ func test_武器に加わるステータスは上乗せの分を出す():
 
 	assert_eq(panel._value_labels["attack"].text, "+3%")
 	assert_eq(panel._value_labels["hp"].text, "100")
+
+
+func test_分類の見出しは行より大きな文字で目立たせる():
+	for group in Stats.GROUPS:
+		var header: Label = panel._group_labels[group["label"]]
+		assert_gte(header.get_theme_font_size("font_size"), StatPanel.FONT_SIZE + 3, group["label"])

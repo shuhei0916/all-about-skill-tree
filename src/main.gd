@@ -228,10 +228,6 @@ func _make_status_column() -> Control:
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 6)
 	frame.add_child(lines)
-	var title := _make_label("ステータス")
-	title.add_theme_font_size_override("font_size", 26)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lines.add_child(title)
 	_level_label = _make_label("")
 	lines.add_child(_level_label)
 	var wallet := HBoxContainer.new()
