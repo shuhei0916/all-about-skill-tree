@@ -386,6 +386,21 @@ func test_スキル列の先頭に装備している武器の初期スキルを�
 		assert_eq(main._weapon_skill_labels[i].text, Skills.label(weapons[i].get("skill", "shot")))
 
 
+func test_スキル列の枠と武器の初期スキルにカーソルを合わせるとスキルの説明が出る():
+	main._reset()
+	var skill := _unlock_skill()
+
+	main._skill_buttons[0].mouse_entered.emit()
+	assert_true(main._tooltip.visible)
+	assert_string_contains(main._tooltip.text, Skills.DEFS[skill]["flavor"])
+	main._skill_buttons[0].mouse_exited.emit()
+	assert_false(main._tooltip.visible)
+
+	main._weapon_skill_labels[0].mouse_entered.emit()
+	assert_string_contains(main._tooltip.text, Skills.label(main._equipment.weapons()[0].get("skill", "shot")))
+	main._weapon_skill_labels[0].mouse_exited.emit()
+
+
 func test_スキル列の枠は中央の列に収まる():
 	for button: Button in main._skill_buttons:
 		var rect := button.get_global_rect()

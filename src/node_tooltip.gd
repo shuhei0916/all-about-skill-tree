@@ -13,6 +13,8 @@ const CURSOR_OFFSET := Vector2(16, 16)
 const BORDER_COLOR := Color("5b6070")
 ## 名前のあるノードの、種類の表示名
 const KIND_LABELS := {"notable": "ノータブル", "keystone": "キーストーン", "skill": "アクティブスキル"}
+## スキルのダメージに効くステータス（値の後ろにアイコンを並べる）
+const SKILL_DAMAGE_STATS: Array[String] = ["attack"]
 ## 比較の説明どうしの隙間
 const GAP := 6.0
 
@@ -141,6 +143,35 @@ func show_stat(stat: String, allocation: SkillAllocation) -> void:
 		var separator := "　" if line.contains("　") else " "
 		lines.append(_field(line.get_slice(separator, 0), _color_numbers(line.substr(line.find(separator) + 1))))
 	_show_body(lines)
+
+
+## skill の説明を表示する。TFT に倣い、ダメージは effects（ツリーと装備の効果）と weapon で計算した値にし、
+## 効いているステータスのアイコンを後ろに付ける。下に式を出す。
+func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
+	_style.border_color = BORDER_COLOR
+	picture.hide()
+	_header.show()
+	_set_header(Skills.label(skill), Color.WHITE, "武器の初期スキル" if Skills.WEAPON_SKILLS.has(skill) else KIND_LABELS["skill"], COLOR_LABEL)
+	var def := Skills.definition(skill)
+	var stats := Stats.calculate(effects, {}, weapon)
+	var base := Stats.weapon_damage(stats, weapon)
+	var values := Skills.skill_values(skill, effects)
+	var icons := "（%s）" % "".join(SKILL_DAMAGE_STATS.map(func(stat: String): return _icon(stat).strip_edges()))
+	var detail: String = def["detail"]
+	for key in values:
+		var value: float = values[key]
+		var shown := str(value) if key == "count" else "%s%s" % [_paint(_format(base * value / 100.0), COLOR_GOOD), icons]
+		detail = detail.replace("{%s}" % key, shown if key != "count" else str(int(value)))
+	var lines: Array[String] = [_paint(def["flavor"], COLOR_NOTE), detail]
+	lines.append(_paint("武器のダメージ %s × %s%% × 攻撃力 %s%%" % [_format(float(weapon.get("damage", Stats.BASE_DAMAGE))),
+		_format(values["damage"]), _format(stats["attack"])], COLOR_NOTE))
+	_show_body(lines)
+
+
+## 小数第1位までの数。整数なら小数点を付けない
+static func _format(value: float) -> String:
+	var snapped := snappedf(value, 0.1)
+	return str(int(snapped)) if is_equal_approx(snapped, roundf(snapped)) else str(snapped)
 
 
 func _set_header(title: String, title_color: Color, subtitle: String, subtitle_color: Color) -> void:

@@ -283,6 +283,10 @@ func _make_skill_row() -> Control:
 			arrow.add_theme_color_override("font_color", Color("8a8fa0"))
 			row.add_child(arrow)
 		var button := _make_button("", _cycle_skill.bind(i))
+		button.mouse_entered.connect(func():
+			if _skills[i] != "":
+				_show_skill_tooltip(_skills[i], _first_weapon(), button))
+		button.mouse_exited.connect(_hide_tooltip)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 15)
 		row.add_child(button)
@@ -329,13 +333,13 @@ func _refresh_skills() -> void:
 		var skill: String = weapon.get("skill", "shot")
 		var label := _make_label(Skills.label(skill))
 		label.add_theme_font_size_override("font_size", 15)
-		label.tooltip_text = Skills.WEAPON_SKILLS[skill]["text"]
 		label.mouse_filter = Control.MOUSE_FILTER_STOP
+		label.mouse_entered.connect(_show_skill_tooltip.bind(skill, weapon, label))
+		label.mouse_exited.connect(_hide_tooltip)
 		_weapon_skill_box.add_child(label)
 		_weapon_skill_labels.append(label)
 	for i in _skill_buttons.size():
 		_skill_buttons[i].text = Skills.label(_skills[i])
-		_skill_buttons[i].tooltip_text = Skills.DEFS[_skills[i]]["text"] if _skills[i] != "" else ""
 
 
 ## ツリーの下の店: 棚とリロールのボタン。
@@ -674,6 +678,23 @@ func _on_item_hovered(item: Item) -> void:
 	_anchor_to(_inventory_view, _inventory_view.item_rect(item).position.y, -1)
 	_move_tooltip()
 	_update_compare()
+
+
+## スキル列の枠や武器の初期スキルにカーソルを合わせたときに、skill の説明を control の上に出す。
+## ダメージは weapon と、ツリー・装備の効果で計算する。
+func _show_skill_tooltip(skill: String, weapon: Dictionary, control: Control) -> void:
+	_tooltip.show_skill(skill, _allocation.all_effects(), weapon)
+	var tooltip_size := _tooltip.get_combined_minimum_size()
+	var rect := control.get_global_rect()
+	var bounds := get_viewport_rect()
+	_tooltip.position = Vector2(rect.position.x, rect.position.y - tooltip_size.y - 6.0) \
+		.clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
+
+
+## スキル列のスキルのダメージの元になる、1つ目の武器（なければ素手）
+func _first_weapon() -> Dictionary:
+	var weapons: Array = _equipment.weapons()
+	return weapons[0] if not weapons.is_empty() else {}
 
 
 ## 説明と、比較のために横に出した説明をまとめて隠す。
