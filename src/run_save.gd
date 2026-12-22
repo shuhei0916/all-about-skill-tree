@@ -90,8 +90,15 @@ static func _restore(data: Dictionary) -> Dictionary:
 		if item != null and not inventory.place(item, Vector2i(int(entry["x"]), int(entry["y"]))):
 			inventory.add(item)
 	var equipment := Equipment.new()
+	var saved: Dictionary = data["equipment"].duplicate()
+	# 武器が2つ装備できた頃の保存: 1つ目を武器の欄に入れ、2つ目はインベントリに戻す（入らなければ捨てる）
+	if saved.has("weapon1") and not saved.has("weapon"):
+		saved["weapon"] = saved["weapon1"]
+	var second := _item_from_dict(saved.get("weapon2", {}))
+	if second != null:
+		inventory.add(second)
 	for slot in Equipment.SLOTS:
-		var item := _item_from_dict(data["equipment"].get(slot, {}))
+		var item := _item_from_dict(saved.get(slot, {}))
 		if item != null and Equipment.slots_for(item).has(slot):
 			equipment.put(slot, item)
 	allocation.extra_sources = equipment.sources()

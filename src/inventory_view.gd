@@ -1,6 +1,6 @@
 class_name InventoryView
 extends Control
-## 装備欄（武器×2・防具・指輪×2）を上に、インベントリのマス目を下に描く。PoE のインベントリ画面に倣う。
+## 装備欄（武器・防具・指輪×2）を上に、インベントリのマス目を下に描く。PoE のインベントリ画面に倣う。
 ## アイテムはドラッグ＆ドロップで、マス目の中で動かす・装備欄に入れる・装備欄から外すことができる。
 ## 動かさずに離したとき（クリック）は、インベントリのアイテムなら装備し、装備中のアイテムなら外す。
 ## 同じ種類・同じレアリティのアイテムに重ねて離すか、右クリックすると合成する（ItemMerge）。
@@ -68,15 +68,13 @@ func _update_minimum_size(columns: int, rows: int) -> void:
 	custom_minimum_size = Vector2(columns * CELL, _grid_origin().y + rows * CELL + GAP + SELL_HEIGHT)
 
 
-## 装備欄の位置。PoE に倣い、防具（2×3）と指輪2つを中央に縦に並べ、その左右に武器（2×4）を置く。
+## 装備欄の位置。PoE に倣い、防具（2×3）と指輪2つを中央に縦に並べ、その左に武器（2×4）を置く。
 func slot_rect(slot: String) -> Rect2:
 	var center_width := 2 * CELL + SLOT_GAP
 	var center_x := (custom_minimum_size.x - center_width) / 2.0
 	match slot:
-		"weapon1":
+		"weapon":
 			return Rect2(Vector2(center_x - SLOT_GAP - 2 * CELL, HEADER), Vector2(2, 4) * CELL)
-		"weapon2":
-			return Rect2(Vector2(center_x + center_width + SLOT_GAP, HEADER), Vector2(2, 4) * CELL)
 		"armor":
 			return Rect2(Vector2(center_x, HEADER), Vector2(center_width, 3 * CELL))
 		"ring1":

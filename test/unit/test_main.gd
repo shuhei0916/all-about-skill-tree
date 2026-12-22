@@ -114,16 +114,17 @@ func test_ステータスの説明は一覧を隠さずその右に出す():
 
 
 func test_アイテムの説明は装備とインベントリを隠さずその左に出す():
-	main._on_item_hovered(main._equipment.get_item("weapon1"))
+	main._on_item_hovered(main._equipment.get_item("weapon"))
 	await wait_process_frames(1)
 
 	assert_true(main._tooltip.visible)
 	assert_false(main._tooltip.get_global_rect().intersects(main._inventory_view.get_global_rect()))
 
 
-func test_2つの武器を比べても説明は画面に収まり重ならない():
-	for id in ["blood_sickle", "giant_sling"]:
+func test_2つの指輪と比べても説明は画面に収まり重ならない():
+	for id in ["ruby_ring", "gold_ring", "iron_ring"]:
 		main._inventory.add(ItemGenerator.create(id, "legendary"))
+	main._equipment.equip(main._inventory.items[0], main._inventory)
 	main._equipment.equip(main._inventory.items[0], main._inventory)
 	main._on_equipment_changed()
 	main._on_item_hovered(main._inventory.items[0])
@@ -147,14 +148,15 @@ func test_2つの武器を比べても説明は画面に収まり重ならない
 	Input.flush_buffered_events()
 
 
-func test_次のウェーブに装備中の武器を2つとも渡す():
+func test_次のウェーブに装備中の武器を渡す():
 	main._inventory.add(ItemGenerator.create("wand", "common"))
 	main._equipment.equip(main._inventory.items[0], main._inventory)
 
 	main._start_stage()
 
 	assert_eq(main._stage_view.stage.weapons, main._equipment.weapons())
-	assert_eq(main._stage_view.stage.weapons.size(), 2)
+	assert_eq(main._stage_view.stage.weapons.size(), 1)
+	assert_eq(main._stage_view.stage.weapons[0]["base_id"], "wand")
 
 
 func test_分類したステータスの行がすべて画面に収まる():
@@ -184,7 +186,7 @@ func test_ウェーブをクリアすると自動で保存され次の起動で�
 	assert_true(again._tree_screen.visible)
 	assert_eq(again._stage_number, 2)
 	assert_true(again._allocation.is_unlocked(node.id))
-	assert_eq(again._equipment.get_item("weapon2").base_id, "wand")
+	assert_eq(again._equipment.get_item("weapon").base_id, "wand")
 	assert_eq(again._allocation.stats(), main._allocation.stats())
 	assert_eq(again._start_button.text, "GO（ウェーブ 2 / 10）")
 

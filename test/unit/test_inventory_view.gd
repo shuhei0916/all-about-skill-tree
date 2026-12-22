@@ -62,7 +62,7 @@ func test_装備欄の位置から装備中のアイテムを引ける():
 	equipment.equip(bow, inventory)
 	equipment.equip(ring, inventory, "ring2")
 
-	assert_eq(view.item_at(view.slot_rect("weapon1").get_center()), bow)
+	assert_eq(view.item_at(view.slot_rect("weapon").get_center()), bow)
 	assert_eq(view.item_at(view.slot_rect("ring2").get_center()), ring)
 	assert_null(view.item_at(view.slot_rect("ring1").get_center()))
 	assert_eq(view.slot_at(view.slot_rect("armor").get_center()), "armor")
@@ -86,7 +86,7 @@ func test_インベントリのアイテムをクリックすると装備する(
 
 	_click(view.cell_center(Vector2i(0, 0)))
 
-	assert_eq(equipment.get_item("weapon1"), bow)
+	assert_eq(equipment.get_item("weapon"), bow)
 	assert_signal_emitted(view, "equipment_changed")
 
 
@@ -96,9 +96,9 @@ func test_装備欄をクリックすると外す():
 	equipment.equip(bow, inventory)
 	watch_signals(view)
 
-	_click(view.slot_rect("weapon1").get_center())
+	_click(view.slot_rect("weapon").get_center())
 
-	assert_null(equipment.get_item("weapon1"))
+	assert_null(equipment.get_item("weapon"))
 	assert_true(inventory.items.has(bow))
 	assert_signal_emitted(view, "equipment_changed")
 
@@ -119,7 +119,7 @@ func test_ドラッグしてマス目の中の別の所へ動かせる():
 	_drag(view.cell_center(Vector2i(0, 0)), view.cell_center(Vector2i(5, 1)))
 
 	assert_eq(inventory.position_of(bow), Vector2i(5, 1))
-	assert_null(equipment.get_item("weapon1"))
+	assert_null(equipment.get_item("weapon"))
 
 
 func test_掴んだ位置を保ったまま動かす():
@@ -161,9 +161,9 @@ func test_合わない装備欄へドラッグしても装備しない():
 	var ring := _item(Vector2i.ONE, "ring")
 	inventory.add(ring)
 
-	_drag(view.cell_center(Vector2i(0, 0)), view.slot_rect("weapon1").get_center())
+	_drag(view.cell_center(Vector2i(0, 0)), view.slot_rect("weapon").get_center())
 
-	assert_null(equipment.get_item("weapon1"))
+	assert_null(equipment.get_item("weapon"))
 	assert_eq(inventory.position_of(ring), Vector2i(0, 0))
 
 
@@ -175,11 +175,11 @@ func test_装備欄からマス目へドラッグすると外してそこに置�
 
 	# 装備欄では中央に描くので、中央を掴むと左上までのずれは (1, 1.5) マス分。
 	# (3, 0) を左上にするには、(3, 1) のマスの中央から半マス右で離す
-	var grab: Vector2 = view.slot_rect("weapon1").get_center()
+	var grab: Vector2 = view.slot_rect("weapon").get_center()
 	var drop: Vector2 = view.cell_center(Vector2i(3, 1)) + Vector2(InventoryView.CELL / 2.0, 0)
 	_drag(grab, drop)
 
-	assert_null(equipment.get_item("weapon1"))
+	assert_null(equipment.get_item("weapon"))
 	assert_eq(inventory.position_of(bow), Vector2i(3, 0))
 	assert_signal_emitted(view, "equipment_changed")
 

@@ -56,8 +56,7 @@ func test_保存して読み込むとすべて元どおりになる():
 	assert_eq(serializer.to_json(restored.tree), serializer.to_json(allocation.tree))
 	var item: Item = run["inventory"].items[0]
 	assert_eq([item.base_id, item.rarity, run["inventory"].position_of(item)], ["crossbow", "epic", Vector2i(3, 2)])
-	assert_eq(run["equipment"].get_item("weapon1").base_id, "short_bow")
-	assert_null(run["equipment"].get_item("weapon2"))
+	assert_eq(run["equipment"].get_item("weapon").base_id, "short_bow")
 
 
 func test_アイテムは種類とレアリティだけを保存し性能は今のゲームのものになる():
@@ -123,3 +122,22 @@ func test_クレジットができる前の保存は0クレジットで続けら
 
 	assert_eq(run["shop"].credits, 0)
 	assert_eq(run["stage_number"], 5)
+
+
+func test_武器が2つだった頃の保存は1つ目を武器の欄に入れ2つ目をインベントリに戻す():
+	_save()
+	var file := FileAccess.open(RunSave.path, FileAccess.READ)
+	var data: Dictionary = JSON.parse_string(file.get_as_text())
+	file.close()
+	var slots: Dictionary = data["equipment"]
+	slots["weapon1"] = slots["weapon"]
+	slots.erase("weapon")
+	slots["weapon2"] = {"base": "crossbow", "rarity": "rare"}
+	file = FileAccess.open(RunSave.path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+
+	var run := RunSave.load_run()
+
+	assert_eq(run["equipment"].get_item("weapon").base_id, "short_bow")
+	assert_true(run["inventory"].items.any(func(item: Item): return item.base_id == "crossbow" and item.rarity == "rare"))

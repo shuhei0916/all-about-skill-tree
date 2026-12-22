@@ -1,12 +1,13 @@
 class_name Equipment
 extends RefCounted
-## 装備欄: 武器×2・防具・指輪×2。武器の攻撃の値は武器ごとに（weapons）、装備の効果は
+## 装備欄: 武器・防具・指輪×2。武器の攻撃の値は（weapons）、装備の効果は
 ## スキルツリーの効果に足して（sources）ウェーブに渡す。
 
-const SLOTS: Array[String] = ["weapon1", "weapon2", "armor", "ring1", "ring2"]
-const SLOT_LABELS := {"weapon1": "武器", "weapon2": "武器", "armor": "防具", "ring1": "指輪", "ring2": "指輪"}
+## 武器は1つだけ（スキルが主な攻撃なので、武器はスキルの元になるダメージと初期スキルを決める）
+const SLOTS: Array[String] = ["weapon", "armor", "ring1", "ring2"]
+const SLOT_LABELS := {"weapon": "武器", "armor": "防具", "ring1": "指輪", "ring2": "指輪"}
 ## ランの開始時に装備しているアイテムのベース
-const STARTER_BASES := {"weapon1": "short_bow", "armor": "leather_armor"}
+const STARTER_BASES := {"weapon": "short_bow", "armor": "leather_armor"}
 
 ## スロット -> アイテム
 var _items := {}
@@ -46,9 +47,9 @@ func slot_of(item: Item) -> String:
 	return ""
 
 
-## item が入れるスロット。武器と指輪は、2つある欄のどちらにも入る。
+## item が入れるスロット。指輪は、2つある欄のどちらにも入る。
 static func slots_for(item: Item) -> Array[String]:
-	if item.slot == "weapon" or item.slot == "ring":
+	if item.slot == "ring":
 		return [item.slot + "1", item.slot + "2"]
 	return [item.slot]
 

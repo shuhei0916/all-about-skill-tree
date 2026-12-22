@@ -51,7 +51,7 @@ func test_装備中のものに合成すると装備したままになる():
 
 	var result := ItemMerge.merge(source, worn, inventory, equipment)
 
-	assert_eq(equipment.get_item("weapon1"), result)
+	assert_eq(equipment.get_item("weapon"), result)
 	assert_eq(inventory.items.size(), 0)
 
 
@@ -62,7 +62,7 @@ func test_装備中のものをインベントリのものに重ねるとイン�
 
 	var result := ItemMerge.merge(worn, target, inventory, equipment)
 
-	assert_null(equipment.get_item("weapon1"))
+	assert_null(equipment.get_item("weapon"))
 	assert_eq(inventory.items, [result] as Array[Item])
 
 
