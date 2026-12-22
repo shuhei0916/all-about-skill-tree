@@ -247,7 +247,7 @@ func test_アイテムを売るとステータスとクレジットに反映さ�
 	assert_null(main._equipment.get_item("armor"))
 	assert_eq(main._credits_label.text, "クレジット 1")
 	assert_eq(main._stat_panel._value_labels["defense"].text, "0")
-	assert_eq(RunSave.load_run()["credits"], 1)
+	assert_eq(RunSave.load_run()["shop"].credits, 1)
 
 
 func test_入りきらないアイテムは売却しレアリティの高いものを優先して残す():
@@ -272,3 +272,45 @@ func test_やり直すとクレジットは0に戻る():
 func test_EXPを買うボタンは左の欄に収まる():
 	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(main._exp_button.get_global_rect()))
 	assert_lte(main._exp_button.get_global_rect().end.y, main._stat_panel.get_global_rect().position.y)
+
+
+func test_ウェーブをクリアすると店に品が並び買うとインベントリに入る():
+	_clear(func(stage: Stage): stage.credits = 50)
+	var item: Item = main._shop.offers[0]
+	assert_not_null(item)
+
+	main._shop_view.buy_requested.emit(0)
+
+	assert_true(main._inventory.items.has(item))
+	assert_eq(main._credits_label.text, "クレジット %d" % (50 - Shop.buy_price(item)))
+	assert_null(RunSave.load_run()["shop"].offers[0], "買ったことも保存する")
+
+
+func test_クレジットが足りないと店の品は買えず理由が出る():
+	main._shop.credits = 0
+
+	main._shop_view.buy_requested.emit(0)
+
+	assert_eq(main._inventory.items.size(), 0)
+	assert_eq(main._floating_message.text, "クレジットが足りない")
+
+
+func test_リロールのボタンで品ぞろえが替わり値段が上がる():
+	main._shop.credits = 10
+	main._refresh_status()
+	var price: int = main._shop.reroll_price()
+	assert_string_contains(main._reroll_button.text, str(price))
+
+	main._reroll_button.pressed.emit()
+
+	assert_eq(main._shop.credits, 10 - price)
+	assert_string_contains(main._reroll_button.text, str(price + Shop.REROLL_STEP))
+
+
+func test_店は中央の列でツリーの下に収まる():
+	var shop: Rect2 = main._shop_view.get_global_rect()
+
+	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(shop), str(shop))
+	assert_lte(main._view.get_global_rect().end.y, shop.position.y)
+	assert_lte(main._stat_panel.get_global_rect().end.x, shop.position.x)
+	assert_lte(shop.end.x, main._inventory_view.get_global_rect().position.x)

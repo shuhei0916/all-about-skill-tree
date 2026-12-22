@@ -7,6 +7,7 @@ var allocation: SkillAllocation
 var level: PlayerLevel
 var inventory: Inventory
 var equipment: Equipment
+var shop: Shop
 
 
 func before_each():
@@ -21,6 +22,10 @@ func before_each():
 	inventory = Inventory.new()
 	inventory.place(ItemGenerator.create("crossbow", "epic"), Vector2i(3, 2))
 	equipment = Equipment.starter()
+	shop = Shop.new()
+	shop.credits = 12
+	shop.offers = [ItemGenerator.create("wand", "rare"), null, ItemGenerator.create("robe", "common"), null]
+	shop.rerolls = 2
 
 
 func after_each():
@@ -29,7 +34,7 @@ func after_each():
 
 
 func _save() -> void:
-	RunSave.save(allocation, level, 5, inventory, equipment, 12)
+	RunSave.save(allocation, level, 5, inventory, equipment, shop)
 
 
 func test_保存して読み込むとすべて元どおりになる():
@@ -40,7 +45,10 @@ func test_保存して読み込むとすべて元どおりになる():
 	assert_eq(run["stage_number"], 5)
 	assert_eq(run["level"].level, 4)
 	assert_eq(run["level"].exp, 2)
-	assert_eq(run["credits"], 12)
+	assert_eq(run["shop"].credits, 12)
+	assert_eq(run["shop"].offers.map(func(item): return null if item == null else [item.base_id, item.rarity]),
+		[["wand", "rare"], null, ["robe", "common"], null], "店の品ぞろえも残す（閉じて開き直すだけで品が替わらないように）")
+	assert_eq(run["shop"].rerolls, 2)
 	var restored: SkillAllocation = run["allocation"]
 	assert_eq(restored.points, 1)
 	assert_eq(restored.unlocked_nodes().map(func(n): return n.id), allocation.unlocked_nodes().map(func(n): return n.id))
@@ -113,5 +121,5 @@ func test_クレジットができる前の保存は0クレジットで続けら
 
 	var run := RunSave.load_run()
 
-	assert_eq(run["credits"], 0)
+	assert_eq(run["shop"].credits, 0)
 	assert_eq(run["stage_number"], 5)

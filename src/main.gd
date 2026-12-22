@@ -18,8 +18,10 @@ var _route_bar: RouteBar
 ## ウェーブで拾ったアイテムと装備。ランをやり直すと空に戻る
 var _inventory := Inventory.new()
 var _equipment := Equipment.new()
-## クレジットと、売却・EXPの購入
+## クレジットと、売却・EXPとアイテムの購入
 var _shop := Shop.new()
+## 店の品ぞろえ用の乱数
+var _shop_rng := RandomNumberGenerator.new()
 
 var _tree_screen: Control
 var _stage_view: StageView
@@ -37,6 +39,8 @@ var _level_label: Label
 var _points_label: Label
 var _credits_label: Label
 var _exp_button: Button
+var _shop_view: ShopView
+var _reroll_button: Button
 var _stat_panel: StatPanel
 ## レアリティ -> 今のレベルでのドロップ率のラベル
 var _odds_labels := {}
@@ -64,6 +68,7 @@ var _open_dialog: FileDialog
 func _ready() -> void:
 	# 一時停止中も Esc を受け取れるようにする。ウェーブだけは一時停止で止まる
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_shop_rng.randomize()
 	_build_ui()
 	var run := RunSave.load_run()
 	if run.is_empty():
@@ -92,8 +97,9 @@ func _restore_run(run: Dictionary) -> void:
 	_level = run["level"]
 	_inventory = run["inventory"]
 	_equipment = run["equipment"]
-	_shop = Shop.new()
-	_shop.credits = run["credits"]
+	_shop = run["shop"]
+	if _shop.offers.size() != Shop.OFFER_COUNT:
+		_shop.restock(_shop_rng, _level)
 	_stage_number = run["stage_number"]
 	_title_label.text = "スキルツリー"
 	_message_label.text = ""
@@ -101,7 +107,7 @@ func _restore_run(run: Dictionary) -> void:
 
 
 func _autosave() -> void:
-	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop.credits)
+	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop)
 
 
 func _build_ui() -> void:
@@ -149,6 +155,7 @@ func _build_ui() -> void:
 	_view.gui_input.connect(_on_view_gui_input.bind(_view))
 	_view.mouse_exited.connect(func(): _hide_tooltip())
 	center.add_child(_view)
+	center.add_child(_make_shop_row())
 
 	var hint := _make_label("緑のノードをクリックで取得　ホイールで拡縮　ドラッグで移動　Esc でメニュー")
 	hint.add_theme_color_override("font_color", Color("6f7483"))
@@ -250,6 +257,24 @@ func _make_status_column() -> Control:
 	var column := _make_column([frame])
 	column.custom_minimum_size.x = 276
 	return column
+
+
+## ツリーの下の店: 棚とリロールのボタン。
+func _make_shop_row() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_shop_view = ShopView.new()
+	_shop_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_view.item_hovered.connect(_on_shop_item_hovered)
+	_shop_view.buy_requested.connect(_on_buy_requested)
+	_shop_view.gui_input.connect(_on_view_gui_input.bind(_shop_view))
+	row.add_child(_shop_view)
+	_reroll_button = _make_button("", _reroll)
+	_reroll_button.custom_minimum_size = Vector2(96, 0)
+	_reroll_button.size_flags_vertical = Control.SIZE_SHRINK_END
+	_reroll_button.custom_minimum_size.y = ShopView.HEIGHT - ShopView.HEADER
+	row.add_child(_reroll_button)
+	return row
 
 
 ## アイテムが落ちるときの、今のレベルでのレアリティごとの確率を、レアリティの色で並べる。
@@ -425,6 +450,7 @@ func _show_tree(tree: SkillTree) -> void:
 	_inventory = Inventory.new()
 	_equipment = Equipment.starter()
 	_shop = Shop.new()
+	_shop.restock(_shop_rng, _level)
 	_allocation.extra_sources = _equipment.sources()
 	_stage_number = 1
 	_title_label.text = "スキルツリー"
@@ -435,6 +461,7 @@ func _show_tree(tree: SkillTree) -> void:
 ## 今のランのツリー・アイテム・ステータスを画面に出す。
 func _show_run() -> void:
 	_inventory_view.show_items(_inventory, _equipment)
+	_shop_view.show_shop(_shop)
 	_view.set_tree(_allocation.tree, _allocation)
 	_refresh_status()
 
@@ -490,6 +517,7 @@ func _on_stage_finished(stage: Stage) -> void:
 		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　クレジット +%d　アイテム +%d" \
 			% [stage.kills, stage.exp, gained, stage.credits, stage.loot.size()]
 		_store_loot(stage.loot)
+		_shop.restock(_shop_rng, _level)
 		_refresh_status()
 		_autosave()
 	else:
@@ -522,6 +550,9 @@ func _refresh_status() -> void:
 	_points_label.add_theme_color_override("font_color", Color("f2c14e") if _allocation.points > 0 else Color("b8bcc8"))
 	_credits_label.text = "クレジット %d" % _shop.credits
 	_exp_button.disabled = not _shop.can_buy_exp()
+	_reroll_button.text = "リロール\n%d" % _shop.reroll_price()
+	_reroll_button.disabled = not _shop.can_reroll()
+	_shop_view.queue_redraw()
 	_start_button.text = "GO（ウェーブ %d / %d）" % [_stage_number, StageRoute.LENGTH]
 	_route_bar.current = _stage_number
 	_stat_panel.show_stats(_allocation.stats())
@@ -626,6 +657,37 @@ func _buy_exp() -> void:
 		_sound.play("unlock")
 	_refresh_status()
 	_autosave()
+
+
+func _on_shop_item_hovered(item: Item) -> void:
+	if item == null:
+		_hide_tooltip()
+		return
+	_hovered_item = item
+	_tooltip.show_item(item, _equipment, _allocation.unlocked_effects())
+	_anchor_side = 0
+	_move_tooltip()
+	_update_compare()
+
+
+func _on_buy_requested(index: int) -> void:
+	var reason := _shop.buy_failure(index, _inventory)
+	if reason != "":
+		_sound.play("deny")
+		_floating_message.popup(reason, _cursor)
+		return
+	_shop.buy(index, _inventory)
+	_sound.play("coin")
+	_inventory_view.queue_redraw()
+	_refresh_status()
+	_autosave()
+
+
+func _reroll() -> void:
+	if _shop.reroll(_shop_rng, _level):
+		_hide_tooltip()
+		_refresh_status()
+		_autosave()
 
 
 func _on_merge_failed(reason: String) -> void:

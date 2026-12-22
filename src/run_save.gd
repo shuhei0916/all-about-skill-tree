@@ -1,6 +1,6 @@
 class_name RunSave
 extends RefCounted
-## ランの途中経過を1つだけ自動で保存する。ウェーブの合間の状態（ツリー・取得したノード・レベル・次のウェーブ・アイテム）を残し、
+## ランの途中経過を1つだけ自動で保存する。ウェーブの合間の状態（ツリー・取得したノード・レベル・次のウェーブ・アイテム・店）を残し、
 ## ウェーブの途中で閉じたときは、そのウェーブの始めに戻る。
 ## アイテムは種類とレアリティだけを残すので、ゲームの調整で変わった性能は、続きから始めたときに新しいものになる。
 
@@ -11,7 +11,7 @@ const DEFAULT_PATH := "user://run.json"
 static var path := DEFAULT_PATH
 
 
-static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: int, inventory: Inventory, equipment: Equipment, credits: int) -> void:
+static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: int, inventory: Inventory, equipment: Equipment, shop: Shop) -> void:
 	if path == "":
 		return
 	var items := inventory.items.map(func(item: Item):
@@ -28,7 +28,9 @@ static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: 
 		"points": allocation.points,
 		"level": level.level,
 		"exp": level.exp,
-		"credits": credits,
+		"credits": shop.credits,
+		"offers": shop.offers.map(func(item): return null if item == null else _item_to_dict(item)),
+		"rerolls": shop.rerolls,
 		"stage_number": stage_number,
 		"inventory": items,
 		"equipment": slots,
@@ -45,7 +47,7 @@ static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: 
 		push_warning("自動保存できません: %s" % error_string(error))
 
 
-## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment", "credits"} を返す。なければ {}。
+## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment", "shop"} を返す。なければ {}。
 ## 読めない保存は、調べられるよう名前に .broken を付けて残し、{} を返す。
 static func load_run() -> Dictionary:
 	if path == "" or not FileAccess.file_exists(path):
@@ -91,9 +93,7 @@ static func _restore(data: Dictionary) -> Dictionary:
 		if item != null and Equipment.slots_for(item).has(slot):
 			equipment.put(slot, item)
 	allocation.extra_sources = equipment.sources()
-	# クレジットができる前の保存には "credits" がない
-	var credits = data.get("credits", 0.0)
-	return {"credits": int(credits) if credits is float else 0, "allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
+	return {"shop": _restore_shop(data), "allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
 		"stage_number": clampi(int(data["stage_number"]), 1, StageRoute.LENGTH)}
 
 
@@ -107,3 +107,16 @@ static func _item_from_dict(data: Dictionary) -> Item:
 	if base.is_empty() or not ItemGenerator.rarities_of(base).has(data.get("rarity")):
 		return null
 	return ItemGenerator.create(data["base"], data["rarity"])
+
+
+## クレジットや店ができる前の保存には "credits" や "offers" がない。そのときは0クレジットで、品ぞろえは空（Main が並べ直す）。
+static func _restore_shop(data: Dictionary) -> Shop:
+	var shop := Shop.new()
+	var credits = data.get("credits", 0.0)
+	shop.credits = int(credits) if credits is float else 0
+	var rerolls = data.get("rerolls", 0.0)
+	shop.rerolls = int(rerolls) if rerolls is float else 0
+	var offers = data.get("offers", [])
+	if offers is Array:
+		shop.offers = offers.map(func(entry): return _item_from_dict(entry) if entry is Dictionary else null)
+	return shop
