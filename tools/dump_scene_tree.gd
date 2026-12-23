@@ -32,6 +32,8 @@ func _initialize() -> void:
 	_args = _parse_args(OS.get_cmdline_user_args())
 	# 動作確認で、遊んでいる途中のセーブを読んだり上書きしたりしない
 	RunSave.path = ""
+	# 遊んでいる人のオプション（音量など）も読み書きしない
+	Settings.path = ""
 	_extra_props = String(_args.get("props", "")).split(",", false)
 	_run.call_deferred()
 

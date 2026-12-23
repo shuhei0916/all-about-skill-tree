@@ -67,3 +67,10 @@ func test_起動したときにすべての音を合成しておき初めて鳴�
 	var player := _player()
 
 	assert_eq(player._streams.size(), Sfx.NAMES.size())
+
+
+func test_効果音は効果音のバスで鳴らす():
+	var player := _player()
+
+	for voice in player._voices:
+		assert_eq(voice.bus, Settings.SFX_BUS)

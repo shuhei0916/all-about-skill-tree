@@ -27,6 +27,9 @@ var _tree_screen: Control
 var _stage_view: StageView
 var _start_button: Button
 var _pause_menu: Control
+var _options_menu: OptionsMenu
+## オプションの設定（音量・フルスクリーン）。起動したときに読んで効かせる
+var _settings: Settings
 ## 起動したときに途中経過があれば出す、「続きから」「最初から」の選択
 var _resume_menu: Control
 var _resume_label: Label
@@ -75,6 +78,8 @@ func _ready() -> void:
 	# 一時停止中も Esc を受け取れるようにする。ウェーブだけは一時停止で止まる
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_shop_rng.randomize()
+	_settings = Settings.load_settings()
+	_settings.apply()
 	_build_ui()
 	var run := RunSave.load_run()
 	if run.is_empty():
@@ -190,6 +195,10 @@ func _build_ui() -> void:
 
 	_pause_menu = _make_pause_menu()
 	add_child(_pause_menu)
+	_options_menu = OptionsMenu.new(_settings)
+	_options_menu.back_button.pressed.connect(func(): _sound.play("click"))
+	_options_menu.closed.connect(func(): _pause_menu.show())
+	add_child(_options_menu)
 	# 開発用のコマンド欄は、開発中の実行（エディタからなど）でだけ作る
 	if OS.is_debug_build():
 		_debug_console = DebugConsole.new()
@@ -427,6 +436,7 @@ func _make_pause_menu() -> Control:
 	var overlay := parts[0]
 	var menu := parts[1]
 	menu.add_child(_make_button("再開", _toggle_pause))
+	menu.add_child(_make_button("オプション", _open_options))
 	menu.add_child(_make_button("ゲームを終了", func(): get_tree().quit()))
 
 	# 開発用: シードからツリーを作り直す・ツリーを保存して読み込む。どれも実行するとツリー画面に戻る
@@ -472,9 +482,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_debug_console.open()
 		get_viewport().set_input_as_handled()
 		return
-	if event.keycode == KEY_ESCAPE and not _resume_menu.visible:
+	if event.keycode == KEY_ESCAPE and not _resume_menu.visible and not _options_menu.visible:
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
+
+
+## 一時停止したまま、一時停止メニューの代わりにオプションを出す。戻ると一時停止メニューに戻る
+func _open_options() -> void:
+	_pause_menu.hide()
+	_options_menu.open()
 
 
 func _toggle_pause() -> void:

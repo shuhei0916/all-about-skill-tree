@@ -12,6 +12,7 @@ func before_each():
 	# 遊んでいる途中のセーブを、テストで読んだり上書きしたりしない
 	RunSave.path = SAVE
 	RunSave.remove()
+	Settings.path = ""
 	var viewport: SubViewport = add_child_autofree(SubViewport.new())
 	viewport.size = SCREEN
 	main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
@@ -25,6 +26,7 @@ func before_each():
 func after_each():
 	RunSave.remove()
 	RunSave.path = RunSave.DEFAULT_PATH
+	Settings.path = Settings.DEFAULT_PATH
 
 
 ## 同じセーブを読む、別の起動
@@ -458,3 +460,17 @@ func test_武器のスキルの枠もドラッグしてほかのスキルと順�
 	main._start_stage()
 	assert_eq(main._stage_view.stage.skills, [first, "shot"] as Array[String])
 	main._show_tree_screen()
+
+
+func test_一時停止メニューからオプションを開き戻ると一時停止メニューに戻る():
+	main._toggle_pause()
+	var button: Button = main._pause_menu.find_children("*", "Button", true, false).filter(func(b: Button): return b.text == "オプション")[0]
+	button.pressed.emit()
+
+	assert_true(main._options_menu.visible)
+	assert_false(main._pause_menu.visible)
+	main._options_menu.back_button.pressed.emit()
+	assert_false(main._options_menu.visible)
+	assert_true(main._pause_menu.visible)
+	assert_true(main.get_tree().paused)
+	main._toggle_pause()

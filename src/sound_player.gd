@@ -27,6 +27,8 @@ func _init() -> void:
 	for i in VOICES:
 		var voice := AudioStreamPlayer.new()
 		voice.volume_db = VOLUME_DB
+		Settings.sfx_bus()
+		voice.bus = Settings.SFX_BUS
 		add_child(voice)
 		_voices.append(voice)
 		_busy_until.append(0.0)
