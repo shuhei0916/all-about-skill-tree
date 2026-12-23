@@ -41,6 +41,13 @@ func test_音量を動かすと設定が変わって保存される():
 	assert_almost_eq(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(Settings.SFX_BUS)), linear_to_db(0.2), 0.01)
 
 
+func test_音楽の音量も変えられる():
+	menu.open()
+	menu.music_slider.value = 0.4
+
+	assert_almost_eq(settings.music_volume, 0.4, 0.0001)
+
+
 func test_戻るで閉じてclosedを出す():
 	menu.open()
 	menu.back_button.pressed.emit()

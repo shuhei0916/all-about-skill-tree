@@ -21,6 +21,7 @@ func test_既定は音量が最大でフルスクリーンではない():
 
 	assert_eq(settings.master_volume, 1.0)
 	assert_eq(settings.sfx_volume, 1.0)
+	assert_eq(settings.music_volume, Settings.DEFAULT_MUSIC_VOLUME)
 	assert_false(settings.fullscreen)
 
 
@@ -28,12 +29,14 @@ func test_保存して読み込むと同じ値になる():
 	var settings := Settings.new()
 	settings.master_volume = 0.4
 	settings.sfx_volume = 0.7
+	settings.music_volume = 0.3
 	settings.fullscreen = true
 	settings.save()
 
 	var loaded := Settings.load_settings()
 	assert_almost_eq(loaded.master_volume, 0.4, 0.0001)
 	assert_almost_eq(loaded.sfx_volume, 0.7, 0.0001)
+	assert_almost_eq(loaded.music_volume, 0.3, 0.0001)
 	assert_true(loaded.fullscreen)
 
 
@@ -67,3 +70,6 @@ func test_音量は全体と効果音のバスに掛かり0なら消音する():
 	assert_almost_eq(AudioServer.get_bus_volume_db(master), linear_to_db(0.5), 0.01)
 	assert_false(AudioServer.is_bus_mute(master))
 	assert_true(AudioServer.is_bus_mute(sfx))
+	var music := AudioServer.get_bus_index(Settings.MUSIC_BUS)
+	assert_gt(music, 0, "音楽のバスがある")
+	assert_almost_eq(AudioServer.get_bus_volume_db(music), linear_to_db(settings.music_volume), 0.01)

@@ -419,6 +419,13 @@ func _cast_skills(delta: float) -> void:
 		skill_index = (skill_index + 1) % skills.size()
 
 
+## 拍を数える時計と格子を替える（曲が替わったとき）。前の時計の時刻とは比べず、新しい時計の今から数え直す
+func use_music(music_clock: SongClock, grid: BeatGrid) -> void:
+	clock = music_clock
+	beat_grid = grid
+	_last_beat_time = NAN
+
+
 ## time までに引かれた、スキルを撃つ拍の線の番号
 func _beat_line(time: float) -> int:
 	return floori((time - beat_grid.offset) / _cast_step() + 1e-6)

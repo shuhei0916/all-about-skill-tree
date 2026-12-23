@@ -13,6 +13,7 @@ func before_each():
 	RunSave.path = SAVE
 	RunSave.remove()
 	Settings.path = ""
+	Bgm.autoplay = false
 	var viewport: SubViewport = add_child_autofree(SubViewport.new())
 	viewport.size = SCREEN
 	main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
@@ -27,6 +28,7 @@ func after_each():
 	RunSave.remove()
 	RunSave.path = RunSave.DEFAULT_PATH
 	Settings.path = Settings.DEFAULT_PATH
+	Bgm.autoplay = true
 
 
 ## 同じセーブを読む、別の起動
@@ -474,3 +476,14 @@ func test_一時停止メニューからオプションを開き戻ると一時�
 	assert_true(main._pause_menu.visible)
 	assert_true(main.get_tree().paused)
 	main._toggle_pause()
+
+
+func test_曲が流れていればウェーブに曲の時計と拍を渡す():
+	Bgm.music_dir = "res://addons/song_analysis/test/fixtures"
+	main._bgm.play_next()
+	main._start_stage()
+
+	var stage: Stage = main._stage_view.stage
+	assert_eq(stage.clock, main._bgm.clock)
+	assert_eq(stage.beat_grid, main._bgm.grid)
+	Bgm.music_dir = Bgm.DEFAULT_MUSIC_DIR

@@ -71,6 +71,8 @@ var _cursor := Vector2.ZERO
 var _save_dialog: FileDialog
 ## 効果音。一時停止メニューのボタンでも鳴るよう、Main と同じく一時停止中も動く
 var _sound: SoundPlayer
+## BGM。流していれば、ウェーブのスキルは曲の拍で撃つ
+var _bgm: Bgm
 var _open_dialog: FileDialog
 
 
@@ -89,6 +91,8 @@ func _ready() -> void:
 		_resume_label.text = "ウェーブ %d / %d　レベル %d" % [_stage_number, StageRoute.LENGTH, _level.level]
 		_show_tree_screen()
 		_resume_menu.show()
+	if Bgm.autoplay:
+		_bgm.play_next()
 	if OS.is_debug_build():
 		DebugCommands.run_args(self, OS.get_cmdline_user_args())
 
@@ -127,6 +131,9 @@ func _autosave() -> void:
 func _build_ui() -> void:
 	_sound = SoundPlayer.new()
 	add_child(_sound)
+	_bgm = Bgm.new()
+	_bgm.song_changed.connect(_on_song_changed)
+	add_child(_bgm)
 
 	var background := ColorRect.new()
 	background.color = Color("1b1d23")
@@ -595,7 +602,15 @@ func _start_stage() -> void:
 	var stage := Stage.new(_allocation.all_effects(), randi(), _stage_number, _level, _equipment.weapons())
 	stage.invincible = _god
 	stage.skills.assign(_skills.filter(func(s: String): return s != "").map(_resolve_skill))
+	if _bgm.has_music():
+		stage.use_music(_bgm.clock, _bgm.grid)
 	_stage_view.start(stage, _level)
+
+
+## 曲が替わったら、戦っているウェーブも新しい曲の拍で撃つ
+func _on_song_changed() -> void:
+	if _stage_view.stage != null:
+		_stage_view.stage.use_music(_bgm.clock, _bgm.grid)
 
 
 func _on_stage_finished(stage: Stage) -> void:

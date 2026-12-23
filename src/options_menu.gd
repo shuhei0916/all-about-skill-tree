@@ -7,6 +7,7 @@ signal closed
 var settings: Settings
 var master_slider: HSlider
 var sfx_slider: HSlider
+var music_slider: HSlider
 ## オン・オフを文字で出す切り替えのボタン
 var fullscreen_check: Button
 var back_button: Button
@@ -50,6 +51,7 @@ func _init(target: Settings) -> void:
 	column.add_child(grid)
 	master_slider = _add_slider(grid, "全体の音量", func(value: float): settings.master_volume = value)
 	sfx_slider = _add_slider(grid, "効果音の音量", func(value: float): settings.sfx_volume = value)
+	music_slider = _add_slider(grid, "音楽の音量", func(value: float): settings.music_volume = value)
 	fullscreen_check = Button.new()
 	fullscreen_check.toggle_mode = true
 	fullscreen_check.custom_minimum_size.x = 80
@@ -71,6 +73,7 @@ func _init(target: Settings) -> void:
 func open() -> void:
 	master_slider.set_value_no_signal(settings.master_volume)
 	sfx_slider.set_value_no_signal(settings.sfx_volume)
+	music_slider.set_value_no_signal(settings.music_volume)
 	fullscreen_check.set_pressed_no_signal(settings.fullscreen)
 	_update_toggle_text()
 	show()

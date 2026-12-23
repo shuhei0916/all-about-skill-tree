@@ -158,6 +158,18 @@ func test_拍は曲の時計で数えるのでウェーブの途中から始ま�
 	assert_eq(_run(stage, 0.1).size(), 1, "曲の 11 秒（拍の線）で撃つ")
 
 
+func test_曲の時計と拍を替えると前の時計とは比べずに新しい拍で数え直す():
+	var stage := _stage(["slam"])
+	_run(stage, 0.9)
+	var clock := TimerClock.new(1000.0)
+	clock.advance(0.2)
+
+	stage.use_music(clock, BeatGrid.new(60.0, 0.0))
+
+	assert_eq(_run(stage, 0.5).size(), 0, "時計が巻き戻っても撃たず、余分にも撃たない")
+	assert_eq(_run(stage, 1.4).size(), 1, "曲の 2 秒（2拍目）で撃つ")
+
+
 func test_攻撃速度を上げても撃つ間隔は拍に固定する():
 	var stage := _stage(["slam"], [{"type": "flat", "stat": "speed", "value": 100}])
 

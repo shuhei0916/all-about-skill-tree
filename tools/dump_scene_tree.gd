@@ -34,6 +34,8 @@ func _initialize() -> void:
 	RunSave.path = ""
 	# 遊んでいる人のオプション（音量など）も読み書きしない
 	Settings.path = ""
+	# 曲を流すとウェーブが曲の時計で進み、シナリオの時間とずれるので流さない
+	Bgm.autoplay = false
 	_extra_props = String(_args.get("props", "")).split(",", false)
 	_run.call_deferred()
 
