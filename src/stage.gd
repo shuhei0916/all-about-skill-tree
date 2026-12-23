@@ -132,6 +132,8 @@ var player_hit_at := -1.0
 var weapons: Array
 ## スキル列（Skills のスキル名）。左から順に撃ち、最後まで行ったら最初に戻る
 var skills: Array[String] = []
+## 開発用。ダメージを受けない（DebugCommands の god）
+var invincible := false
 
 var _effects: Array
 var _on_hits: Array
@@ -890,8 +892,10 @@ func _move_enemy_projectiles(delta: float) -> void:
 			enemy_projectiles.erase(projectile)
 
 
-## 敵の攻撃をプレイヤーに当てる。回避率の確率で避ける。
+## 敵の攻撃をプレイヤーに当てる。回避率の確率で避ける。無敵（開発用の god）なら受けない。
 func _hurt_player(attack: float, context: Dictionary) -> void:
+	if invincible:
+		return
 	var stats := Stats.calculate(_effects, context)
 	if stats["dodge"] > 0.0 and _rng.randf() * 100.0 < stats["dodge"]:
 		_trigger("dodge", player_position)

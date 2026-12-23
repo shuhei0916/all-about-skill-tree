@@ -45,6 +45,9 @@ var _shop_view: ShopView
 var _skills: Array[String] = _empty_skills()
 ## ツリーの下の中央のスキルバー。先頭に装備している武器の初期スキル（押しても替わらない）、続けてスキル列の枠
 var _skill_bar: SkillBar
+## 開発用のコマンド欄（開発中の実行でだけ作る）と、無敵か（コマンドの god）
+var _debug_console: DebugConsole
+var _god := false
 var _reroll_button: Button
 var _stat_panel: StatPanel
 ## 見出しの下に出す一言（結果の詳細や、保存・読み込みの結果）
@@ -76,11 +79,13 @@ func _ready() -> void:
 	var run := RunSave.load_run()
 	if run.is_empty():
 		_start_new_run()
-		return
-	_restore_run(run)
-	_resume_label.text = "ウェーブ %d / %d　レベル %d" % [_stage_number, StageRoute.LENGTH, _level.level]
-	_show_tree_screen()
-	_resume_menu.show()
+	else:
+		_restore_run(run)
+		_resume_label.text = "ウェーブ %d / %d　レベル %d" % [_stage_number, StageRoute.LENGTH, _level.level]
+		_show_tree_screen()
+		_resume_menu.show()
+	if OS.is_debug_build():
+		DebugCommands.run_args(self, OS.get_cmdline_user_args())
 
 
 ## 新しいツリーでランを始める。ゲームはツリー画面ではなく、ウェーブ1の戦闘から始まる。
@@ -185,6 +190,12 @@ func _build_ui() -> void:
 
 	_pause_menu = _make_pause_menu()
 	add_child(_pause_menu)
+	# 開発用のコマンド欄は、開発中の実行（エディタからなど）でだけ作る
+	if OS.is_debug_build():
+		_debug_console = DebugConsole.new()
+		_debug_console.main = self
+		_debug_console.position = Vector2(16, 60)
+		add_child(_debug_console)
 	_resume_menu = _make_resume_menu()
 	add_child(_resume_menu)
 
@@ -457,6 +468,10 @@ func _show_tree_screen() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	if event.keycode == KEY_SLASH and _debug_console != null and not _debug_console.visible:
+		_debug_console.open()
+		get_viewport().set_input_as_handled()
+		return
 	if event.keycode == KEY_ESCAPE and not _resume_menu.visible:
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -562,6 +577,7 @@ func _start_stage() -> void:
 	_hide_tooltip()
 	_stage_view.show()
 	var stage := Stage.new(_allocation.all_effects(), randi(), _stage_number, _level, _equipment.weapons())
+	stage.invincible = _god
 	stage.skills.assign(_skills.filter(func(s: String): return s != "").map(_resolve_skill))
 	_stage_view.start(stage, _level)
 
