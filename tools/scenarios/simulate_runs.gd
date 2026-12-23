@@ -90,9 +90,9 @@ func _prepare(scene: Node) -> void:
 	scene._refresh_status()
 
 
-## 強さの見積もり: 敵3体に当てたときの DPM（スキル列は覚えたスキル）と最大HP・防御力・回避。
+## 強さの見積もり: 敵3体に当てたときの DPM（スキル列は武器のスキルと覚えたスキル）と最大HP・防御力・回避。
 func _score(scene: Node, effects: Array) -> float:
-	var skills := []
+	var skills := [scene._resolve_skill(Skills.WEAPON)]
 	for effect in effects:
 		if effect["type"] == "skill" and skills.size() < Skills.SLOT_COUNT and not skills.has(effect["skill"]):
 			skills.append(effect["skill"])
@@ -130,7 +130,7 @@ func _equip(scene: Node) -> void:
 
 
 func _weapon_dpm(scene: Node) -> float:
-	var skills: Array = scene._skills.filter(func(s: String): return s != "")
+	var skills: Array = scene._skills.filter(func(s: String): return s != "").map(scene._resolve_skill)
 	return Dpm.total(scene._allocation.all_effects(), scene._equipment.weapons(), skills, 3)
 
 
