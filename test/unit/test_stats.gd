@@ -303,12 +303,10 @@ func test_一覧の分類には弾の数と貫通とノックバックのほか�
 	assert_eq(Stats.GROUPS.map(func(g): return g["label"]), ["生存", "火力", "機動", "成長"])
 
 
-func test_攻撃力は武器のダメージに攻撃速度は武器の速さに割合で掛かる():
-	var weapon := {"damage": 20, "interval": 0.5}
-	var stats := Stats.calculate([{"type": "flat", "stat": "attack", "value": 1}, {"type": "flat", "stat": "speed", "value": 50}], {}, weapon)
+func test_攻撃力は武器のダメージに割合で掛かる():
+	var weapon := {"damage": 20}
 
 	assert_almost_eq(Stats.weapon_damage(Stats.calculate([{"type": "flat", "stat": "attack", "value": 5}], {}, weapon), weapon), 21.0, 0.001, "攻撃力 +5% でダメージが5%増える")
-	assert_almost_eq(Stats.attacks_per_second(stats, weapon), 3.0, 0.001)
 	assert_almost_eq(Stats.weapon_damage(Stats.calculate([]), {}), 10.0, 0.001, "武器がなければ基本の攻撃")
 
 

@@ -141,3 +141,11 @@ func test_武器が2つだった頃の保存は1つ目を武器の欄に入れ2�
 
 	assert_eq(run["equipment"].get_item("weapon").base_id, "short_bow")
 	assert_true(run["inventory"].items.any(func(item: Item): return item.base_id == "crossbow" and item.rarity == "rare"))
+
+
+func test_武器の枠がなかった頃のスキル列は先頭に武器の枠を足して読む():
+	RunSave.save(allocation, level, 5, inventory, equipment, shop, ["slam", "", ""] as Array[String])
+	assert_eq(RunSave.load_run()["skills"], [Skills.WEAPON, "slam", "", ""] as Array[String])
+
+	RunSave.save(allocation, level, 5, inventory, equipment, shop, ["slam", Skills.WEAPON, "", ""] as Array[String])
+	assert_eq(RunSave.load_run()["skills"], ["slam", Skills.WEAPON, "", ""] as Array[String])

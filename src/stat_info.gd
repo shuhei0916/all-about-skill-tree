@@ -15,7 +15,7 @@ static func meaning(stat: String, value: float) -> Array[String]:
 			var rate := roundi((Stats.damage_rate(value) - 1.0) * 100.0)
 			return ["敵から受けるダメージが %d%% %s" % [absi(rate), "増える" if rate > 0 else "減る"]]
 		"speed":
-			return ["武器の攻撃の速さに掛かる"]
+			return ["スキルを撃つ速さに掛かる"]
 		"crit_chance":
 			return ["攻撃が %d%% の確率でクリティカルになる" % shown]
 		"crit_damage":
@@ -70,7 +70,6 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else "") \
 			+ (" × %d連射" % int(weapon["burst"]) if weapon.get("burst", 1) > 1 else "") + _scaling_text(weapon),
 			["attack", "projectile_count"] + weapon.get("scaling", {}).keys(), stats, own),
-		_weapon_line("攻撃間隔", "%s 秒" % _number(1.0 / Stats.attacks_per_second(stats, weapon)), ["speed"], stats, own),
 		_weapon_line("射程", "%d" % roundi(stats["range"]), ["range"], stats, own),
 	]
 	if roundi(stats["knockback"]) > 0:

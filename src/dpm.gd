@@ -11,18 +11,7 @@ static func hit(stats: Dictionary, spec: Dictionary) -> float:
 	return Stats.skill_damage(stats, spec) * (1.0 + crit_rate * (stats["crit_damage"] / 100.0 - 1.0))
 
 
-## weapon の初期スキル（射撃・ストライク）の DPM。
-static func of_weapon(effects: Array, weapon: Dictionary, crowd := 1) -> float:
-	var stats := Stats.calculate(effects, {}, weapon)
-	var skill: String = weapon.get("skill", "shot")
-	var targets := 1
-	if skill == "shot":
-		targets = mini(int(stats["projectile_count"]), crowd)
-	return hit(stats, Skills.damage_spec(skill, "damage", effects, weapon)) * targets * weapon.get("burst", 1) \
-		* Stats.attacks_per_second(stats, weapon) * 60.0
-
-
-## スキル列の skills それぞれの DPM（スキル名 -> DPM）。weapon は1つ目の武器（射程などの武器のステータスに使う）。
+## スキル列の skills それぞれの DPM（スキル名 -> DPM）。weapon は装備中の武器（射撃・ストライクのダメージと、武器のステータスに使う）。
 static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd := 1) -> Dictionary:
 	var result := {}
 	if skills.is_empty():
@@ -33,6 +22,8 @@ static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd :
 		var count := int(Skills.mod_total(effects, skill, "count"))
 		var targets := 1
 		match skill:
+			"shot":
+				targets = mini(int(stats["projectile_count"]), crowd) * int(weapon.get("burst", 1))
 			"slam":
 				targets = crowd
 			"brand":
@@ -43,12 +34,9 @@ static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd :
 	return result
 
 
-## 武器すべてとスキル列を合わせた DPM。
+## スキル列を合わせた DPM。weapons の1つ目を装備中の武器として使う。
 static func total(effects: Array, weapons: Array, skills: Array, crowd := 1) -> float:
 	var sum := 0.0
-	for weapon in weapons:
-		sum += of_weapon(effects, weapon, crowd)
-	if not weapons.is_empty():
-		for value in of_skills(effects, weapons[0], skills, crowd).values():
-			sum += value
+	for value in of_skills(effects, weapons[0] if not weapons.is_empty() else {}, skills, crowd).values():
+		sum += value
 	return sum

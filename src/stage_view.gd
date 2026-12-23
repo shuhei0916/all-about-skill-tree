@@ -191,14 +191,13 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## 画面の下のスキルバーに、武器の初期スキル・スキル列の溜まり具合と、HP・EXP を写す。
+## 画面の下のスキルバーに、スキル列の溜まり具合と、HP・EXP を写す。
 func _update_skill_bar() -> void:
 	var entries := []
-	for i in stage.weapons.size():
-		entries.append({"skill": stage.weapons[i].get("skill", "shot"), "weapon": true, "charge": stage.weapon_charge(i), "active": true})
 	for i in stage.skills.size():
 		var next := i == stage.skill_index
-		entries.append({"skill": stage.skills[i], "weapon": false, "charge": stage.skill_charge() if next else 0.0, "active": next})
+		entries.append({"skill": stage.skills[i], "weapon": Skills.WEAPON_SKILLS.has(stage.skills[i]),
+			"charge": stage.skill_charge() if next else 0.0, "active": next})
 	skill_bar.entries = entries
 	skill_bar.hp = stage.player_hp
 	skill_bar.max_hp = stage.player_max_hp

@@ -149,8 +149,6 @@ var _rng := RandomNumberGenerator.new()
 ## ドロップ用の乱数。戦闘の乱数とは分け、ドロップの有無で戦闘の結果が変わらないようにする
 var _loot_rng := RandomNumberGenerator.new()
 var _credit_rng := RandomNumberGenerator.new()
-## 武器ごとの攻撃ゲージ（weapons と同じ並び）
-var _gauges: Array[float] = []
 ## 武器ごとの向き（狙った敵の方向）と、最後に撃った時刻（撃っていなければ負）。表示用
 var weapon_aims: Array[Vector2] = []
 var weapon_fired_at: Array[float] = []
@@ -182,8 +180,8 @@ var _events: Array[String] = []
 func _init(player_effects: Array, seed: int, p_number := 1, p_level: PlayerLevel = null, p_weapons := []) -> void:
 	number = p_number
 	weapons = p_weapons if not p_weapons.is_empty() else [{}]
-	_gauges.resize(weapons.size())
-	_gauges.fill(0.0)
+	# スキル列を渡さなければ、武器の初期スキルだけを撃つ
+	skills.assign([weapons[0].get("skill", "shot")])
 	for i in weapons.size():
 		weapon_aims.append(Vector2.RIGHT)
 		weapon_fired_at.append(-1.0)
@@ -361,28 +359,21 @@ func _edge_point(d: float) -> Vector2:
 	return Vector2(0, h - (d - w))
 
 
-## 武器ごとに、届く範囲でいちばん近い敵を狙って撃つ。
+## 武器を届く範囲でいちばん近い敵に向け、スキル列を順に撃つ。
 func _player_attack(delta: float) -> void:
-	for i in weapons.size():
-		var reach: float = _stats(null, weapons[i])["range"]
-		var nearest := _nearest_enemy_within(reach)
-		if nearest != null:
-			weapon_aims[i] = weapon_position(i).direction_to(nearest.position)
-		var stats := _stats(nearest, weapons[i])
-		_gauges[i] += ACTION_GAUGE * Stats.attacks_per_second(stats, weapons[i]) * delta
-		while _gauges[i] >= ACTION_GAUGE:
-			var target := _nearest_enemy_within(reach)
-			if target == null:
-				# 敵が来るまで次の1回分の準備を持ち越す
-				_gauges[i] = ACTION_GAUGE
-				break
-			_gauges[i] -= ACTION_GAUGE
-			_fire(i, target.position)
-			var burst := int(weapons[i].get("burst", 1))
-			if burst > 1:
-				_volleys.append({"index": i, "left": burst - 1, "next": time + BURST_GAP})
+	var nearest := _nearest_enemy_within(_stats(null, weapons[0])["range"])
+	if nearest != null:
+		weapon_aims[0] = weapon_position(0).direction_to(nearest.position)
 	_fire_volleys()
 	_cast_skills(delta)
+
+
+## 武器の初期スキルを撃つ。連射の武器なら残りの弾を少しずつ間を空けて撃つ。
+func _fire_weapon(target: Vector2) -> void:
+	_fire(0, target)
+	var burst := int(weapons[0].get("burst", 1))
+	if burst > 1:
+		_volleys.append({"index": 0, "left": burst - 1, "next": time + BURST_GAP})
 
 
 ## 連射の残りの弾を、間を空けて撃つ。撃つたびに届く所でいちばん近い敵を狙い直し、いなければ残りは撃たない。
@@ -401,19 +392,26 @@ func _fire_volleys() -> void:
 			_volleys.erase(volley)
 
 
-## スキル列のスキルを順に撃つ。次のスキルが届く所に敵がいなければ、来るまで待つ。
+## スキル列のスキル（武器の初期スキルも含む）を順に撃つ。次のスキルが届く所に敵がいなければ、来るまで待つ。
 func _cast_skills(delta: float) -> void:
 	if skills.is_empty():
 		return
 	_skill_gauge += ACTION_GAUGE * _stats()["speed"] / 100.0 / SKILL_INTERVAL * delta
 	while _skill_gauge >= ACTION_GAUGE:
 		var skill := skills[skill_index]
-		if _nearest_enemy_within(Skills.reach(skill, _skill_mod(skill, "radius"))) == null:
+		if _nearest_enemy_within(_reach(skill)) == null:
 			_skill_gauge = ACTION_GAUGE
 			return
 		_skill_gauge -= ACTION_GAUGE
 		_cast(skill)
 		skill_index = (skill_index + 1) % skills.size()
+
+
+## skill が届く距離。武器の初期スキルは武器の射程。
+func _reach(skill: String) -> float:
+	if Skills.WEAPON_SKILLS.has(skill):
+		return _stats(null, weapons[0])["range"]
+	return Skills.reach(skill, _skill_mod(skill, "radius"))
 
 
 ## 持っている武器とスキル列での DPM（Dpm.total）。crowd は届く所にいる敵の数
@@ -433,6 +431,9 @@ func _cast(skill: String) -> void:
 	var duration := _skill_mod(skill, "duration")
 	var cast := {"skill": skill, "position": player_position, "targets": [] as Array[Vector2], "bursts": [] as Array[Vector2]}
 	_casts.append(cast)
+	if Skills.WEAPON_SKILLS.has(skill):
+		_fire_weapon(_nearest_enemy_within(_reach(skill)).position)
+		return
 	_events.append("skill")
 	match skill:
 		"slam":
@@ -470,9 +471,7 @@ func _cast(skill: String) -> void:
 				_events.append("combo")
 
 
-## index 番目の武器が次に撃つまでの溜まり具合（0〜1）。表示用
-func weapon_charge(index: int) -> float:
-	return clampf(_gauges[index] / ACTION_GAUGE, 0.0, 1.0)
+
 
 
 ## 次のスキルを撃つまでの溜まり具合（0〜1）。表示用

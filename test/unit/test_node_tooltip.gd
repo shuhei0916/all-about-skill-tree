@@ -301,7 +301,7 @@ func test_武器は最終的な性能を1つにまとめ足し引きの行や空
 
 	# ナイフ 7 × (1 + 100%) = 14 を2発
 	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "スキル：射撃", "ダメージ：14 × 2（80% ）",
-		"攻撃間隔：0.95 秒", "射程：260", "ノックバック：3",
+		"射程：260", "ノックバック：3",
 		"  クリティカル率 +5%", "  クリティカルダメージ +50%"]))
 
 
@@ -413,5 +413,5 @@ func test_連射の武器はダメージの後ろに連射の数を書く():
 func test_貫くたびに弱まる武器は貫通の行に減り方を書く():
 	tooltip.show_item(ItemGenerator.create("double_barrel", "uncommon"), Equipment.new())
 
-	assert_string_contains(tooltip.text, "ダメージ：5 × 4（80%")
+	assert_string_contains(tooltip.text, "ダメージ：4 × 4（80%")
 	assert_string_contains(tooltip.text, "貫通：2 体（1体ごとに -30%）")

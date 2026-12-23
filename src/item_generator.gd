@@ -5,83 +5,83 @@ extends RefCounted
 
 ## アイテムの種類。slot はどの装備欄に入るか（weapon / armor / ring）、size はインベントリで使うマス（横×縦）。
 ## from_rarity はいちばん低いレアリティ。これより低いレアリティでは出ない。
-## weapon は武器の攻撃の値（Stats.WEAPON_STATS と、ダメージ damage・攻撃間隔の秒数 interval・初期スキル skill）、effects は装備している間の効果。
+## weapon は武器の攻撃の値（Stats.WEAPON_STATS と、1回のダメージ damage・伸びるステータス scaling・初期スキル skill・連射 burst など）、effects は装備している間の効果。
 ## 初期スキル（Skills.WEAPON_SKILLS）を書かなければ射撃（shot）。
 ## 数値を配列にすると、from_rarity から順のレアリティごとの値になる。配列でなければどのレアリティでも同じ。
 const BASES := [
 	{"id": "short_bow", "name": "短弓", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": { "scaling": {"ranged_damage": 100},
-		"damage": [10, 14, 19, 27, 38], "interval": 1.0, "range": [360, 375, 390, 410, 430],
+		"damage": [10, 14, 19, 27, 38], "range": [360, 375, 390, 410, 430],
 		"knockback": 5, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "wand", "name": "ワンド", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "weapon": { "scaling": {"elemental_damage": 100},
-		"damage": [7, 9, 12, 16, 21], "interval": [0.6, 0.56, 0.52, 0.48, 0.44], "range": 300,
+		"damage": [12, 16, 23, 33, 48], "range": 300,
 		"knockback": 2, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "crossbow", "name": "クロスボウ", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": { "scaling": {"ranged_damage": 100},
-		"damage": [16, 21, 28, 39, 52], "interval": 1.33, "range": 320,
+		"damage": [12, 16, 21, 29, 39], "range": 320,
 		"knockback": 8, "projectile_count": 1, "pierce": [1, 1, 2, 3, 4], "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": [5, 7, 10, 13, 17]},
 		{"type": "flat", "stat": "crit_damage", "value": 25}]},
 	{"id": "throwing_knives", "name": "投げナイフ", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(1, 2), "weapon": { "scaling": {"ranged_damage": 80},
-		"damage": [7, 10, 14, 19], "interval": [0.95, 0.92, 0.88, 0.82], "range": 260,
+		"damage": [7, 11, 16, 23], "range": 260,
 		"knockback": 3, "projectile_count": 2, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": 5},
 		{"type": "flat", "stat": "crit_damage", "value": 50}]},
 	{"id": "long_bow", "name": "長弓", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 4), "weapon": { "scaling": {"ranged_damage": 100},
-		"damage": [18, 25, 35, 47], "interval": 1.15, "range": [420, 450, 490, 530],
+		"damage": [16, 22, 30, 41], "range": [420, 450, 490, 530],
 		"knockback": 8, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": 5},
 		{"type": "flat", "stat": "crit_damage", "value": 50}]},
 	{"id": "shield_bow", "name": "大盾弩", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": { "scaling": {"ranged_damage": 80},
-		"damage": [16, 22, 31, 43, 58], "interval": 1.4, "range": 300,
+		"damage": [11, 16, 22, 31, 41], "range": 300,
 		"knockback": [20, 22, 24, 26, 28], "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "defense", "value": [1, 2, 2, 3, 4]}]},
 	{"id": "wind_ring", "name": "風切り輪", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "weapon": { "scaling": {"ranged_damage": 60},
-		"damage": [8, 11, 15, 21, 29], "interval": 0.7, "range": 240,
+		"damage": [11, 16, 21, 30, 41], "range": 240,
 		"knockback": 0, "projectile_count": 1, "pierce": [1, 1, 1, 2, 2], "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "move_speed", "value": [20, 30, 40, 55, 75]}]},
 	{"id": "pulse_staff", "name": "脈打つ杖", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "weapon": { "scaling": {"elemental_damage": 80},
-		"damage": [10, 14, 20, 27, 38], "interval": 0.9, "range": 320,
+		"damage": [11, 16, 22, 30, 42], "range": 320,
 		"knockback": 4, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "hp_regen", "value": [20, 30, 45, 65, 90]}]},
 	{"id": "mist_dagger", "name": "霞の短剣", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 2), "weapon": { "scaling": {"melee_damage": 80},"skill": "strike",
-		"damage": [6, 8, 10, 14, 19], "interval": 0.6, "range": 240,
+		"damage": [10, 13, 17, 23, 32], "range": 240,
 		"knockback": 1, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": [10, 13, 17, 21, 25]},
 		{"type": "flat", "stat": "crit_damage", "value": [50, 65, 80, 100, 125]},
 		{"type": "flat", "stat": "dodge", "value": [4, 6, 8, 11, 15]}]},
 	{"id": "blood_sickle", "name": "血吸いの鎌", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 2), "weapon": { "scaling": {"melee_damage": 100},"skill": "strike",
-		"damage": [9, 12, 17, 23, 32], "interval": 0.8, "range": 220,
+		"damage": [11, 15, 21, 29, 40], "range": 220,
 		"knockback": 4, "projectile_count": 1, "pierce": 0, "life_steal": [6, 7, 9, 11, 14]}},
 	{"id": "giant_sling", "name": "巨人の投石器", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": { "scaling": {"ranged_damage": 100},
-		"damage": [20, 27, 38, 53, 72], "interval": 1.7, "range": 320,
+		"damage": [12, 16, 22, 31, 42], "range": 320,
 		"knockback": [15, 17, 20, 24, 30], "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "hp", "value": [20, 30, 45, 65, 90]}]},
 	{"id": "far_bow", "name": "千里弓", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 4), "weapon": { "scaling": {"ranged_damage": 100},
-		"damage": [23, 31, 43, 58], "interval": 1.7, "range": [460, 500, 550, 610],
+		"damage": [14, 18, 25, 34], "range": [460, 500, 550, 610],
 		"knockback": 6, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": [10, 13, 16, 20]},
 		{"type": "flat", "stat": "crit_damage", "value": 100}]},
 	{"id": "keen_needle", "name": "見切りの針", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 2), "weapon": { "scaling": {"melee_damage": 80},"skill": "strike",
-		"damage": [7, 9, 12, 16, 22], "interval": 0.75, "range": 300,
+		"damage": [9, 12, 16, 21, 29], "range": 300,
 		"knockback": 0, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": [15, 19, 23, 29, 35]},
 		{"type": "flat", "stat": "crit_damage", "value": [50, 60, 75, 90, 110]}]},
 	{"id": "double_barrel", "name": "二連散弾銃", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 3), "weapon": {
-		"scaling": {"ranged_damage": [80, 85, 90, 100]}, "damage": [5, 7, 10, 11], "interval": [1.3, 1.25, 1.2, 1.15],
+		"scaling": {"ranged_damage": [80, 85, 90, 100]}, "damage": [4, 6, 8, 9],
 		"range": 260, "knockback": 8, "projectile_count": [4, 4, 4, 6], "spread": 7,
 		"pierce": 2, "pierce_falloff": 30, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_damage", "value": 30}]},
 	{"id": "burst_rifle", "name": "三連銃", "slot": "weapon", "from_rarity": "common", "size": Vector2i(2, 3), "weapon": {
-		"scaling": {"ranged_damage": 100}, "damage": [5, 7, 10, 14, 19], "interval": [1.15, 1.12, 1.08, 1.04, 1.0], "burst": 3,
+		"scaling": {"ranged_damage": 100}, "damage": [4, 6, 9, 13, 19], "burst": 3,
 		"range": 380, "knockback": 3, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "smg", "name": "短機関銃", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 2), "weapon": {
-		"scaling": {"ranged_damage": [50, 55, 60, 70]}, "damage": [4, 5, 7, 9], "interval": [0.22, 0.21, 0.2, 0.18],
+		"scaling": {"ranged_damage": [50, 55, 60, 70]}, "damage": [5, 7, 9, 12], "burst": 4,
 		"range": 320, "knockback": 0, "projectile_count": 1, "spread": 10, "pierce": 0, "life_steal": 0}},
 	{"id": "revolver", "name": "リボルバー", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 2), "weapon": {
-		"scaling": {"ranged_damage": 100}, "damage": [10, 14, 19, 27], "interval": [0.6, 0.58, 0.55, 0.52],
+		"scaling": {"ranged_damage": 100}, "damage": [17, 24, 35, 50],
 		"range": 360, "knockback": 6, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_damage", "value": 25}]},
 	{"id": "lightning_shiv", "name": "雷の小刀", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(1, 2), "weapon": {"skill": "strike",
-		"scaling": {"melee_damage": 80, "elemental_damage": [50, 60, 70, 85]}, "damage": [11, 16, 22, 30], "interval": 0.7,
+		"scaling": {"melee_damage": 80, "elemental_damage": [50, 60, 70, 85]}, "damage": [16, 23, 31, 43],
 		"range": 230, "knockback": 2, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": 5},
 		{"type": "flat", "stat": "crit_damage", "value": 50}]},

@@ -86,7 +86,7 @@ const MINIMUMS := {
 }
 
 ## 武器が自分の値を持つステータス（Brotato に倣う）。ツリーや装備で伸ばした分は、どの武器の値にも足される。
-## BASE の値は、何も武器を持っていないときの基本の攻撃のもの。ダメージ（damage）と攻撃間隔（interval）も武器が持つ
+## BASE の値は、何も武器を持っていないときの基本の攻撃のもの。ダメージ（damage）も武器が持つ
 const WEAPON_STATS: Array[String] = [
 	"range", "knockback", "life_steal", "projectile_count", "pierce",
 ]
@@ -176,10 +176,6 @@ static func skill_damage(stats: Dictionary, spec: Dictionary) -> float:
 		value += stats[stat] * spec["scaling"][stat] / 100.0
 	return maxf(roundf(value * spec.get("multiplier", 1.0) * stats["attack"] / 100.0), 1.0)
 
-
-## ステータスが stats のときに、weapon が1秒に攻撃する回数。
-static func attacks_per_second(stats: Dictionary, weapon: Dictionary) -> float:
-	return stats["speed"] / 100.0 / weapon.get("interval", 1.0)
 
 
 ## 一覧に出す値。武器に加わるものは「+3」「0」「-2%」、ほかは「100」「5%」。

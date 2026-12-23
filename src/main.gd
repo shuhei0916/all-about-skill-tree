@@ -267,24 +267,21 @@ func _make_skill_bar() -> Control:
 	return _skill_bar
 
 
-func _weapon_count() -> int:
-	return _equipment.weapons().size()
+## スキル列の枠の中身を、実際に撃つスキルにする。武器の枠は装備中の武器の初期スキル。
+func _resolve_skill(skill: String) -> String:
+	return _first_weapon().get("skill", "shot") if skill == Skills.WEAPON else skill
 
 
 func _on_skill_slot_pressed(index: int) -> void:
-	if index >= _weapon_count():
-		_cycle_skill(index - _weapon_count())
+	if _skills[index] != Skills.WEAPON:
+		_cycle_skill(index)
 
 
-## スキル列の枠どうしをドラッグすると入れ替える。武器の初期スキルは武器の間隔で撃つので、列の順番には入らない。
+## スキル列の枠どうしをドラッグすると入れ替える。武器の枠も動かせる。
 func _on_skill_slot_dragged(from: int, to: int) -> void:
-	var a := from - _weapon_count()
-	var b := to - _weapon_count()
-	if a < 0 or b < 0:
-		return
-	var skill := _skills[a]
-	_skills[a] = _skills[b]
-	_skills[b] = skill
+	var skill := _skills[from]
+	_skills[from] = _skills[to]
+	_skills[to] = skill
 	_refresh_skills()
 	_autosave()
 
@@ -297,7 +294,7 @@ func _on_skill_slot_hovered(index: int) -> void:
 	if entry["skill"] == "":
 		_hide_tooltip()
 		return
-	var weapon: Dictionary = _equipment.weapons()[index] if entry["weapon"] else _first_weapon()
+	var weapon := _first_weapon()
 	var rect := _skill_bar.slot_rects()[index]
 	_show_skill_tooltip(entry["skill"], weapon, Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
 
@@ -306,6 +303,7 @@ static func _empty_skills() -> Array[String]:
 	var empty: Array[String] = []
 	empty.resize(Skills.SLOT_COUNT)
 	empty.fill("")
+	empty[0] = Skills.WEAPON
 	return empty
 
 
@@ -335,10 +333,8 @@ func _slot_new_skills() -> void:
 
 func _refresh_skills() -> void:
 	var entries := []
-	for weapon in _equipment.weapons():
-		entries.append({"skill": weapon.get("skill", "shot"), "weapon": true, "charge": 1.0, "active": true})
 	for skill in _skills:
-		entries.append({"skill": skill, "weapon": false, "charge": 1.0, "active": true})
+		entries.append({"skill": _resolve_skill(skill), "weapon": skill == Skills.WEAPON, "charge": 1.0, "active": true})
 	_skill_bar.entries = entries
 
 
@@ -566,7 +562,7 @@ func _start_stage() -> void:
 	_hide_tooltip()
 	_stage_view.show()
 	var stage := Stage.new(_allocation.all_effects(), randi(), _stage_number, _level, _equipment.weapons())
-	stage.skills.assign(_skills.filter(func(s: String): return s != ""))
+	stage.skills.assign(_skills.filter(func(s: String): return s != "").map(_resolve_skill))
 	_stage_view.start(stage, _level)
 
 

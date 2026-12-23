@@ -2,7 +2,7 @@ extends GutTest
 ## DPM（1分あたりのダメージの期待値）。敵の総HPと比べてウェーブの難しさを決めるのに使う。
 ## crowd は届く所にいる敵の数で、複数に当たるスキルはその数まで掛ける。
 
-const WEAPON := {"damage": 10.0, "interval": 1.0}
+const WEAPON := {"damage": 10.0}
 const NO_CRIT := {"type": "override", "stat": "crit_chance", "value": 0}
 
 
@@ -16,25 +16,26 @@ func test_1発の期待値はクリティカルの率と倍率を掛けたもの
 	assert_almost_eq(Dpm.hit(stats, {"base": 10, "scaling": {}, "multiplier": 1.0}), 15.0, 0.001)
 
 
-func test_ストライクは1分の攻撃回数だけ1体に当たる():
+func test_ストライクは1分に撃つ回数だけ1体に当たる():
 	var weapon := WEAPON.merged({"skill": "strike"})
 
-	assert_almost_eq(Dpm.of_weapon([NO_CRIT], weapon), 600.0, 0.001)
-	assert_almost_eq(Dpm.of_weapon([NO_CRIT], weapon, 5), 600.0, 0.001, "囲まれても1体だけ")
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], weapon, ["strike"])["strike"], 600.0, 0.001)
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], weapon, ["strike"], 5)["strike"], 600.0, 0.001, "囲まれても1体だけ")
 
 
-func test_射撃は弾の数まで敵に当たる():
+func test_射撃は弾の数と連射の数まで敵に当たる():
 	var effects := [NO_CRIT, {"type": "flat", "stat": "projectile_count", "value": 2}]
 
-	assert_almost_eq(Dpm.of_weapon(effects, WEAPON), 600.0, 0.001, "敵が1体なら1発分")
-	assert_almost_eq(Dpm.of_weapon(effects, WEAPON, 5), 1800.0, 0.001)
+	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["shot"])["shot"], 600.0, 0.001, "敵が1体なら1発分")
+	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["shot"], 5)["shot"], 1800.0, 0.001)
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON.merged({"burst": 3}), ["shot"])["shot"], 1800.0, 0.001)
 
 
 func test_攻撃速度と攻撃力が掛かる():
 	var effects := [NO_CRIT, {"type": "flat", "stat": "speed", "value": 50}, {"type": "flat", "stat": "attack", "value": 100}]
 
 	# 20 ダメージ × 毎秒1.5回 × 60
-	assert_almost_eq(Dpm.of_weapon(effects, WEAPON), 1800.0, 0.001)
+	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["shot"])["shot"], 1800.0, 0.001)
 
 
 func test_スキル列のスキルは順番に撃つので1つあたりの回数は並べた数で割る():
@@ -62,10 +63,8 @@ func test_スキルの強化が倍率と数に効く():
 	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["sweep"], 10)["sweep"], 15.0 * per_minute * (Skills.SWEEP_COUNT + 1), 0.001)
 
 
-func test_合計は武器とスキル列のDPMを足したもの():
-	var weapons := [WEAPON, WEAPON.merged({"skill": "strike"})]
-
-	assert_almost_eq(Dpm.total([NO_CRIT], weapons, ["shatter"]), 600.0 + 600.0 + 20.0 * 60.0 / Stage.SKILL_INTERVAL, 0.001)
+func test_合計はスキル列のスキルのDPMを足したもの():
+	assert_almost_eq(Dpm.total([NO_CRIT], [WEAPON], ["shot", "shatter"]), (10.0 + 20.0) * 60.0 / Stage.SKILL_INTERVAL / 2.0, 0.001)
 
 
 func test_ウェーブのDPMは持っている武器とスキル列から計算する():
@@ -79,9 +78,6 @@ func test_ウェーブのDPMは持っている武器とスキル列から計算�
 func test_武器の初期スキルの強化がDPMに効く():
 	var effects := [NO_CRIT, {"type": "skill_mod", "skill": "strike", "mod": "percent", "value": 50}]
 
-	assert_almost_eq(Dpm.of_weapon(effects, WEAPON.merged({"skill": "strike"})), 900.0, 0.001)
-	assert_almost_eq(Dpm.of_weapon(effects, WEAPON), 600.0, 0.001, "射撃には効かない")
+	assert_almost_eq(Dpm.of_skills(effects, WEAPON.merged({"skill": "strike"}), ["strike"])["strike"], 900.0, 0.001)
+	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["shot"])["shot"], 600.0, 0.001, "射撃には効かない")
 
-
-func test_連射の武器は連射の数だけ当たる():
-	assert_almost_eq(Dpm.of_weapon([NO_CRIT], WEAPON.merged({"burst": 3})), 1800.0, 0.001)

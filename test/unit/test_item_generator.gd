@@ -78,7 +78,7 @@ func _values(item: Item) -> Dictionary:
 
 func _dps(item: Item) -> float:
 	var s := Stats.calculate(item.effects, {}, item.weapon)
-	return Stats.weapon_damage(s, item.weapon) * Stats.attacks_per_second(s, item.weapon) * s["projectile_count"] * item.weapon.get("burst", 1) * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
+	return Stats.weapon_damage(s, item.weapon) * s["projectile_count"] * item.weapon.get("burst", 1) * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
 
 
 func test_武器の威力はレアリティが1つ上がるごとに2割以上上がる():
@@ -166,9 +166,10 @@ func test_アイテムのスロットは種類で決まり武器と防具と指�
 func test_どの武器も攻撃の値をひと通り自分で持ち装備の効果では攻撃を変えない():
 	for base in _weapons():
 		var item := ItemGenerator.create(base["id"], "legendary")
-		for key in ["damage", "interval", "range", "knockback", "projectile_count", "pierce", "life_steal"]:
+		for key in ["damage", "range", "knockback", "projectile_count", "pierce", "life_steal"]:
 			assert_has(item.weapon, key, base["name"])
 		assert_false(item.weapon.has("crit_chance") or item.weapon.has("crit_damage"), "クリティカルはプレイヤーのステータス")
+		assert_false(item.weapon.has("interval"), "ほかのスキルと同じ間隔で撃つので、武器ごとの間隔はない")
 		for effect in item.effects:
 			assert_false(Stats.is_bonus(effect["stat"]), base["name"])
 
@@ -202,10 +203,10 @@ func test_どの武器もダメージが伸びるステータスを持つ():
 				assert_has(Stats.DAMAGE_STATS + ["attack"], stat, base["id"])
 
 
-func test_二連散弾銃は遠距離ダメージの80パーセントで伸びる5ダメージの弾を4発広げて撃ち貫くたびに弱まる():
+func test_二連散弾銃は遠距離ダメージの80パーセントで伸びる4ダメージの弾を4発広げて撃ち貫くたびに弱まる():
 	var weapon := ItemGenerator.create("double_barrel", "uncommon").weapon
 
-	assert_eq([weapon["damage"], weapon["projectile_count"], weapon["scaling"]], [5, 4, {"ranged_damage": 80}])
+	assert_eq([weapon["damage"], weapon["projectile_count"], weapon["scaling"]], [4, 4, {"ranged_damage": 80}])
 	assert_eq([weapon["pierce"], weapon["pierce_falloff"]], [2, 30])
 	assert_eq(ItemGenerator.create("double_barrel", "legendary").weapon["projectile_count"], 6)
 

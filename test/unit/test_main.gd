@@ -338,12 +338,12 @@ func _unlock_skill(index := 0) -> String:
 	return node.effects[0]["skill"]
 
 
-func test_ランの始めはスキル列が空で武器だけで戦う():
+func test_ランの始めはスキル列に武器のスキルだけがあり武器のスキルで戦う():
 	main._reset()
 
-	assert_eq(main._skills, ["", "", ""])
+	assert_eq(main._skills, [Skills.WEAPON, "", "", ""])
 	main._start_stage()
-	assert_eq(main._stage_view.stage.skills, [] as Array[String])
+	assert_eq(main._stage_view.stage.skills, ["shot"] as Array[String], "武器の枠は装備中の武器の初期スキルになる")
 	main._show_tree_screen()
 
 
@@ -351,10 +351,10 @@ func test_アクティブスキルのノードを取得するとスキル列の�
 	main._reset()
 	var skill := _unlock_skill()
 
-	assert_eq(main._skills, [skill, "", ""])
+	assert_eq(main._skills, [Skills.WEAPON, skill, "", ""])
 	assert_eq(main._skill_bar.entries[_slot(0)]["skill"], skill)
 	main._start_stage()
-	assert_eq(main._stage_view.stage.skills, [skill] as Array[String])
+	assert_eq(main._stage_view.stage.skills, ["shot", skill] as Array[String])
 	main._show_tree_screen()
 
 
@@ -362,13 +362,13 @@ func test_スキル列の枠をクリックすると取得したスキルと空�
 	main._reset()
 	var first := _unlock_skill(0)
 	var second := _unlock_skill(1)
-	assert_eq(main._skills, [first, second, ""])
+	assert_eq(main._skills, [Skills.WEAPON, first, second, ""])
 
 	main._skill_bar.slot_pressed.emit(_slot(2))
-	assert_true([first, second].has(main._skills[2]), "取得したスキルだけが入る")
+	assert_true([first, second].has(main._skills[3]), "取得したスキルだけが入る")
 	for i in 3:
 		main._skill_bar.slot_pressed.emit(_slot(2))
-	assert_true(main._skills[2] in ["", first, second])
+	assert_true(main._skills[3] in ["", first, second])
 
 
 func test_スキル列は保存して続きから元どおりになる():
@@ -383,16 +383,23 @@ func test_スキル列は保存して続きから元どおりになる():
 	assert_eq(again._skills, skills)
 
 
-func test_スキル列の先頭に装備している武器の初期スキルを出す():
+func test_スキル列の武器の枠には装備している武器の初期スキルを出す():
 	main._reset()
-	var weapons: Array = main._equipment.weapons()
 
-	assert_eq(main._skill_bar.entries.size(), weapons.size() + Skills.SLOT_COUNT)
-	for i in weapons.size():
-		assert_eq(main._skill_bar.entries[i]["skill"], weapons[i].get("skill", "shot"))
-		assert_true(main._skill_bar.entries[i]["weapon"])
+	assert_eq(main._skill_bar.entries.size(), Skills.SLOT_COUNT)
+	assert_eq(main._skill_bar.entries[0]["skill"], main._equipment.weapons()[0].get("skill", "shot"))
+	assert_true(main._skill_bar.entries[0]["weapon"])
 	main._skill_bar.slot_pressed.emit(0)
-	assert_eq(main._skills, ["", "", ""], "武器のスキルの枠は押しても替わらない")
+	assert_eq(main._skills, [Skills.WEAPON, "", "", ""], "武器のスキルの枠は押しても替わらない")
+
+
+func test_武器を持ち替えると武器の枠のスキルも替わる():
+	main._reset()
+	main._inventory.add(ItemGenerator.create("mist_dagger", "common"))
+	main._equipment.equip(main._inventory.items[0], main._inventory)
+	main._on_equipment_changed()
+
+	assert_eq(main._skill_bar.entries[0]["skill"], "strike")
 
 
 func test_スキル列の枠と武器の初期スキルにカーソルを合わせるとスキルの説明が出る():
@@ -421,9 +428,9 @@ func test_スキルバーは画面の下の中央に収まる():
 	assert_almost_eq(middle, main._view.get_global_rect().get_center().x, 2.0, "ツリーの下の中央")
 
 
-## スキル列の index 番目の枠の、スキルバーでの番号（先頭は武器の初期スキル）
+## 武器の枠を除いたスキル列の index 番目の枠の、スキルバーでの番号（初めは先頭が武器の枠）
 func _slot(index: int) -> int:
-	return main._equipment.weapons().size() + index
+	return index + 1
 
 
 func test_スキル列の枠をドラッグすると順番が入れ替わり保存される():
@@ -432,21 +439,22 @@ func test_スキル列の枠をドラッグすると順番が入れ替わり保�
 	var second := _unlock_skill(1)
 
 	main._skill_bar.slot_dragged.emit(_slot(0), _slot(2))
-	assert_eq(main._skills, ["", second, first])
+	assert_eq(main._skills, [Skills.WEAPON, "", second, first])
 	main._skill_bar.slot_dragged.emit(_slot(1), _slot(0))
-	assert_eq(main._skills, [second, "", first])
+	assert_eq(main._skills, [Skills.WEAPON, second, "", first])
 	assert_eq(main._skill_bar.entries[_slot(0)]["skill"], second)
 
 	var again := _launch()
 	again._resume()
-	assert_eq(again._skills, [second, "", first])
+	assert_eq(again._skills, [Skills.WEAPON, second, "", first])
 
 
-func test_武器のスキルの枠はドラッグしても動かない():
+func test_武器のスキルの枠もドラッグしてほかのスキルと順番を入れ替えられる():
 	main._reset()
 	var first := _unlock_skill(0)
 
-	main._skill_bar.slot_dragged.emit(0, _slot(1))
-	main._skill_bar.slot_dragged.emit(_slot(0), 0)
-
-	assert_eq(main._skills, [first, "", ""])
+	main._skill_bar.slot_dragged.emit(0, _slot(0))
+	assert_eq(main._skills, [first, Skills.WEAPON, "", ""])
+	main._start_stage()
+	assert_eq(main._stage_view.stage.skills, [first, "shot"] as Array[String])
+	main._show_tree_screen()
