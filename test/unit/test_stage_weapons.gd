@@ -105,13 +105,13 @@ func test_衝撃波は武器のダメージで決まる():
 	assert_almost_eq(stage.take_hits()[0]["damage"], 20.0, 0.01)
 
 
-func test_攻撃速度はスキルを撃つ間隔を割合で縮める():
+func test_攻撃速度を上げても武器のスキルを撃つ間隔は変わらない():
 	var stage := _stage([{}], [_flat("speed", 100)])
 	_target(stage, 100)
 
 	_run(stage, 2.05)
 
-	assert_eq(stage.take_events().count("shoot"), 4, "攻撃速度 +100% で2倍速く撃つ")
+	assert_eq(stage.take_events().count("shoot"), 2, "曲の拍に合わせるので固定")
 
 
 func _pushed(weapon: Dictionary, effects := [], resistance := 0.0) -> float:

@@ -31,11 +31,11 @@ func test_射撃は弾の数と連射の数まで敵に当たる():
 	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON.merged({"burst": 3}), ["shot"])["shot"], 1800.0, 0.001)
 
 
-func test_攻撃速度と攻撃力が掛かる():
+func test_攻撃力は掛かり攻撃速度は掛からない():
 	var effects := [NO_CRIT, {"type": "flat", "stat": "speed", "value": 50}, {"type": "flat", "stat": "attack", "value": 100}]
 
-	# 20 ダメージ × 毎秒1.5回 × 60
-	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["shot"])["shot"], 1800.0, 0.001)
+	# 20 ダメージ × 毎秒1回 × 60（撃つ間隔は曲の拍に固定）
+	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["shot"])["shot"], 1200.0, 0.001)
 
 
 func test_スキル列のスキルは順番に撃つので1つあたりの回数は並べた数で割る():

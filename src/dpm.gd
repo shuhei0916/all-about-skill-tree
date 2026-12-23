@@ -17,7 +17,8 @@ static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd :
 	if skills.is_empty():
 		return result
 	var stats := Stats.calculate(effects, {}, weapon)
-	var casts_per_minute: float = stats["speed"] / 100.0 / Stage.SKILL_INTERVAL * 60.0 / skills.size()
+	# 撃つ間隔は曲の拍に固定（攻撃速度は掛からない）。曲がないときの間隔で見積もる
+	var casts_per_minute: float = 60.0 / Stage.SKILL_INTERVAL / skills.size()
 	for skill in skills:
 		var count := int(Skills.mod_total(effects, skill, "count"))
 		var targets := 1

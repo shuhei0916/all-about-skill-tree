@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GUT で test/ 以下の全テスト（サブディレクトリ含む）をヘッドレスで実行する。
+# GUT で test/ と addons/song_analysis/test/ 以下の全テスト（サブディレクトリ含む）をヘッドレスで実行する。
 # 追加引数は GUT にそのまま渡す（例: -gselect=test_stage.gd / -gunit_test_name=move）
 set -eu
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -10,4 +10,4 @@ cd "$PROJECT_DIR"
 # 新しく追加した class_name を認識させるため、先にインポートする
 "$GODOT_BIN" --headless --import >/dev/null 2>&1 || true
 "$GODOT_BIN" --headless --script addons/gut/gut_cmdln.gd \
-	-gdir=res://test/ -ginclude_subdirs -gexit "$@"
+	-gdir=res://test/,res://addons/song_analysis/test/ -ginclude_subdirs -gexit "$@"

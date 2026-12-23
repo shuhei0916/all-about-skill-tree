@@ -153,16 +153,18 @@ func test_立ち止まっている間と動いている間で条件付き効果�
 	assert_eq(stage.attack_range(), 390.0)
 
 
-func test_条件付きの攻撃速度も攻撃の間隔に効く():
-	var plain := _stage()
-	var desperate := _stage([_flat("speed", 100, "low_hp")])
+func test_HPが少ないときの条件付きの攻撃力は撃った弾のダメージに効く():
+	var plain := _stage([NO_CRIT])
+	var desperate := _stage([NO_CRIT, _flat("attack", 100, "low_hp")])
+	var damage := []
 	for stage in [plain, desperate]:
 		_target(stage, Vector2(200, 0))
 		stage.player_hp = 1.0
-		for i in 50:
+		for i in 15:
 			stage.step(0.1, Vector2.ZERO)
+		damage.append(stage.take_hits()[0]["damage"])
 
-	assert_eq(desperate.take_events().count("shoot"), plain.take_events().count("shoot") * 2)
+	assert_almost_eq(damage[1], damage[0] * 2.0, 0.001)
 
 
 # --- ライフスティール ---

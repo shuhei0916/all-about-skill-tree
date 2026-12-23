@@ -1,3 +1,9 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# 試しに使う曲（市販の曲なのでコミットしない。解析の JSON は残す）
+music/*.mp3
+music/*.mp3.import
+music/*.ogg
+music/*.ogg.import

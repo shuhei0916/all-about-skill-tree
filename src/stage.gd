@@ -15,8 +15,6 @@ const PROJECTILE_RANGE_RATIO := 1.5
 const PROJECTILE_SPREAD := deg_to_rad(12.0)
 ## 連射（武器の burst）の弾と弾の間の秒数
 const BURST_GAP := 0.08
-## 攻撃ゲージがこの値まで溜まると1回攻撃する。攻撃間隔1秒の武器なら、攻撃速度100%で1秒に1回
-const ACTION_GAUGE := 100.0
 ## 武器はプレイヤーの中心からこの距離に浮かべる（Brotato に倣う）。1つなら右、2つなら左右。弾は武器の位置から出る
 const WEAPON_DISTANCE := 30.0
 ## ノックバック 1 につき敵を押す距離（ピクセル）と、続けて当てたときに溜まる距離の上限、押す速さ（毎秒、残りの何倍か）
@@ -41,7 +39,10 @@ const BURST_RADIUS := 90.0
 ## 状態異常の持続時間（秒）。重ねがけすると持続時間が戻る。
 ## スタン（叩きつけ）と烙印（烙印のスキル）は、別のスキルが使って消す（骨砕き・薙ぎ払い）。間を空けると消えるよう、スキルの間隔の2倍より短くする
 const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "stun": 1.5, "mark": 1.5}
-## スキル列のスキルを1つ撃つ間隔（秒）。攻撃速度100%のとき
+## スキル列のスキルは、曲の拍の線で BEATS_PER_CAST 拍ごとに1つ撃つ（攻撃速度には左右されない）。
+## 曲がなければ BPM DEFAULT_BPM の時計で数えるので、SKILL_INTERVAL 秒ごとになる
+const BEATS_PER_CAST := 2.0
+const DEFAULT_BPM := 120.0
 const SKILL_INTERVAL := 1.0
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
@@ -160,7 +161,11 @@ var weapon_reach: Array[float] = []
 var skill_index := 0
 ## 連射の残り {index（武器の番号）, left（残りの弾の数）, next（次に撃つ時刻）}
 var _volleys: Array[Dictionary] = []
-var _skill_gauge := 0.0
+## 拍を数える時計と拍の格子。曲を流すときは Main が曲の時計（MusicClock）と曲の解析の格子に差し替える
+var clock: SongClock = TimerClock.new(INF)
+var beat_grid := BeatGrid.new(DEFAULT_BPM)
+## 前の step の時計の時刻。最初の step で決める
+var _last_beat_time := NAN
 ## 表示用に記録した、撃ったスキル。take_casts で取り出す
 var _casts: Array[Dictionary] = []
 ## ウェーブを始めたときのプレイヤーのレベル。ここでは変えない（EXP はクリアしたときに Main が足す）
@@ -264,6 +269,9 @@ func step(delta: float, move: Vector2) -> void:
 	if state != State.PLAYING:
 		return
 	time += delta
+	if is_nan(_last_beat_time):
+		_last_beat_time = clock.time()
+	clock.advance(delta)
 	_moving = not move.is_zero_approx()
 	player_position += move.limit_length(1.0) * _stats()["move_speed"] * delta
 	player_position = player_position.clamp(Vector2.ONE * PLAYER_RADIUS, ARENA_SIZE - Vector2.ONE * PLAYER_RADIUS)
@@ -402,13 +410,23 @@ func _fire_volleys() -> void:
 func _cast_skills(delta: float) -> void:
 	if skills.is_empty():
 		return
-	_skill_gauge += ACTION_GAUGE * _stats()["speed"] / 100.0 / SKILL_INTERVAL * delta
-	while _skill_gauge >= ACTION_GAUGE:
-		var skill := skills[skill_index]
-		# 届く敵がいなくても撃つ（空振り）。列は止めない
-		_skill_gauge -= ACTION_GAUGE
-		_cast(skill)
+	var now := clock.time()
+	# 前の step から今までにまたいだ拍の線の数だけ撃つ。届く敵がいなくても撃つ（空振り）。列は止めない
+	var lines := _beat_line(now) - _beat_line(_last_beat_time)
+	_last_beat_time = now
+	for i in lines:
+		_cast(skills[skill_index])
 		skill_index = (skill_index + 1) % skills.size()
+
+
+## time までに引かれた、スキルを撃つ拍の線の番号
+func _beat_line(time: float) -> int:
+	return floori((time - beat_grid.offset) / _cast_step() + 1e-6)
+
+
+## スキルを撃つ間隔（秒）
+func _cast_step() -> float:
+	return beat_grid.seconds_per_beat() * BEATS_PER_CAST
 
 
 ## skill が届く距離。武器の初期スキルは武器の射程。
@@ -482,7 +500,8 @@ func _cast(skill: String) -> void:
 
 ## 次のスキルを撃つまでの溜まり具合（0〜1）。表示用
 func skill_charge() -> float:
-	return clampf(_skill_gauge / ACTION_GAUGE, 0.0, 1.0)
+	var position := (clock.time() - beat_grid.offset) / _cast_step()
+	return clampf(position - floorf(position + 1e-6), 0.0, 1.0)
 
 
 ## スキル列のスキルの攻撃（ダメージの元 spec）を当てる。プレイヤーから離れる向きに押す。
