@@ -70,7 +70,7 @@ func test_射程の中に敵がいなくても武器のスキルを今向いて�
 func test_連射の武器は敵がいなくても続けて撃つ():
 	var stage := _stage([{"range": 200, "burst": 3}])
 
-	_run(stage, BEAT + Stage.BURST_GAP * 2 + 0.05)
+	_run(stage, BEAT * 2 - 0.05)
 
 	assert_eq(stage.take_events().count("shoot"), 3)
 
@@ -226,13 +226,54 @@ func test_射撃の強化は弾のダメージの倍率に足されストライ�
 	assert_almost_eq(100000.0 - enemy.hp, 15.0, 0.01)
 
 
+## 撃った時刻（秒）。撃つ出来事が出たフレームのステージの時刻
+func _shot_times(stage: Stage, seconds: float) -> Array[float]:
+	var times: Array[float] = []
+	for i in roundi(seconds * 120.0):
+		stage.step(1.0 / 120.0, Vector2.ZERO)
+		for event in stage.take_events():
+			if event == "shoot":
+				times.append(stage.time)
+	return times
+
+
+func test_3連射は1拍を3つに割った3連符で撃つ():
+	var stage := _stage([{"burst": 3}])
+
+	var times := _shot_times(stage, BEAT * 2 - 0.05)
+
+	assert_eq(times.size(), 3)
+	for i in times.size():
+		assert_almost_eq(times[i], BEAT + BEAT / 3.0 * i, 1.0 / 120.0 + 0.0001, str(i))
+
+
+func test_4連射は16分音符で撃ち2連射は8分音符で撃つ():
+	var sixteenth := _shot_times(_stage([{"burst": 4}]), BEAT * 2 - 0.05)
+	var eighth := _shot_times(_stage([{"burst": 2}]), BEAT * 2 - 0.05)
+
+	assert_eq(sixteenth.size(), 4)
+	assert_almost_eq(sixteenth[3] - sixteenth[0], BEAT * 3.0 / 4.0, 2.0 / 120.0)
+	assert_eq(eighth.size(), 2)
+	assert_almost_eq(eighth[1] - eighth[0], BEAT / 2.0, 2.0 / 120.0)
+
+
+func test_連射の刻みは曲のBPMに合わせる():
+	var stage := _stage([{"burst": 3}])
+	stage.beat_grid = BeatGrid.new(120.0)
+
+	var times := _shot_times(stage, 0.9)
+
+	assert_eq(times.size(), 3)
+	assert_almost_eq(times[2] - times[0], 0.5 * 2.0 / 3.0, 2.0 / 120.0, "BPM 120 の1拍 0.5 秒の3連符")
+
+
 func test_連射の武器は1回の攻撃で決まった数の弾を少しずつ間を空けて撃つ():
 	var stage := _stage([{"damage": 5, "burst": 3, "range": 400}])
 	var enemy := _target(stage, 60)
 
 	var first := _run(stage, 1.02)
 	assert_eq(stage.projectiles.size() + first.size(), 1, "1発目だけ")
-	_run(stage, 0.4)
+	_run(stage, 0.9)
 
 	assert_almost_eq(100000.0 - enemy.hp, 15.0, 0.01, "3発とも当たる")
 
@@ -246,7 +287,8 @@ func test_連射の間に敵が倒れたら次の弾は別の敵を狙う():
 	second.move_speed = 0.0
 	second.attack = 0.0
 
-	_run(stage, 1.5)
+	# 2発目は8分音符（半拍）あとに撃ち、届くまで待つ。次の拍（2秒）の前に止める
+	_run(stage, 1.8)
 
 	assert_almost_eq(100000.0 - second.hp, 5.0, 0.01)
 

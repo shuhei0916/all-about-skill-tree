@@ -13,8 +13,6 @@ const PROJECTILE_RADIUS := 4.0
 const PROJECTILE_RANGE_RATIO := 1.5
 ## 投射物が複数あるとき、隣り合う弾の間の角度（ラジアン）
 const PROJECTILE_SPREAD := deg_to_rad(12.0)
-## 連射（武器の burst）の弾と弾の間の秒数
-const BURST_GAP := 0.08
 ## 武器はプレイヤーの中心からこの距離に浮かべる（Brotato に倣う）。1つなら右、2つなら左右。弾は武器の位置から出る
 const WEAPON_DISTANCE := 30.0
 ## ノックバック 1 につき敵を押す距離（ピクセル）と、続けて当てたときに溜まる距離の上限、押す速さ（毎秒、残りの何倍か）
@@ -386,22 +384,25 @@ func _weapon_target(index: int) -> Vector2:
 	return weapon_position(index) + weapon_aims[index] * 100.0
 
 
-## 武器の初期スキルを撃つ。連射の武器なら残りの弾を少しずつ間を空けて撃つ。
+## 武器の初期スキルを撃つ。連射の武器なら、撃つ間隔（1拍）を弾の数で均等に割った刻みで残りの弾を撃つ
+## （3連射は3連符、4連射は16分音符、2連射は8分音符）。刻みは拍の線の時刻から曲の時計で数える。
 func _fire_weapon(target: Vector2) -> void:
 	_fire(0, target)
 	var burst := int(weapons[0].get("burst", 1))
 	if burst > 1:
-		_volleys.append({"index": 0, "left": burst - 1, "next": time + BURST_GAP})
+		var gap := _cast_step() / burst
+		var line_time := beat_grid.offset + _beat_line(clock.time()) * _cast_step()
+		_volleys.append({"index": 0, "left": burst - 1, "next": line_time + gap, "gap": gap})
 
 
-## 連射の残りの弾を、間を空けて撃つ。撃つたびに届く所でいちばん近い敵を狙い直し、いなければ残りは撃たない。
+## 連射の残りの弾を、刻みごとに撃つ。撃つたびに届く所でいちばん近い敵を狙い直し、いなければ今向いている方向に撃つ。
 func _fire_volleys() -> void:
 	for volley in _volleys.duplicate():
-		while volley["left"] > 0 and time >= volley["next"] - 0.0001:
+		while volley["left"] > 0 and clock.time() >= volley["next"] - 0.0001:
 			var index: int = volley["index"]
 			_fire(index, _weapon_target(index))
 			volley["left"] -= 1
-			volley["next"] += BURST_GAP
+			volley["next"] += volley["gap"]
 		if volley["left"] <= 0:
 			_volleys.erase(volley)
 
