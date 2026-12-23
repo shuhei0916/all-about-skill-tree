@@ -70,7 +70,7 @@ const COLOR_BURST := Color("ffd27a")
 ## スキルの演出: {cast（Stage.take_casts の要素）, age}
 var _skill_effects: Array[Dictionary] = []
 const SKILL_EFFECT_LIFETIME := 0.35
-## スキルごとの色。崩し（叩きつけ・骨砕き）は黄、烙印（烙印・薙ぎ払い）は赤
+## スキルごとの色。スタン（叩きつけ・骨砕き）は黄、標的（烙印・薙ぎ払い）は赤
 const SKILL_COLORS := SkillBar.COLORS
 ## 画面の下の端とスキルバーの隙間
 const SKILL_BAR_MARGIN := 12.0
@@ -645,13 +645,13 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 	if enemy.statuses.has("poison"):
 		var outer := Vector2.ONE * (radius + 5.0)
 		draw_texture_rect(RoundTexture.ring(), Rect2(center - outer, outer * 2.0), false, COLOR_POISON)
-	if enemy.statuses.has("break"):
-		# 崩し: 黄色のひび（×印）
+	if enemy.statuses.has("stun"):
+		# スタン: 黄色の×印
 		var s := radius * 0.55
 		draw_line(center + Vector2(-s, -s), center + Vector2(s, s), COLOR_BREAK, 3.0)
 		draw_line(center + Vector2(s, -s), center + Vector2(-s, s), COLOR_BREAK, 3.0)
-	if enemy.statuses.has("brand"):
-		# 烙印: 頭の上の赤い菱形
+	if enemy.statuses.has("mark"):
+		# 標的: 頭の上の赤い菱形
 		var top := center + Vector2(0, -radius - 14.0)
 		var d := 6.0
 		var mark := PackedVector2Array([top + Vector2(0, -d), top + Vector2(d, 0), top + Vector2(0, d), top + Vector2(-d, 0)])

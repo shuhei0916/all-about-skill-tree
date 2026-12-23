@@ -39,8 +39,8 @@ const LIFE_STEAL_LIMIT := 0.1
 ## 衝撃波が届く半径
 const BURST_RADIUS := 90.0
 ## 状態異常の持続時間（秒）。重ねがけすると持続時間が戻る。
-## 崩し・烙印はスキルが付けて、別のスキルが使う。間を空けると消えるよう、スキルの間隔の2倍より短くする
-const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "break": 1.5, "brand": 1.5}
+## スタン（叩きつけ）と標的（烙印）は、別のスキルが使って消す（骨砕き・薙ぎ払い）。間を空けると消えるよう、スキルの間隔の2倍より短くする
+const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "stun": 1.5, "mark": 1.5}
 ## スキル列のスキルを1つ撃つ間隔（秒）。攻撃速度100%のとき
 const SKILL_INTERVAL := 1.0
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
@@ -441,18 +441,18 @@ func _cast(skill: String) -> void:
 		"slam":
 			cast["radius"] = Skills.SLAM_RADIUS + radius
 			for enemy in _enemies_within(player_position, Skills.SLAM_RADIUS + radius):
-				_apply_status(enemy, "break", 0.0, duration)
+				_apply_status(enemy, "stun", 0.0, duration)
 				_skill_hit(enemy, damage)
 		"brand":
 			for enemy in _nearest_enemies(Skills.BRAND_RANGE, Skills.BRAND_COUNT + count):
 				cast["targets"].append(enemy.position)
-				_apply_status(enemy, "brand", 0.0, duration)
+				_apply_status(enemy, "mark", 0.0, duration)
 				_skill_hit(enemy, damage)
 		"shatter":
 			var target := _nearest_enemy_within(Skills.SHATTER_RANGE)
 			cast["targets"].append(target.position)
-			var broken := target.statuses.has("break")
-			target.statuses.erase("break")
+			var broken := target.statuses.has("stun")
+			target.statuses.erase("stun")
 			var center := target.position
 			_skill_hit(target, damage)
 			if broken:
@@ -464,8 +464,8 @@ func _cast(skill: String) -> void:
 		"sweep":
 			for enemy in _nearest_enemies(Skills.SWEEP_RANGE, Skills.SWEEP_COUNT + count):
 				cast["targets"].append(enemy.position)
-				var branded := enemy.statuses.has("brand")
-				enemy.statuses.erase("brand")
+				var branded := enemy.statuses.has("mark")
+				enemy.statuses.erase("mark")
 				if branded:
 					cast["combo"] = true
 				_skill_hit(enemy, Skills.damage_spec(skill, "branded", _effects, weapons[0]) if branded else damage)
@@ -796,7 +796,8 @@ func _enemies_act(delta: float) -> void:
 				enemy.statuses.erase(status)
 		_move_enemy(enemy, delta)
 		enemy.contact_cooldown = maxf(enemy.contact_cooldown - delta, 0.0)
-		if enemy.attack > 0.0 and enemy.contact_cooldown <= 0.0 and _touches_player(enemy):
+		# スタンしている間は、触れてもダメージを与えない
+		if enemy.attack > 0.0 and enemy.contact_cooldown <= 0.0 and not enemy.statuses.has("stun") and _touches_player(enemy):
 			enemy.contact_cooldown = CONTACT_COOLDOWN
 			if enemy.statuses.has("blind") and _rng.randf() < BLIND_MISS_CHANCE:
 				continue
@@ -812,6 +813,10 @@ func _move_enemy(enemy: StageEnemy, delta: float) -> void:
 	enemy.push -= pushed
 	if not pushed.is_zero_approx():
 		enemy.position = _clamp_to_arena(enemy.position + pushed, enemy.radius)
+	if enemy.statuses.has("stun"):
+		# 動けない。溜めていた突進もやめる
+		enemy.action = ""
+		return
 	var speed := enemy.move_speed * (POISON_SLOW if enemy.statuses.has("poison") else 1.0)
 	enemy.cooldown = maxf(enemy.cooldown - delta, 0.0)
 	if enemy.statuses.has("blind"):

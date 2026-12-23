@@ -336,7 +336,7 @@ func test_スキルの効果とスキルの強化はステータスを変えな�
 func test_スキルの効果とスキルの強化の説明():
 	assert_eq(Stats.describe([{"type": "skill", "skill": "slam"}]), "スキル：叩きつけ（%s）" % Skills.DEFS["slam"]["text"])
 	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "slam", "mod": "percent", "value": 30}]), "叩きつけのダメージ +30%")
-	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "brand", "mod": "count", "value": 1}]), "烙印を付ける数 +1")
+	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "brand", "mod": "count", "value": 1}]), "烙印で狙う数 +1")
 	assert_eq(Stats.describe([{"type": "skill_mod", "skill": "shot", "mod": "percent", "value": 20}]), "射撃のダメージ +20%")
 
 

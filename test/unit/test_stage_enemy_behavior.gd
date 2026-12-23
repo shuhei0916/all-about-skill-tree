@@ -441,3 +441,31 @@ func test_ウェーブ全体で湧く数は予定を超えない():
 
 	assert_lte(stage.spawned, roundi(stage.expected_spawns(stage.duration)))
 	assert_gte(stage.spawned, roundi(stage.expected_spawns(stage.duration)) - Stage.GROUP_SIZE_MAX)
+
+
+func test_スタンした敵はその場で止まる():
+	var stage := _stage()
+	var enemy := _dummy(stage, Vector2(-300, 0))
+	enemy.statuses["stun"] = 1000.0
+	var start := enemy.position
+
+	_run(stage, 1.0)
+
+	assert_eq(enemy.position, start)
+
+
+func test_スタンした敵は突進も射撃もせず接触ダメージも与えない():
+	var stage := _stage()
+	var charger := _dummy(stage, Vector2(-200, 0), "charger")
+	var shooter := _dummy(stage, Vector2(0, -Stage.SHOOTER_DISTANCE), "shooter")
+	var touching := _dummy(stage, Vector2(5, 0))
+	touching.attack = 10.0
+	for enemy in [charger, shooter, touching]:
+		enemy.statuses["stun"] = 1000.0
+
+	_run(stage, 2.0)
+
+	var events := stage.take_events()
+	assert_false(events.has("charge"))
+	assert_false(events.has("enemy_shoot"))
+	assert_eq(stage.player_hp, stage.player_max_hp)

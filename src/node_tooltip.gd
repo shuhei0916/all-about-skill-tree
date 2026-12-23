@@ -161,7 +161,10 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	for key in values:
 		var shown := str(values[key]) if key == "count" else _skill_damage_text(stats, values[key])
 		detail = detail.replace("{%s}" % key, shown)
-	_show_body([detail])
+	var lines: Array[String] = [detail]
+	if def.has("keyword"):
+		lines.append(_paint(Skills.KEYWORDS[def["keyword"]], COLOR_LABEL))
+	_show_body(lines)
 
 
 ## スキルのダメージ。「20（15.6 + 1.95×[アイコン]）」のように、今のステータスで計算した値と、括弧に計算式（StatInfo.formula）を出す。

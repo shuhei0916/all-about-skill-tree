@@ -4,7 +4,7 @@ extends RefCounted
 ## ダメージは TFT の書き方に倣い、基礎値にステータス × 割合を足したもの（damage_spec）。射撃・ストライクは基礎値と割合を
 ## 装備中の武器から取り、スキル列のスキルは武器に関係なく自分の値を持つ。攻撃力とクリティカルはどのスキルにも掛かる。
 ## スキル列には、敵に状態を「付ける」スキルと、その状態を「使う」スキルがあり、付けた直後に使うと強い。
-## 状態はすぐに消える（Stage.STATUS_DURATION）ので、付けるスキルの直後に使うスキルを並べるのがよい。
+## 状態（スタン・標的）はすぐに消える（Stage.STATUS_DURATION）ので、付けるスキルの直後に使うスキルを並べるのがよい。
 
 ## 武器の初期スキル -> 表示名と、短い説明、強化できる項目。射撃は弾を撃ち、ストライクは射程内の敵をすぐに打つ（弾は出ない）。
 ## スキル列では WEAPON の枠に入り、装備中の武器の初期スキルになる
@@ -19,22 +19,28 @@ const WEAPON_SKILLS := {
 ## 計算した値を入れる説明の型（{damage} などは skill_values のキー。カーソルを合わせたときに出す）。
 ## スキルはツリーのスキルのノード（kind "skill"）を取ると使えるようになり、その先のノードで強化する（Diablo 4 に倣う）。
 const DEFS := {
-	"slam": {"name": "叩きつけ", "text": "周りの敵すべてにダメージを与え、崩す", "archetype": "warrior",
-		"mods": {"percent": "のダメージ", "radius": "の範囲", "duration": "の崩しの時間"},
+	"slam": {"name": "叩きつけ", "text": "周りの敵すべてにダメージを与え、スタンさせる", "archetype": "warrior", "keyword": "stun",
+		"mods": {"percent": "のダメージ", "radius": "の範囲", "duration": "のスタンの時間"},
 		"damage": {"base": 12, "scaling": {"melee_damage": 150}},
-		"detail": "周りの敵すべてに {damage} のダメージを与えて崩す"},
-	"brand": {"name": "烙印", "text": "近い敵3体に烙印を付ける", "archetype": "assassin",
-		"mods": {"percent": "のダメージ", "count": "を付ける数", "duration": "の時間"},
+		"detail": "周りの敵すべてに {damage} のダメージを与えてスタンさせる"},
+	"brand": {"name": "烙印", "text": "近い敵3体を標的にする", "archetype": "assassin", "keyword": "mark",
+		"mods": {"percent": "のダメージ", "count": "で狙う数", "duration": "の標的の時間"},
 		"damage": {"base": 4, "scaling": {"elemental_damage": 50}},
-		"detail": "近い敵{count}体に {damage} のダメージを与えて烙印を付ける"},
-	"shatter": {"name": "骨砕き", "text": "近い敵を打つ。崩れていれば衝撃波が出る", "archetype": "warrior",
+		"detail": "近い敵{count}体に {damage} のダメージを与えて標的にする"},
+	"shatter": {"name": "骨砕き", "text": "近い敵を打つ。スタンしていれば衝撃波が出る", "archetype": "warrior", "keyword": "stun",
 		"mods": {"percent": "のダメージ", "radius": "の衝撃波の範囲"},
 		"damage": {"base": 20, "scaling": {"melee_damage": 200}}, "burst": {"base": 30, "scaling": {"melee_damage": 300}},
-		"detail": "近い敵に {damage} のダメージ。崩れた敵なら周りに {burst} の衝撃波"},
-	"sweep": {"name": "薙ぎ払い", "text": "近い敵5体を打つ。烙印の敵には3倍", "archetype": "ranger",
+		"detail": "近い敵に {damage} のダメージ。スタンした敵なら周りに {burst} の衝撃波"},
+	"sweep": {"name": "薙ぎ払い", "text": "近い敵5体を打つ。標的には3倍", "archetype": "ranger", "keyword": "mark",
 		"mods": {"percent": "のダメージ", "count": "で打つ数"},
 		"damage": {"base": 10, "scaling": {"ranged_damage": 100}},
-		"detail": "近い敵{count}体に {damage} のダメージ。烙印の敵には {branded}"},
+		"detail": "近い敵{count}体に {damage} のダメージ。標的には {branded}"},
+}
+## スキルが付ける・使う状態（DEFS の keyword）の意味。説明の下に出す。
+## スタンは状態異常（それだけで効く）、標的は印（PoE2 の Mark に倣い、それだけでは効かず、別のスキルが使って消す）
+const KEYWORDS := {
+	"stun": "スタン：動けず、触れてもダメージを与えない。骨砕きで衝撃波になる",
+	"mark": "標的：薙ぎ払いで3倍のダメージを受ける",
 }
 ## スキルの強化（効果の type "skill_mod"）の項目 -> 単位、ツリーで出る値の範囲、値に掛ける倍率。
 ## percent はダメージの倍率（%）に、radius は範囲に、count は数に足す。duration は付けた状態の残り時間に 0.1 秒単位で足す
@@ -51,13 +57,13 @@ const WEAPON := "weapon"
 
 ## 叩きつけ: 自分を中心にこの半径の敵に当たる
 const SLAM_RADIUS := 110.0
-## 烙印: 届く距離と、付ける敵の数
+## 烙印: 届く距離と、標的にする敵の数
 const BRAND_RANGE := 300.0
 const BRAND_COUNT := 3
-## 骨砕き: いちばん近い敵を打つ。崩れていれば、その敵を中心に衝撃波が出る
+## 骨砕き: いちばん近い敵を打つ。スタンしていれば、その敵を中心に衝撃波が出る（PoE2 の Boneshatter に倣う）
 const SHATTER_RANGE := 300.0
 const SHATTER_BURST_RADIUS := 90.0
-## 薙ぎ払い: 近い敵から決まった数を打つ。烙印の敵には倍率が掛かる
+## 薙ぎ払い: 近い敵から決まった数を打つ。標的には倍率が掛かる
 const SWEEP_RANGE := 260.0
 const SWEEP_COUNT := 5
 const BRAND_MULTIPLIER := 3.0
@@ -77,7 +83,7 @@ static func reach(skill: String, radius_bonus := 0.0) -> float:
 	return 0.0
 
 
-## skill の part（damage、骨砕きの衝撃波 burst、薙ぎ払いの烙印の敵 branded）のダメージの元。
+## skill の part（damage、骨砕きの衝撃波 burst、薙ぎ払いの標的 branded）のダメージの元。
 ## {base（基礎値）, scaling（ステータス -> %）, multiplier（スキルの強化などの倍率）}。Stats.skill_damage で計算する。
 ## 射撃・ストライクは weapon（装備中の武器。空なら基本の攻撃）の基礎ダメージと割合を使う。
 static func damage_spec(skill: String, part: String, effects: Array, weapon: Dictionary) -> Dictionary:

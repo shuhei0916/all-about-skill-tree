@@ -358,7 +358,18 @@ func test_スキルの説明は名前と計算したダメージと括弧の中�
 	assert_string_contains(tooltip.text, "周りの敵すべてに 12（12 + 1.5×", "括弧には計算式を出す")
 	assert_string_contains(tooltip.bbcode, Stats.icon_path("melee_damage"), "割合には伸びるステータスのアイコンを付ける")
 	assert_false(tooltip.bbcode.contains(Stats.icon_path("attack")), "攻撃力はすべてに掛かるので括弧には出さない")
-	assert_eq(tooltip.text.split("\n").size(), 3, "名前・種類・説明の3行だけ")
+	assert_eq(tooltip.text.split("\n").size(), 4, "名前・種類・説明と、キーワードの意味の1行")
+
+
+func test_スキルの説明の下に付ける状態と使う状態の意味を出す():
+	for skill in ["slam", "shatter"]:
+		tooltip.show_skill(skill, [], SKILL_WEAPON)
+		assert_string_contains(tooltip.text, Skills.KEYWORDS["stun"], skill)
+	for skill in ["brand", "sweep"]:
+		tooltip.show_skill(skill, [], SKILL_WEAPON)
+		assert_string_contains(tooltip.text, Skills.KEYWORDS["mark"], skill)
+	tooltip.show_skill("strike", [], SKILL_WEAPON)
+	assert_false(tooltip.text.contains("スタン："), "状態に関わらないスキルには出さない")
 
 
 func test_スキルのダメージには攻撃力とスキルの強化が効く():
@@ -375,7 +386,7 @@ func test_数を強化するスキルは強化した数を出す():
 	tooltip.show_skill("sweep", [{"type": "skill_mod", "skill": "sweep", "mod": "count", "value": 1}], SKILL_WEAPON)
 
 	assert_string_contains(tooltip.text, "近い敵%d体" % (Skills.SWEEP_COUNT + 1))
-	assert_string_contains(tooltip.text, "烙印の敵には 30（30 + 3×", "10 × 3倍")
+	assert_string_contains(tooltip.text, "標的には 30（30 + 3×", "10 × 3倍")
 
 
 func test_武器の初期スキルの説明はその武器のダメージで計算する():

@@ -1,6 +1,6 @@
 extends GutTest
 ## スキル列: 並べたスキルを左から順に一定間隔で自動で撃ち、最後まで行ったら最初に戻る。
-## 前のスキルが敵に残した状態（崩し・烙印）を、後のスキルが使う。状態はすぐに消えるので、並べる順番で強さが変わる。
+## 前のスキルが敵に残した状態（スタン・標的）を、後のスキルが使う。状態はすぐに消えるので、並べる順番で強さが変わる。
 
 ## 武器は撃たせない（スキルだけを見る）。スキルのダメージはこの武器のダメージを基にする
 const WEAPON_DAMAGE := 10.0
@@ -51,7 +51,7 @@ func test_敵が届く所にいなければ撃たずに待つ():
 	assert_eq(_run(stage, 0.05), ["shatter"], "待っていた分はすぐに撃つ")
 
 
-func test_叩きつけは周りの敵すべてにダメージを与えて崩す():
+func test_叩きつけは周りの敵すべてにダメージを与えてスタンさせる():
 	var stage := _stage(["slam"])
 	var near := _target(stage, Vector2(60, 0))
 	var other := _target(stage, Vector2(-70, 30))
@@ -61,24 +61,24 @@ func test_叩きつけは周りの敵すべてにダメージを与えて崩す(
 
 	for enemy in [near, other]:
 		assert_gt(_taken(enemy), 0.0)
-		assert_true(enemy.statuses.has("break"))
+		assert_true(enemy.statuses.has("stun"))
 	assert_eq(_taken(far), 0.0)
-	assert_false(far.statuses.has("break"))
+	assert_false(far.statuses.has("stun"))
 
 
-func test_骨砕きは崩れた敵に当たると崩しを使って周りにも衝撃波を出す():
+func test_骨砕きはスタンした敵に当たるとスタンを使って周りにも衝撃波を出す():
 	var stage := _stage(["shatter"])
 	var target := _target(stage, Vector2(100, 0))
 	var beside := _target(stage, Vector2(100, 50))
-	target.statuses["break"] = 5.0
+	target.statuses["stun"] = 5.0
 
 	_run(stage, Stage.SKILL_INTERVAL + 0.05)
 
-	assert_false(target.statuses.has("break"), "崩しは使うと消える")
+	assert_false(target.statuses.has("stun"), "スタンは使うと消える")
 	assert_gt(_taken(beside), 0.0, "衝撃波が隣の敵にも当たる")
 
 
-func test_崩れていない敵に骨砕きを当てても衝撃波は出ない():
+func test_スタンしていない敵に骨砕きを当てても衝撃波は出ない():
 	var stage := _stage(["shatter"])
 	var target := _target(stage, Vector2(100, 0))
 	var beside := _target(stage, Vector2(100, 50))
@@ -89,7 +89,7 @@ func test_崩れていない敵に骨砕きを当てても衝撃波は出ない(
 	assert_eq(_taken(beside), 0.0)
 
 
-func test_烙印は近い敵から決まった数に付く():
+func test_烙印は近い敵から決まった数を標的にする():
 	var stage := _stage(["brand"])
 	var targets: Array[StageEnemy] = []
 	for i in Skills.BRAND_COUNT + 1:
@@ -98,23 +98,23 @@ func test_烙印は近い敵から決まった数に付く():
 	_run(stage, Stage.SKILL_INTERVAL + 0.05)
 
 	for i in Skills.BRAND_COUNT:
-		assert_true(targets[i].statuses.has("brand"), str(i))
-	assert_false(targets.back().statuses.has("brand"), "いちばん遠い敵には付かない")
+		assert_true(targets[i].statuses.has("mark"), str(i))
+	assert_false(targets.back().statuses.has("mark"), "いちばん遠い敵には付かない")
 
 
-func test_薙ぎ払いは烙印の敵に大きなダメージを与え烙印を使う():
+func test_薙ぎ払いは標的の敵に大きなダメージを与え標的を使う():
 	var stage := _stage(["sweep"])
 	var plain := _target(stage, Vector2(80, 0))
 	var branded := _target(stage, Vector2(0, 80))
-	branded.statuses["brand"] = 5.0
+	branded.statuses["mark"] = 5.0
 
 	_run(stage, Stage.SKILL_INTERVAL + 0.05)
 
 	assert_almost_eq(_taken(branded), _taken(plain) * Skills.BRAND_MULTIPLIER, 0.01)
-	assert_false(branded.statuses.has("brand"))
+	assert_false(branded.statuses.has("mark"))
 
 
-func test_崩しはすぐに消えるので間を空けると骨砕きの衝撃波が出ない():
+func test_スタンはすぐに消えるので間を空けると骨砕きの衝撃波が出ない():
 	var adjacent := _stage(["slam", "shatter", "brand"])
 	var apart := _stage(["slam", "brand", "shatter"])
 	var beside_adjacent := _target(adjacent, Vector2(100, 40))
@@ -152,9 +152,9 @@ func test_付けた状態を使ったときだけ連携の出来事を出す():
 	var target := _target(stage, Vector2(100, 0))
 
 	_run(stage, Stage.SKILL_INTERVAL + 0.05)
-	assert_false(stage.take_events().has("combo"), "崩れていなければ連携ではない")
+	assert_false(stage.take_events().has("combo"), "スタンしていなければ連携ではない")
 
-	target.statuses["break"] = 5.0
+	target.statuses["stun"] = 5.0
 	_run(stage, Stage.SKILL_INTERVAL)
 	assert_true(stage.take_events().has("combo"))
 
@@ -232,7 +232,7 @@ func test_スキルの強化で烙印を付ける数が増える():
 
 	_run(stage, Stage.SKILL_INTERVAL + 0.05)
 
-	assert_true(targets.all(func(e: StageEnemy): return e.statuses.has("brand")))
+	assert_true(targets.all(func(e: StageEnemy): return e.statuses.has("mark")))
 
 
 func test_スキルの強化で付けた状態が長く残る():
@@ -241,4 +241,4 @@ func test_スキルの強化で付けた状態が長く残る():
 
 	_run(stage, Stage.SKILL_INTERVAL + 0.05)
 
-	assert_almost_eq(enemy.statuses["break"], Stage.STATUS_DURATION["break"] + 0.5 - 0.05, 0.05, "duration は 0.1 秒単位")
+	assert_almost_eq(enemy.statuses["stun"], Stage.STATUS_DURATION["stun"] + 0.5 - 0.05, 0.05, "duration は 0.1 秒単位")
