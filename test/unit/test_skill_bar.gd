@@ -43,15 +43,18 @@ func test_すべてのスキルにアイコンがある():
 		assert_not_null(SkillBar.icon(skill), skill)
 
 
-func test_バーを出すときは枠の上にHPと下にEXPを置き枠より広い():
+func test_バーを出すときは上からスキルの枠とHPとEXPの順に並べ枠より広い():
 	bar.entries = _entries()
 	bar.show_bars = true
 	var slots := bar.slot_rects()
 	var hp := bar.hp_rect()
 	var exp := bar.exp_rect()
 
-	assert_lt(hp.end.y, slots[0].position.y)
-	assert_gt(exp.position.y, slots[0].end.y)
+	assert_almost_eq(slots[0].position.y, 0.0, 0.01, "いちばん上がスキルの枠")
+	assert_gt(hp.position.y, slots[0].end.y)
+	assert_gt(exp.position.y, hp.end.y, "いちばん下が EXP")
+	assert_lt(exp.size.y, hp.size.y, "EXP のバーは HP より細い")
+	assert_eq(SkillBar.COLOR_EXP, Color.WHITE)
 	assert_gte(hp.size.x, slots[-1].end.x - slots[0].position.x)
 	assert_true(Rect2(Vector2.ZERO, bar.size).encloses(hp))
 	assert_true(Rect2(Vector2.ZERO, bar.size).encloses(exp))
@@ -63,7 +66,7 @@ func test_最小の大きさは中身が収まる大きさ():
 
 	var minimum := bar.get_minimum_size()
 	assert_gte(minimum.x, bar.hp_rect().size.x)
-	assert_gte(minimum.y, bar.exp_rect().end.y - bar.hp_rect().position.y)
+	assert_gte(minimum.y, bar.exp_rect().end.y)
 
 
 func _mouse(position: Vector2, pressed := true) -> void:

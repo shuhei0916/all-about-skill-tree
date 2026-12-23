@@ -164,14 +164,9 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	_show_body([detail])
 
 
-## TFT の書き方に倣ったダメージ。「29（+195%[アイコン]）」のように、今のステータスで計算した値と、
-## 伸びるステータスの割合（強化の倍率込み）を括弧に出す。攻撃力はすべてに掛かるので括弧には出さない。
+## スキルのダメージ。「20（15.6 + 1.95×[アイコン]）」のように、今のステータスで計算した値と、括弧に計算式（StatInfo.formula）を出す。
 func _skill_damage_text(stats: Dictionary, spec: Dictionary) -> String:
-	var text := _paint(_format(Stats.skill_damage(stats, spec)), COLOR_GOOD)
-	var parts := PackedStringArray()
-	for stat in spec["scaling"]:
-		parts.append("+%s%%%s" % [_format(spec["scaling"][stat] * spec["multiplier"]), _icon(stat).strip_edges()])
-	return text + ("（%s）" % " ".join(parts) if not parts.is_empty() else "")
+	return _paint(_format(Stats.skill_damage(stats, spec)), COLOR_GOOD) + StatInfo.formula(spec)
 
 
 ## 小数第1位までの数。整数なら小数点を付けない

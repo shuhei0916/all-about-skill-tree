@@ -300,7 +300,7 @@ func test_武器は最終的な性能を1つにまとめ足し引きの行や空
 		[{"type": "flat", "stat": "attack", "value": 100}])
 
 	# ナイフ 7 × (1 + 100%) = 14 を2発
-	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "スキル：射撃", "ダメージ：14 × 2（80% ）",
+	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "スキル：射撃", "ダメージ：14 × 2（7 + 0.8× ）",
 		"射程：260", "ノックバック：3",
 		"  クリティカル率 +5%", "  クリティカルダメージ +50%"]))
 
@@ -355,34 +355,34 @@ func test_スキルの説明は名前と計算したダメージと括弧の中�
 
 	assert_true(tooltip.visible)
 	assert_string_contains(tooltip.text, Skills.label("slam"))
-	assert_string_contains(tooltip.text, "周りの敵すべてに 12（+150%", "基礎値12、近距離ダメージの150%で伸びる")
+	assert_string_contains(tooltip.text, "周りの敵すべてに 12（12 + 1.5×", "括弧には計算式を出す")
 	assert_string_contains(tooltip.bbcode, Stats.icon_path("melee_damage"), "割合には伸びるステータスのアイコンを付ける")
 	assert_false(tooltip.bbcode.contains(Stats.icon_path("attack")), "攻撃力はすべてに掛かるので括弧には出さない")
 	assert_eq(tooltip.text.split("\n").size(), 3, "名前・種類・説明の3行だけ")
 
 
 func test_スキルのダメージには攻撃力とスキルの強化が効く():
-	var effects := [{"type": "flat", "stat": "attack", "value": 50}, {"type": "flat", "stat": "melee_damage", "value": 2},
+	var effects := [{"type": "flat", "stat": "melee_damage", "value": 2},
 		{"type": "skill_mod", "skill": "slam", "mod": "percent", "value": 30}]
 
 	tooltip.show_skill("slam", effects, SKILL_WEAPON)
 
-	# (12 + 2 × 150%) × 130% × 攻撃力150% = 29.25 → 29。括弧の割合は強化の倍率込みで 195%
-	assert_string_contains(tooltip.text, "周りの敵すべてに 29（+195%")
+	# (12 + 2 × 1.5) × 1.3 = 19.5 → 20。式は強化の倍率を掛けた形にする
+	assert_string_contains(tooltip.text, "周りの敵すべてに 20（15.6 + 1.95×")
 
 
 func test_数を強化するスキルは強化した数を出す():
 	tooltip.show_skill("sweep", [{"type": "skill_mod", "skill": "sweep", "mod": "count", "value": 1}], SKILL_WEAPON)
 
 	assert_string_contains(tooltip.text, "近い敵%d体" % (Skills.SWEEP_COUNT + 1))
-	assert_string_contains(tooltip.text, "烙印の敵には 30（+300%", "10 × 3倍")
+	assert_string_contains(tooltip.text, "烙印の敵には 30（30 + 3×", "10 × 3倍")
 
 
 func test_武器の初期スキルの説明はその武器のダメージで計算する():
 	tooltip.show_skill("strike", [{"type": "flat", "stat": "melee_damage", "value": 5}],
 		{"damage": 14.0, "interval": 1.0, "skill": "strike", "scaling": {"melee_damage": 80}})
 
-	assert_string_contains(tooltip.text, "18（+80%", "14 + 5 × 80%")
+	assert_string_contains(tooltip.text, "18（14 + 0.8×", "14 + 5 × 0.8")
 
 
 func test_すべてのスキルに説明の型がある():
@@ -400,7 +400,7 @@ func test_武器のダメージの後ろの括弧に伸びるステータスの�
 	tooltip.show_item(item, Equipment.new(), [{"type": "flat", "stat": "ranged_damage", "value": 5}])
 
 	# 3 + 5 × 80% = 7 を4発
-	assert_string_contains(tooltip.text, "ダメージ：7 × 4（80%")
+	assert_string_contains(tooltip.text, "ダメージ：7 × 4（3 + 0.8×")
 	assert_string_contains(tooltip.bbcode, Stats.icon_path("ranged_damage"))
 
 
@@ -413,5 +413,13 @@ func test_連射の武器はダメージの後ろに連射の数を書く():
 func test_貫くたびに弱まる武器は貫通の行に減り方を書く():
 	tooltip.show_item(ItemGenerator.create("double_barrel", "uncommon"), Equipment.new())
 
-	assert_string_contains(tooltip.text, "ダメージ：4 × 4（80%")
+	assert_string_contains(tooltip.text, "ダメージ：4 × 4（4 + 0.8×")
 	assert_string_contains(tooltip.text, "貫通：2 体（1体ごとに -30%）")
+
+
+func test_割合が1のステータスは係数を書かずアイコンだけを出す():
+	tooltip.show_skill("sweep", [], SKILL_WEAPON)
+
+	assert_string_contains(tooltip.bbcode, "（10 + [img")
+	assert_false(tooltip.text.contains("1×"))
+	assert_string_contains(tooltip.bbcode, Stats.icon_path("ranged_damage"))

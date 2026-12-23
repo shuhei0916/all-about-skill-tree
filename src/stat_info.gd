@@ -83,15 +83,25 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	return lines
 
 
-## 武器のダメージが伸びるステータスと割合。Brotato に倣い「（80%[アイコン]）」と書く。伸びるものがなければ ""。
+## 武器のダメージの計算式（formula）。
 static func _scaling_text(weapon: Dictionary) -> String:
-	var scaling: Dictionary = weapon.get("scaling", {})
+	return formula({"base": weapon.get("damage", Stats.BASE_DAMAGE), "scaling": weapon.get("scaling", {}), "multiplier": 1.0})
+
+
+## ダメージの元 spec（Skills.damage_spec）の計算式。「（12 + 1.5×[近距離のアイコン]）」のように、基礎値に
+## ステータスごとの係数とアイコンを足した形で書く。係数が1ならアイコンだけ。強化の倍率は基礎値と係数に掛けて書き、
+## 攻撃力はすべてに掛かるので式には入れない。伸びるステータスがなければ ""。
+static func formula(spec: Dictionary) -> String:
+	var scaling: Dictionary = spec["scaling"]
 	if scaling.is_empty():
 		return ""
-	var parts := PackedStringArray()
+	var multiplier: float = spec.get("multiplier", 1.0)
+	var parts := PackedStringArray([_number(spec["base"] * multiplier)])
 	for stat in scaling:
-		parts.append("%d%%[img=16]%s[/img]" % [roundi(scaling[stat]), Stats.icon_path(stat)])
-	return "（%s）" % " ".join(parts)
+		var coefficient: float = scaling[stat] / 100.0 * multiplier
+		var icon := "[img=16]%s[/img]" % Stats.icon_path(stat)
+		parts.append(icon if is_equal_approx(coefficient, 1.0) else "%s×%s" % [_number(coefficient), icon])
+	return "（%s）" % " + ".join(parts)
 
 
 ## names のうち、own から変わった最初のステータスで良し悪しを決める。
@@ -105,4 +115,4 @@ static func _weapon_line(label: String, text: String, names: Array, stats: Dicti
 
 ## 小数は2桁まで。1.50 は「1.5」、2.00 は「2」と書く。
 static func _number(value: float) -> String:
-	return str(roundi(value)) if is_equal_approx(value, roundf(value)) else String.num(value, 2)
+	return str(roundi(value)) if is_equal_approx(value, roundf(value)) else str(snappedf(value, 0.01))

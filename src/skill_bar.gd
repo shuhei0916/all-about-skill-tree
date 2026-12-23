@@ -1,7 +1,7 @@
 class_name SkillBar
 extends Control
 ## 画面の下の中央に出すスキルバー（Soulstone Survivors に倣う）。
-## 武器の初期スキルとスキル列の枠を、同じ隙間でアイコンで並べる。戦闘中は上に HP、下に EXP のバーも出す（show_bars）。
+## 武器の初期スキルとスキル列の枠を、同じ隙間でアイコンで並べる。戦闘中は枠の下に HP、いちばん下に細い EXP のバーも出す（show_bars）。
 ## 枠をクリックすると slot_pressed、ドラッグして別の枠で離すと slot_dragged、カーソルを合わせると slot_hovered（外れたら -1）を出す。
 
 signal slot_pressed(index: int)
@@ -16,13 +16,13 @@ const DRAG_THRESHOLD := 6.0
 ## HP・EXP のバーの最小の幅と高さ、枠との隙間
 const BAR_MIN_WIDTH := 420.0
 const HP_HEIGHT := 22.0
-const EXP_HEIGHT := 12.0
+const EXP_HEIGHT := 6.0
 const BAR_GAP := 8.0
 const COLOR_SLOT := Color(0.06, 0.06, 0.08, 0.85)
 const COLOR_EMPTY_FRAME := Color(1, 1, 1, 0.18)
 const COLOR_OUTLINE := Color(0, 0, 0, 0.85)
 const COLOR_HP := Color("d83a3a")
-const COLOR_EXP := Color("4cc94c")
+const COLOR_EXP := Color.WHITE
 const COLOR_BAR_BACK := Color(0.12, 0.12, 0.14, 0.9)
 ## スキルごとの枠の色
 const COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb"),
@@ -74,10 +74,6 @@ func _bar_width() -> float:
 	return maxf(_row_width(), BAR_MIN_WIDTH)
 
 
-func _top() -> float:
-	return HP_HEIGHT + BAR_GAP if show_bars else 0.0
-
-
 func _get_minimum_size() -> Vector2:
 	var height := SLOT + (HP_HEIGHT + EXP_HEIGHT + BAR_GAP * 2 if show_bars else 0.0)
 	return Vector2(_bar_width() if show_bars else _row_width(), height)
@@ -88,17 +84,17 @@ func slot_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	var x := (size.x - _row_width()) / 2.0
 	for i in entries.size():
-		rects.append(Rect2(Vector2(x, _top()), Vector2.ONE * SLOT))
+		rects.append(Rect2(Vector2(x, 0.0), Vector2.ONE * SLOT))
 		x += SLOT + GAP
 	return rects
 
 
 func hp_rect() -> Rect2:
-	return Rect2(Vector2((size.x - _bar_width()) / 2.0, 0.0), Vector2(_bar_width(), HP_HEIGHT))
+	return Rect2(Vector2((size.x - _bar_width()) / 2.0, SLOT + BAR_GAP), Vector2(_bar_width(), HP_HEIGHT))
 
 
 func exp_rect() -> Rect2:
-	return Rect2(Vector2((size.x - _bar_width()) / 2.0, _top() + SLOT + BAR_GAP), Vector2(_bar_width(), EXP_HEIGHT))
+	return Rect2(Vector2((size.x - _bar_width()) / 2.0, SLOT + BAR_GAP + HP_HEIGHT + BAR_GAP), Vector2(_bar_width(), EXP_HEIGHT))
 
 
 ## position にある枠の番号。なければ -1。
