@@ -63,3 +63,15 @@ func test_声にローパスを掛けると高い音が減りこもった音に�
 	var b := _crossings(_samples(Sfx.synthesize([muffled], 1)))
 
 	assert_lt(b, a / 3)
+
+
+func _rms(name: String) -> float:
+	var sum := 0.0
+	var samples := _samples(Sfx.make(name))
+	for s in samples:
+		sum += (s / 32768.0) * (s / 32768.0)
+	return sqrt(sum / samples.size())
+
+
+func test_突進の溜めの音は長く何体も重なって鳴るのでプレイヤーの射撃の音より大きくしない():
+	assert_lte(_rms("charge"), _rms("shoot"))
