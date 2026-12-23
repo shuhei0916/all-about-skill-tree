@@ -7,7 +7,6 @@ extends Control
 
 signal finished(stage: Stage)
 
-const MARGIN := 8.0
 const COLOR_OUTSIDE := Color("121317")
 const COLOR_ARENA := Color("2b2d33")
 const COLOR_ARENA_BORDER := Color("0d0e11")
@@ -457,20 +456,29 @@ func _input_direction() -> Vector2:
 	return direction
 
 
-## アリーナを描ける領域。HUD はアリーナの上に重ねるので、画面の端から少し空けるだけにする
-func _arena_area() -> Rect2:
-	return Rect2(Vector2.ONE * MARGIN, size - Vector2.ONE * MARGIN * 2.0)
+## 画面の高さに映すアリーナの長さ。Brotato に倣い、プレイヤーが画面の高さの7%ほどの大きさに映るようにする
+const VIEW_HEIGHT := 450.0
 
 
 func _view_scale() -> float:
-	var available := _arena_area().size
-	return maxf(minf(available.x / Stage.ARENA_SIZE.x, available.y / Stage.ARENA_SIZE.y), 0.01)
+	return maxf(size.y / VIEW_HEIGHT, 0.01)
+
+
+## カメラが見ているアリーナの位置（画面の中央に映る）。プレイヤーを追い、アリーナの端では外側を映さないよう止まる。
+## アリーナが画面より小さい向きは、アリーナの中央に固定する
+func camera_position() -> Vector2:
+	var half := size / _view_scale() / 2.0
+	var camera := stage.player_position
+	for axis in 2:
+		if Stage.ARENA_SIZE[axis] <= half[axis] * 2.0:
+			camera[axis] = Stage.ARENA_SIZE[axis] / 2.0
+		else:
+			camera[axis] = clampf(camera[axis], half[axis], Stage.ARENA_SIZE[axis] - half[axis])
+	return camera
 
 
 func to_screen(arena_pos: Vector2) -> Vector2:
-	var area := _arena_area()
-	var arena_on_screen := Stage.ARENA_SIZE * _view_scale()
-	return area.position + (area.size - arena_on_screen) / 2.0 + arena_pos * _view_scale()
+	return size / 2.0 + (arena_pos - camera_position()) * _view_scale()
 
 
 ## 毎回同じ模様になるよう、乱数のシードを固定して決める。

@@ -254,3 +254,28 @@ func test_自分の位置で起きた衝撃波の輪は動いても今のプレ�
 
 	assert_eq(view._ring_center(view._burst_rings[0]), stage.player_position, "自分の位置で起きたものは付いていく")
 	assert_ne(view._ring_center(view._burst_rings[1]), stage.player_position, "敵の位置で起きたものはその場に残る")
+
+
+# --- カメラ（Brotato に倣い、プレイヤーを追って大きく映す） ---
+
+func test_プレイヤーは画面の高さの6から8パーセントの大きさに映る():
+	view.size = Vector2(1152, 648)
+
+	var ratio := Stage.PLAYER_RADIUS * 2.0 * view._view_scale() / view.size.y
+	assert_between(ratio, 0.06, 0.08)
+
+
+func test_カメラはプレイヤーを追い画面の中央に映す():
+	view.size = Vector2(1152, 648)
+	stage.player_position = Stage.ARENA_SIZE / 2.0 + Vector2(-100, 60)
+
+	assert_almost_eq(view.to_screen(stage.player_position), view.size / 2.0, Vector2.ONE * 0.01)
+
+
+func test_アリーナの端ではカメラが止まり外側を映さない():
+	view.size = Vector2(1152, 648)
+	stage.player_position = Vector2(10, 10)
+
+	assert_almost_eq(view.to_screen(Vector2.ZERO), Vector2.ZERO, Vector2.ONE * 0.01)
+	stage.player_position = Stage.ARENA_SIZE - Vector2(10, 10)
+	assert_almost_eq(view.to_screen(Stage.ARENA_SIZE), view.size, Vector2.ONE * 0.01)
