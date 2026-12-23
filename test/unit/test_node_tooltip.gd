@@ -355,32 +355,34 @@ func test_スキルの説明は名前と計算したダメージと括弧の中�
 
 	assert_true(tooltip.visible)
 	assert_string_contains(tooltip.text, Skills.label("slam"))
-	assert_string_contains(tooltip.text, "周りの敵すべてに 12（120%", "武器のダメージ10 × 120%")
-	assert_string_contains(tooltip.bbcode, Stats.icon_path("attack"), "倍率には攻撃力のアイコンを付ける")
+	assert_string_contains(tooltip.text, "周りの敵すべてに 12（+150%", "基礎値12、近距離ダメージの150%で伸びる")
+	assert_string_contains(tooltip.bbcode, Stats.icon_path("melee_damage"), "割合には伸びるステータスのアイコンを付ける")
+	assert_false(tooltip.bbcode.contains(Stats.icon_path("attack")), "攻撃力はすべてに掛かるので括弧には出さない")
 	assert_eq(tooltip.text.split("\n").size(), 3, "名前・種類・説明の3行だけ")
 
 
 func test_スキルのダメージには攻撃力とスキルの強化が効く():
-	var effects := [{"type": "flat", "stat": "attack", "value": 50},
+	var effects := [{"type": "flat", "stat": "attack", "value": 50}, {"type": "flat", "stat": "melee_damage", "value": 2},
 		{"type": "skill_mod", "skill": "slam", "mod": "percent", "value": 30}]
 
 	tooltip.show_skill("slam", effects, SKILL_WEAPON)
 
-	# 10 × 150% × 攻撃力150% = 22.5
-	assert_string_contains(tooltip.text, "周りの敵すべてに 22.5（150%")
+	# (12 + 2 × 150%) × 130% × 攻撃力150% = 29.25 → 29。括弧の割合は強化の倍率込みで 195%
+	assert_string_contains(tooltip.text, "周りの敵すべてに 29（+195%")
 
 
 func test_数を強化するスキルは強化した数を出す():
 	tooltip.show_skill("sweep", [{"type": "skill_mod", "skill": "sweep", "mod": "count", "value": 1}], SKILL_WEAPON)
 
 	assert_string_contains(tooltip.text, "近い敵%d体" % (Skills.SWEEP_COUNT + 1))
-	assert_string_contains(tooltip.text, "烙印の敵には 30（300%", "10 × 100% × 3倍")
+	assert_string_contains(tooltip.text, "烙印の敵には 30（+300%", "10 × 3倍")
 
 
 func test_武器の初期スキルの説明はその武器のダメージで計算する():
-	tooltip.show_skill("strike", [], {"damage": 14.0, "interval": 1.0, "skill": "strike"})
+	tooltip.show_skill("strike", [{"type": "flat", "stat": "melee_damage", "value": 5}],
+		{"damage": 14.0, "interval": 1.0, "skill": "strike", "scaling": {"melee_damage": 80}})
 
-	assert_string_contains(tooltip.text, "14（100%")
+	assert_string_contains(tooltip.text, "18（+80%", "14 + 5 × 80%")
 
 
 func test_すべてのスキルに説明の型がある():

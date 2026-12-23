@@ -269,10 +269,10 @@ func test_貫通するたびにダメージが決まった割合ずつ減る():
 
 	_run(stage, 1.3)
 
-	# 10 → 7 → 4.9
+	# 10 → 7 → 4.9（四捨五入して 5）
 	assert_almost_eq(100000.0 - targets[0].hp, 10.0, 0.01)
 	assert_almost_eq(100000.0 - targets[1].hp, 7.0, 0.01)
-	assert_almost_eq(100000.0 - targets[2].hp, 4.9, 0.01)
+	assert_almost_eq(100000.0 - targets[2].hp, 5.0, 0.01)
 
 
 func test_弾を広げる角度は武器ごとに変えられる():

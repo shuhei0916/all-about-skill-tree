@@ -1,8 +1,8 @@
 class_name Skills
 extends RefCounted
 ## スキル。武器の初期スキル（WEAPON_SKILLS。武器ごとの間隔で撃つ）と、スキル列に並べるスキル（DEFS。並べた順に一定間隔で撃つ）がある。
-## どちらもダメージは武器のダメージに倍率（%）を掛けたもので（PoE2 の攻撃スキルに倣う）、スキル列のスキルは1つ目の武器を使う。
-## 命中したときの扱い（攻撃力・クリティカル・命中時の効果・ライフスティール・ノックバック）は武器の攻撃と同じ。
+## ダメージは TFT の書き方に倣い、基礎値にステータス × 割合を足したもの（damage_spec）。射撃・ストライクは基礎値と割合を
+## 装備中の武器から取り、スキル列のスキルは武器に関係なく自分の値を持つ。攻撃力とクリティカルはどのスキルにも掛かる。
 ## スキル列には、敵に状態を「付ける」スキルと、その状態を「使う」スキルがあり、付けた直後に使うと強い。
 ## 状態はすぐに消える（Stage.STATUS_DURATION）ので、付けるスキルの直後に使うスキルを並べるのがよい。
 
@@ -21,15 +21,19 @@ const WEAPON_SKILLS := {
 const DEFS := {
 	"slam": {"name": "叩きつけ", "text": "周りの敵すべてにダメージを与え、崩す", "archetype": "warrior",
 		"mods": {"percent": "のダメージ", "radius": "の範囲", "duration": "の崩しの時間"},
+		"damage": {"base": 12, "scaling": {"melee_damage": 150}},
 		"detail": "周りの敵すべてに {damage} のダメージを与えて崩す"},
 	"brand": {"name": "烙印", "text": "近い敵3体に烙印を付ける", "archetype": "assassin",
 		"mods": {"percent": "のダメージ", "count": "を付ける数", "duration": "の時間"},
+		"damage": {"base": 4, "scaling": {"elemental_damage": 50}},
 		"detail": "近い敵{count}体に {damage} のダメージを与えて烙印を付ける"},
 	"shatter": {"name": "骨砕き", "text": "近い敵を打つ。崩れていれば衝撃波が出る", "archetype": "warrior",
 		"mods": {"percent": "のダメージ", "radius": "の衝撃波の範囲"},
+		"damage": {"base": 20, "scaling": {"melee_damage": 200}}, "burst": {"base": 30, "scaling": {"melee_damage": 300}},
 		"detail": "近い敵に {damage} のダメージ。崩れた敵なら周りに {burst} の衝撃波"},
 	"sweep": {"name": "薙ぎ払い", "text": "近い敵5体を打つ。烙印の敵には3倍", "archetype": "ranger",
 		"mods": {"percent": "のダメージ", "count": "で打つ数"},
+		"damage": {"base": 10, "scaling": {"ranged_damage": 100}},
 		"detail": "近い敵{count}体に {damage} のダメージ。烙印の敵には {branded}"},
 }
 ## スキルの強化（効果の type "skill_mod"）の項目 -> 単位、ツリーで出る値の範囲、値に掛ける倍率。
@@ -45,20 +49,15 @@ const SLOT_COUNT := 3
 
 ## 叩きつけ: 自分を中心にこの半径の敵に当たる
 const SLAM_RADIUS := 110.0
-const SLAM_PERCENT := 120.0
 ## 烙印: 届く距離と、付ける敵の数
 const BRAND_RANGE := 300.0
 const BRAND_COUNT := 3
-const BRAND_PERCENT := 40.0
 ## 骨砕き: いちばん近い敵を打つ。崩れていれば、その敵を中心に衝撃波が出る
 const SHATTER_RANGE := 300.0
-const SHATTER_PERCENT := 200.0
 const SHATTER_BURST_RADIUS := 90.0
-const SHATTER_BURST_PERCENT := 300.0
 ## 薙ぎ払い: 近い敵から決まった数を打つ。烙印の敵には倍率が掛かる
 const SWEEP_RANGE := 260.0
 const SWEEP_COUNT := 5
-const SWEEP_PERCENT := 100.0
 const BRAND_MULTIPLIER := 3.0
 
 
@@ -76,20 +75,33 @@ static func reach(skill: String, radius_bonus := 0.0) -> float:
 	return 0.0
 
 
-## effects の強化を含めた、skill の説明の型に入れる値。damage・burst・branded は武器のダメージに掛ける倍率（%）、count は数。
-static func skill_values(skill: String, effects: Array) -> Dictionary:
-	var percent := mod_total(effects, skill, "percent")
+## skill の part（damage、骨砕きの衝撃波 burst、薙ぎ払いの烙印の敵 branded）のダメージの元。
+## {base（基礎値）, scaling（ステータス -> %）, multiplier（スキルの強化などの倍率）}。Stats.skill_damage で計算する。
+## 射撃・ストライクは weapon（装備中の武器。空なら基本の攻撃）の基礎ダメージと割合を使う。
+static func damage_spec(skill: String, part: String, effects: Array, weapon: Dictionary) -> Dictionary:
+	var multiplier := 1.0 + mod_total(effects, skill, "percent") / 100.0
+	if WEAPON_SKILLS.has(skill):
+		return {"base": weapon.get("damage", Stats.BASE_DAMAGE), "scaling": weapon.get("scaling", {}), "multiplier": multiplier}
+	var def: Dictionary = DEFS[skill]
+	if part == "branded":
+		multiplier *= BRAND_MULTIPLIER
+	var source: Dictionary = def["burst"] if part == "burst" else def["damage"]
+	return {"base": source["base"], "scaling": source["scaling"], "multiplier": multiplier}
+
+
+## effects の強化を含めた、skill の説明の型に入れる値。damage・burst・branded はダメージの元（damage_spec）、count は数。
+static func skill_values(skill: String, effects: Array, weapon: Dictionary) -> Dictionary:
 	var count := int(mod_total(effects, skill, "count"))
+	var values := {"damage": damage_spec(skill, "damage", effects, weapon)}
 	match skill:
-		"slam":
-			return {"damage": SLAM_PERCENT + percent}
 		"brand":
-			return {"damage": BRAND_PERCENT + percent, "count": BRAND_COUNT + count}
+			values["count"] = BRAND_COUNT + count
 		"shatter":
-			return {"damage": SHATTER_PERCENT + percent, "burst": SHATTER_BURST_PERCENT + percent}
+			values["burst"] = damage_spec(skill, "burst", effects, weapon)
 		"sweep":
-			return {"damage": SWEEP_PERCENT + percent, "branded": (SWEEP_PERCENT + percent) * BRAND_MULTIPLIER, "count": SWEEP_COUNT + count}
-	return {"damage": 100.0 + percent}
+			values["branded"] = damage_spec(skill, "branded", effects, weapon)
+			values["count"] = SWEEP_COUNT + count
+	return values
 
 
 ## effects のうち、skill の強化 mod の合計（MODS の倍率を掛けたもの）

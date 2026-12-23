@@ -13,8 +13,6 @@ const CURSOR_OFFSET := Vector2(16, 16)
 const BORDER_COLOR := Color("5b6070")
 ## 名前のあるノードの、種類の表示名
 const KIND_LABELS := {"notable": "ノータブル", "keystone": "キーストーン", "skill": "アクティブスキル"}
-## スキルのダメージに効くステータス（値の後ろにアイコンを並べる）
-const SKILL_DAMAGE_STATS: Array[String] = ["attack"]
 ## 比較の説明どうしの隙間
 const GAP := 6.0
 
@@ -158,16 +156,22 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	_set_header(Skills.label(skill), Color.WHITE, "武器の初期スキル" if Skills.WEAPON_SKILLS.has(skill) else KIND_LABELS["skill"], COLOR_LABEL)
 	var def := Skills.definition(skill)
 	var stats := Stats.calculate(effects, {}, weapon)
-	var base := Stats.weapon_damage(stats, weapon)
-	var values := Skills.skill_values(skill, effects)
-	var icons := "".join(SKILL_DAMAGE_STATS.map(func(stat: String): return _icon(stat).strip_edges()))
+	var values := Skills.skill_values(skill, effects, weapon)
 	var detail: String = def["detail"]
 	for key in values:
-		var value: float = values[key]
-		var shown := str(int(value)) if key == "count" \
-			else "%s（%s%%%s）" % [_paint(_format(base * value / 100.0), COLOR_GOOD), _format(value), icons]
+		var shown := str(values[key]) if key == "count" else _skill_damage_text(stats, values[key])
 		detail = detail.replace("{%s}" % key, shown)
 	_show_body([detail])
+
+
+## TFT の書き方に倣ったダメージ。「29（+195%[アイコン]）」のように、今のステータスで計算した値と、
+## 伸びるステータスの割合（強化の倍率込み）を括弧に出す。攻撃力はすべてに掛かるので括弧には出さない。
+func _skill_damage_text(stats: Dictionary, spec: Dictionary) -> String:
+	var text := _paint(_format(Stats.skill_damage(stats, spec)), COLOR_GOOD)
+	var parts := PackedStringArray()
+	for stat in spec["scaling"]:
+		parts.append("+%s%%%s" % [_format(spec["scaling"][stat] * spec["multiplier"]), _icon(stat).strip_edges()])
+	return text + ("（%s）" % " ".join(parts) if not parts.is_empty() else "")
 
 
 ## 小数第1位までの数。整数なら小数点を付けない

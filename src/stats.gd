@@ -164,13 +164,17 @@ static func damage_rate(defense: float) -> float:
 
 
 ## ステータスが stats のときの、weapon（Item.weapon。空なら基本の攻撃）の弾1発のダメージ（Brotato に倣う）。
-## （基礎ダメージ + 近距離・遠距離・属性ダメージ × 武器ごとの割合）× 攻撃力。攻撃力を掛ける前の値は1を下回らない。
 static func weapon_damage(stats: Dictionary, weapon: Dictionary) -> float:
-	var base: float = weapon.get("damage", BASE_DAMAGE)
-	var scaling: Dictionary = weapon.get("scaling", {})
-	for stat in scaling:
-		base += stats[stat] * scaling[stat] / 100.0
-	return maxf(base, 1.0) * stats["attack"] / 100.0
+	return skill_damage(stats, {"base": weapon.get("damage", BASE_DAMAGE), "scaling": weapon.get("scaling", {}), "multiplier": 1.0})
+
+
+## ステータスが stats のときの、spec（Skills.damage_spec）の1回のダメージ（クリティカルの前）。
+## （基礎値 + Σ ステータス × 割合）× 倍率 × 攻撃力 を四捨五入し、1を下回らない（Brotato に倣う）。
+static func skill_damage(stats: Dictionary, spec: Dictionary) -> float:
+	var value: float = spec["base"]
+	for stat in spec["scaling"]:
+		value += stats[stat] * spec["scaling"][stat] / 100.0
+	return maxf(roundf(value * spec.get("multiplier", 1.0) * stats["attack"] / 100.0), 1.0)
 
 
 ## ステータスが stats のときに、weapon が1秒に攻撃する回数。

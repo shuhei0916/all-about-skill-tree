@@ -307,7 +307,7 @@ func test_攻撃力は武器のダメージに攻撃速度は武器の速さに�
 	var weapon := {"damage": 20, "interval": 0.5}
 	var stats := Stats.calculate([{"type": "flat", "stat": "attack", "value": 1}, {"type": "flat", "stat": "speed", "value": 50}], {}, weapon)
 
-	assert_almost_eq(Stats.weapon_damage(stats, weapon), 20.2, 0.001, "攻撃力 +1% でダメージが1%増える")
+	assert_almost_eq(Stats.weapon_damage(Stats.calculate([{"type": "flat", "stat": "attack", "value": 5}], {}, weapon), weapon), 21.0, 0.001, "攻撃力 +5% でダメージが5%増える")
 	assert_almost_eq(Stats.attacks_per_second(stats, weapon), 3.0, 0.001)
 	assert_almost_eq(Stats.weapon_damage(Stats.calculate([]), {}), 10.0, 0.001, "武器がなければ基本の攻撃")
 
@@ -359,8 +359,8 @@ func test_武器のダメージは基礎値に武器の倍率を掛けたステ�
 	var effects := [{"type": "flat", "stat": "ranged_damage", "value": 5}, {"type": "flat", "stat": "melee_damage", "value": 10},
 		{"type": "flat", "stat": "attack", "value": 50}]
 
-	# (3 + 5 × 80%) × 150% = 10.5。近距離ダメージは遠距離の武器に効かない
-	assert_almost_eq(Stats.weapon_damage(Stats.calculate(effects, {}, shotgun), shotgun), 10.5, 0.001)
+	# (3 + 5 × 80%) × 150% = 10.5 を四捨五入して 11。近距離ダメージは遠距離の武器に効かない
+	assert_almost_eq(Stats.weapon_damage(Stats.calculate(effects, {}, shotgun), shotgun), 11.0, 0.001)
 
 
 func test_武器は複数のステータスで伸びられる():
@@ -383,3 +383,11 @@ func test_クリティカル率と倍率は武器ではなくプレイヤーの�
 	var stats := Stats.calculate([], {}, {"damage": 10, "crit_chance": 50})
 	assert_eq(stats["crit_chance"], 5.0, "武器の値は使わない")
 	assert_eq(stats["crit_damage"], 150.0)
+
+
+func test_ダメージは最後に四捨五入し攻撃力を掛けたあとでも1を下回らない():
+	var spec := {"base": 10, "scaling": {}, "multiplier": 1.0}
+	var weak := Stats.calculate([{"type": "flat", "stat": "attack", "value": -99}])
+
+	assert_eq(Stats.skill_damage(weak, spec), 1.0, "10 × 1% = 0.1 でも1")
+	assert_eq(Stats.skill_damage(Stats.calculate([]), {"base": 7, "scaling": {}, "multiplier": 1.3}), 9.0, "7 × 1.3 = 9.1")

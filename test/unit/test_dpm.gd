@@ -13,8 +13,7 @@ func test_1発の期待値はクリティカルの率と倍率を掛けたもの
 	])
 
 	# 10 × (1 + 0.5 × (2 - 1)) = 15
-	assert_almost_eq(Dpm.hit(stats, WEAPON, 100.0), 15.0, 0.001)
-	assert_almost_eq(Dpm.hit(stats, WEAPON, 50.0), 7.5, 0.001)
+	assert_almost_eq(Dpm.hit(stats, {"base": 10, "scaling": {}, "multiplier": 1.0}), 15.0, 0.001)
 
 
 func test_ストライクは1分の攻撃回数だけ1体に当たる():
@@ -42,16 +41,16 @@ func test_スキル列のスキルは順番に撃つので1つあたりの回数
 	var dpm := Dpm.of_skills([NO_CRIT], WEAPON, ["shatter", "slam"])
 	var per_minute := 60.0 / Stage.SKILL_INTERVAL / 2.0
 
-	assert_almost_eq(dpm["shatter"], 10.0 * Skills.SHATTER_PERCENT / 100.0 * per_minute, 0.001)
-	assert_almost_eq(dpm["slam"], 10.0 * Skills.SLAM_PERCENT / 100.0 * per_minute, 0.001)
+	assert_almost_eq(dpm["shatter"], 20.0 * per_minute, 0.001)
+	assert_almost_eq(dpm["slam"], 12.0 * per_minute, 0.001)
 
 
 func test_複数に当たるスキルは届く敵の数とスキルの数の少ない方だけ掛ける():
 	var per_minute := 60.0 / Stage.SKILL_INTERVAL
 
-	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON, ["slam"], 8)["slam"], 10.0 * Skills.SLAM_PERCENT / 100.0 * per_minute * 8, 0.001, "叩きつけは周りすべて")
-	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON, ["brand"], 8)["brand"], 10.0 * Skills.BRAND_PERCENT / 100.0 * per_minute * Skills.BRAND_COUNT, 0.001)
-	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON, ["sweep"], 2)["sweep"], 10.0 * Skills.SWEEP_PERCENT / 100.0 * per_minute * 2, 0.001)
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON, ["slam"], 8)["slam"], 10.0 * 1.2 * per_minute * 8, 0.001, "叩きつけは周りすべて")
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON, ["brand"], 8)["brand"], 4.0 * per_minute * Skills.BRAND_COUNT, 0.001)
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON, ["sweep"], 2)["sweep"], 10.0 * per_minute * 2, 0.001)
 
 
 func test_スキルの強化が倍率と数に効く():
@@ -60,13 +59,13 @@ func test_スキルの強化が倍率と数に効く():
 		{"type": "skill_mod", "skill": "sweep", "mod": "count", "value": 1}]
 	var per_minute := 60.0 / Stage.SKILL_INTERVAL
 
-	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["sweep"], 10)["sweep"], 10.0 * 1.5 * per_minute * (Skills.SWEEP_COUNT + 1), 0.001)
+	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["sweep"], 10)["sweep"], 15.0 * per_minute * (Skills.SWEEP_COUNT + 1), 0.001)
 
 
 func test_合計は武器とスキル列のDPMを足したもの():
 	var weapons := [WEAPON, WEAPON.merged({"skill": "strike"})]
 
-	assert_almost_eq(Dpm.total([NO_CRIT], weapons, ["shatter"]), 600.0 + 600.0 + 10.0 * Skills.SHATTER_PERCENT / 100.0 * 60.0 / Stage.SKILL_INTERVAL, 0.001)
+	assert_almost_eq(Dpm.total([NO_CRIT], weapons, ["shatter"]), 600.0 + 600.0 + 20.0 * 60.0 / Stage.SKILL_INTERVAL, 0.001)
 
 
 func test_ウェーブのDPMは持っている武器とスキル列から計算する():

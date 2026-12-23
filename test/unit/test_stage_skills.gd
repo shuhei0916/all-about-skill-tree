@@ -159,17 +159,20 @@ func test_付けた状態を使ったときだけ連携の出来事を出す():
 	assert_true(stage.take_events().has("combo"))
 
 
-func test_スキルのダメージは武器のダメージに倍率を掛けたもの():
+func test_スキル列のスキルのダメージは武器に関係なく基礎値とステータスで決まる():
 	var weak := _stage(["slam"])
 	var strong := _stage(["slam"], [], {"damage": WEAPON_DAMAGE * 3, "interval": 1000.0})
+	var melee := _stage(["slam"], [{"type": "flat", "stat": "melee_damage", "value": 4}])
 	var a := _target(weak, Vector2(60, 0))
 	var b := _target(strong, Vector2(60, 0))
+	var c := _target(melee, Vector2(60, 0))
 
-	_run(weak, Stage.SKILL_INTERVAL + 0.05)
-	_run(strong, Stage.SKILL_INTERVAL + 0.05)
+	for stage in [weak, strong, melee]:
+		_run(stage, Stage.SKILL_INTERVAL + 0.05)
 
-	assert_almost_eq(_taken(a), WEAPON_DAMAGE * Skills.SLAM_PERCENT / 100.0, 0.01)
-	assert_almost_eq(_taken(b), _taken(a) * 3.0, 0.01)
+	assert_almost_eq(_taken(a), 12.0, 0.01)
+	assert_almost_eq(_taken(b), 12.0, 0.01, "武器を強くしても変わらない")
+	assert_almost_eq(_taken(c), 18.0, 0.01, "12 + 4 × 150%")
 
 
 func test_スキルの命中にもクリティカルが乗る():
@@ -209,7 +212,7 @@ func test_スキルの強化でダメージの倍率が足される():
 	_run(plain, Stage.SKILL_INTERVAL + 0.05)
 	_run(modded, Stage.SKILL_INTERVAL + 0.05)
 
-	assert_almost_eq(_taken(b), _taken(a) * (Skills.SLAM_PERCENT + 60) / Skills.SLAM_PERCENT, 0.01)
+	assert_almost_eq(_taken(b), roundf(_taken(a) * 1.6), 0.01)
 
 
 func test_スキルの強化で叩きつけの範囲が広がる():
