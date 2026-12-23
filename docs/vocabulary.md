@@ -17,7 +17,7 @@
 | 効果の型 | ツリー: flat / on_hit / override（固定） / convert（変換） / per / grow / trigger / skill_mod。アイテム: flat / increased / more |
 | 条件 | 敵が盲目 / 敵が毒 / HPが半分以下 / 立ち止まっている / 動いている |
 | 状態異常（それだけで効く） | 盲目（プレイヤーを見失ってうろつき、突進・射撃をせず、接触ダメージも外れる） / 毒（攻撃力の30%を毎秒。弱って動きが鈍る） / スタン（叩きつけが付ける。1.5秒動けず、触れてもダメージを与えない。骨砕きが使って衝撃波を出す） |
-| 印（それだけでは効かない） | 標的（烙印が付ける。1.5秒。薙ぎ払いが使って3倍のダメージを与える） |
+| 印（それだけでは効かない） | 烙印（烙印のスキルが付ける。1.5秒。薙ぎ払いが使って3倍のダメージを与える） |
 | 固定値（ツリーで変えられない） | 弾速・接触ダメージの無敵時間・湧き間隔（`Stage` の定数） |
 
 ウェーブの定数として固定されている値は、ステータスにすれば語彙をすぐに増やせる。これが一番安く広げられるところ。
@@ -197,7 +197,7 @@ PoE2 のダメージは種類が5つ（Physical・Fire・Cold・Lightning・Chao
 |---|---|---|---|---|
 | 状態異常 | 付いているだけで効く（ダメージ・減速など） | 盲目・毒 | Ailment（出血・発火・冷却・凍結・ショック・感電・毒） | — |
 | 行動妨害 | 動きや行動を止める | スタン | Light Stun / Heavy Stun、凍結、感電、Pin | Diablo 4 の Crowd Control（Stun・Freeze・Knockdown・Daze・Immobilize など） |
-| 印 | それだけでは効かず、別のスキルが使って効果を出す。使うと消える | 標的 | Mark（例: Bloodhound's Mark は Heavy Stun か一定の Blood Loss で発動し、消える） | Diablo 3 の Marked for Death |
+| 印 | それだけでは効かず、別のスキルが使って効果を出す。使うと消える | 烙印 | Mark（例: Bloodhound's Mark は Heavy Stun か一定の Blood Loss で発動し、消える） | Diablo 3 の Marked for Death |
 | 弱体化 | 受けるダメージや防御を変える | なし | Armour Break・Exposure・Withered・Shock | Diablo 4 の Vulnerable（受けるダメージが増える） |
 
 スキルの説明には、付ける・使う状態の意味を一行で出す（`Skills.KEYWORDS`）。
@@ -246,7 +246,7 @@ PoE2 のスタンは2段階ある。
 
 | 語彙 | PoE2 | Diablo | 扱い | 必要な仕組み | 優先度 |
 |---|---|---|---|---|---|
-| 標的 | Mark（Sniper's Mark など。付けた敵に特定の条件で効果が出て、印は消える）【Sniper's Mark の中身は要確認】 | Diablo 3 の Marked for Death | 採用済み（烙印が付け、薙ぎ払いが使って3倍） | — | — |
+| 烙印 | Mark（Sniper's Mark など。付けた敵に特定の条件で効果が出て、印は消える）【Sniper's Mark の中身は要確認】 | Diablo 3 の Marked for Death | 採用済み（烙印が付け、薙ぎ払いが使って3倍） | — | — |
 | 印を増やす | Bloodhound's Mark（Heavy Stun などで発動）・Mark for Death（Armour Break を増やす） | — | 候補 | 印の種類を増やし、使うスキルごとに効果を変える | 中 |
 
 ### 4-4. 弱体化
@@ -298,7 +298,7 @@ PoE2 のスタンは2段階ある。
 | 被弾時 | when Hit / when Damage Taken 系 | — | The Bazaar | 採用 | on_damaged の型を足す | 中 |
 | 一定時間ごと | — | — | The Bazaar: クールダウンで発動 | 採用 | 時間で発動する型 | 低 |
 | 条件: HPが少ない | Low Life | — | — | 採用済み（low_hp） | — | — |
-| 条件: 敵の状態 | 敵が〜のとき | — | — | 採用済み（盲目・毒。スタン・標的はスキルが使う） | 状態異常を足すたびに条件も増える | — |
+| 条件: 敵の状態 | 敵が〜のとき | — | — | 採用済み（盲目・毒。スタン・烙印はスキルが使う） | 状態異常を足すたびに条件も増える | — |
 | 条件: 周りの敵の数 | Nearby Enemies 系 | — | — | 採用 | 範囲内の敵を数える | 中 |
 | 条件: 移動中／静止中 | — | — | — | 採用 | 移動方向を状況に含める | 中 |
 

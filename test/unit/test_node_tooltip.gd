@@ -386,7 +386,7 @@ func test_数を強化するスキルは強化した数を出す():
 	tooltip.show_skill("sweep", [{"type": "skill_mod", "skill": "sweep", "mod": "count", "value": 1}], SKILL_WEAPON)
 
 	assert_string_contains(tooltip.text, "近い敵%d体" % (Skills.SWEEP_COUNT + 1))
-	assert_string_contains(tooltip.text, "標的には 30（30 + 3×", "10 × 3倍")
+	assert_string_contains(tooltip.text, "烙印の敵には 30（30 + 3×", "10 × 3倍")
 
 
 func test_武器の初期スキルの説明はその武器のダメージで計算する():

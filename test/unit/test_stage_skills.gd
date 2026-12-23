@@ -1,6 +1,6 @@
 extends GutTest
 ## スキル列: 並べたスキルを左から順に一定間隔で自動で撃ち、最後まで行ったら最初に戻る。
-## 前のスキルが敵に残した状態（スタン・標的）を、後のスキルが使う。状態はすぐに消えるので、並べる順番で強さが変わる。
+## 前のスキルが敵に残した状態（スタン・烙印）を、後のスキルが使う。状態はすぐに消えるので、並べる順番で強さが変わる。
 
 ## 武器は撃たせない（スキルだけを見る）。スキルのダメージはこの武器のダメージを基にする
 const WEAPON_DAMAGE := 10.0
@@ -89,7 +89,7 @@ func test_スタンしていない敵に骨砕きを当てても衝撃波は出�
 	assert_eq(_taken(beside), 0.0)
 
 
-func test_烙印は近い敵から決まった数を標的にする():
+func test_烙印は近い敵から決まった数に付く():
 	var stage := _stage(["brand"])
 	var targets: Array[StageEnemy] = []
 	for i in Skills.BRAND_COUNT + 1:
@@ -102,7 +102,7 @@ func test_烙印は近い敵から決まった数を標的にする():
 	assert_false(targets.back().statuses.has("mark"), "いちばん遠い敵には付かない")
 
 
-func test_薙ぎ払いは標的の敵に大きなダメージを与え標的を使う():
+func test_薙ぎ払いは烙印の敵に大きなダメージを与え烙印を使う():
 	var stage := _stage(["sweep"])
 	var plain := _target(stage, Vector2(80, 0))
 	var branded := _target(stage, Vector2(0, 80))
