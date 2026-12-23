@@ -186,9 +186,11 @@ func test_攻撃が当たった直後の敵は白く光りすぐに戻る():
 	var enemy := stage.spawn_enemy(Vector2(100, 100))
 	assert_eq(view.hit_flash(enemy), 0.0)
 
+	# 時刻 0 は拍の線の上なので、当たってすぐ光る
 	enemy.hit_at = stage.time
 	assert_eq(view.hit_flash(enemy), 1.0)
 	stage.time += StageView.HIT_FLASH_TIME
+	stage.clock.advance(StageView.HIT_FLASH_TIME)
 	assert_eq(view.hit_flash(enemy), 0.0)
 
 
@@ -289,3 +291,73 @@ func test_スキルバーは撃った枠の脈も持つ():
 	var entries := view.skill_bar.entries
 	assert_almost_eq(entries[0]["pulse"], stage.skill_pulse(0), 0.001)
 	assert_gt(entries[0]["pulse"], 0.0)
+
+
+# --- 演出を曲の拍に合わせる（music-shooter に倣う） ---
+
+## 鳴らした効果音を記録するだけの効果音の係
+class RecordingSound extends SoundPlayer:
+	var played: Array[String] = []
+
+	func play(name: String) -> bool:
+		played.append(name)
+		return true
+
+
+## 曲の時計（BPM 60。16分音符は 0.25 秒、8分音符は 0.5 秒ごと）で、時刻 0.1 から始める
+func _on_beat() -> RecordingSound:
+	stage.skills.clear()
+	var clock := TimerClock.new(1000.0)
+	clock.advance(0.1)
+	stage.use_music(clock, BeatGrid.new(60.0))
+	view.start(stage)
+	var recorder := RecordingSound.new()
+	add_child_autofree(recorder)
+	view.sound = recorder
+	return recorder
+
+
+func test_当たりの音は次の16分音符まで待ち被弾の音はすぐ鳴らす():
+	var recorder := _on_beat()
+	stage._events.append_array(["hit", "hurt"])
+
+	view._physics_process(0.02)
+	assert_eq(recorder.played, ["hurt"])
+	view._physics_process(0.1)
+	view._physics_process(0.05)
+	assert_eq(recorder.played, ["hurt", "hit"], "0.25 秒の線で鳴る")
+
+
+func test_倒した音と倒れる演出は次の8分音符まで待つ():
+	var recorder := _on_beat()
+	stage._events.append("kill")
+	stage._deaths.append({"position": stage.player_position + Vector2(100, 0), "kind": "chaser", "radius": 14.0})
+
+	view._physics_process(0.2)
+	assert_false(recorder.played.has("kill"))
+	assert_eq(view.particle_count(), 0)
+	assert_eq(view.dying_count(), 1, "倒れる演出を待つ間も敵の所に残して描く")
+	view._physics_process(0.21)
+	assert_true(recorder.played.has("kill"), "0.5 秒の線で鳴る")
+	assert_gt(view.particle_count(), 0)
+	assert_eq(view.dying_count(), 0)
+
+
+func test_ダメージの数字は次の16分音符で出す():
+	_on_beat()
+	stage._hits.append({"position": stage.player_position, "damage": 10.0, "crit": false})
+
+	view._physics_process(0.02)
+	assert_eq(view._damage_numbers.size(), 0)
+	view._physics_process(0.15)
+	assert_eq(view._damage_numbers.size(), 1)
+
+
+func test_当たった敵は次の16分音符から白く光る():
+	_on_beat()
+	var enemy := stage.spawn_enemy(stage.player_position + Vector2(200, 0))
+	enemy.hit_at = stage.time
+
+	assert_eq(view.hit_flash(enemy), 0.0, "まだ線の前")
+	view._physics_process(0.16)
+	assert_eq(view.hit_flash(enemy), 1.0, "0.25 秒の線を越えた")

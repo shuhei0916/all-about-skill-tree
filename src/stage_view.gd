@@ -57,6 +57,8 @@ var level: PlayerLevel
 var skill_bar: SkillBar
 ## ウェーブで起きた出来事の効果音を鳴らす先。null なら鳴らさない
 var sound: SoundPlayer
+## 拍の線まで待たせている演出。{type: sound / number / death, ...}
+var _beats: BeatQueue
 ## F3 で切り替えるデバッグ表示
 var debug_visible := false
 var _route_bar: RouteBar
@@ -88,6 +90,10 @@ const WEAPON_FORWARD := {"short_bow": Vector2.LEFT, "long_bow": Vector2.LEFT, "f
 ## 手触りの演出（Brotato のプレイ動画に倣う）
 ## 攻撃が当たった敵を白く光らせる秒数と、そのとき膨らませる割合
 const HIT_FLASH_TIME := 0.08
+## 演出を待たせる拍の線（music-shooter に倣う）。当たり（音・数字・光）は16分音符、倒れる（音・煙・破片）は8分音符。被弾などほかの音はすぐ鳴らす
+const HIT_BEATS := 0.25
+const DEATH_BEATS := 0.5
+const BEAT_SOUNDS := {"hit": HIT_BEATS, "crit": HIT_BEATS, "kill": DEATH_BEATS}
 const HIT_SQUASH := 0.18
 ## 倒した敵から飛び散る破片の数・飛ぶ速さの範囲・消えるまでの秒数・減速（毎秒、速さの何倍が残るか）
 const DEATH_PARTICLES := 9
@@ -151,6 +157,7 @@ func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
 	_hurt_numbers.clear()
 	_burst_rings.clear()
 	_skill_effects.clear()
+	_beats = BeatQueue.new(stage.clock, stage.beat_grid)
 	_end_time = -1.0
 	_finished_emitted = false
 	_route_bar.current = stage.number
@@ -212,8 +219,36 @@ func _update_skill_bar() -> void:
 
 func _play_sounds() -> void:
 	for event in stage.take_events():
-		if sound != null:
+		if BEAT_SOUNDS.has(event):
+			_beats.add({"type": "sound", "name": event}, BEAT_SOUNDS[event])
+		elif sound != null:
 			sound.play(event)
+
+
+## 待たせている演出のうち、拍の線が来たものを出す。ウェーブが終わったら、時計が止まるので残りもすべて出す
+func _release_beats() -> void:
+	if not _beats.uses(stage.clock, stage.beat_grid):
+		# 曲が替わった。待っていたものは今出して、新しい時計で数え直す
+		_play_beat_items(_beats.take_all())
+		_beats = BeatQueue.new(stage.clock, stage.beat_grid)
+	_play_beat_items(_beats.take_due() if stage.state == Stage.State.PLAYING else _beats.take_all())
+
+
+func _play_beat_items(items: Array) -> void:
+	for item: Dictionary in items:
+		match item["type"]:
+			"sound":
+				if sound != null:
+					sound.play(item["name"])
+			"number":
+				_damage_numbers.append(item["number"])
+			"death":
+				_add_death(item["death"])
+
+
+## 倒れる演出を待っている敵の数
+func dying_count() -> int:
+	return _beats.pending().filter(func(item: Dictionary): return item["type"] == "death").size()
 
 
 ## 決着後の演出で出す見出し。決着していなければ ""。
@@ -284,7 +319,7 @@ func _update_effects(delta: float) -> void:
 		number["age"] += delta
 	_damage_numbers = _damage_numbers.filter(func(n: Dictionary): return n["age"] < DAMAGE_NUMBER_LIFETIME)
 	for hit in stage.take_hits():
-		_damage_numbers.append({"position": hit["position"], "text": str(maxi(roundi(hit["damage"]), 1)), "crit": hit["crit"], "age": 0.0})
+		_beats.add({"type": "number", "number": {"position": hit["position"], "text": str(maxi(roundi(hit["damage"]), 1)), "crit": hit["crit"], "age": 0.0}}, HIT_BEATS)
 	for particle in _particles:
 		particle["age"] += delta
 		particle["position"] += particle["velocity"] * delta
@@ -304,7 +339,8 @@ func _update_effects(delta: float) -> void:
 		number["age"] += delta
 	_hurt_numbers = _hurt_numbers.filter(func(n: Dictionary): return n["age"] < HURT_NUMBER_LIFETIME)
 	for death in stage.take_deaths():
-		_add_death(death)
+		_beats.add({"type": "death", "death": death}, DEATH_BEATS)
+	_release_beats()
 	for damage in stage.take_hurts():
 		_hurt_numbers.append({"text": "-%d" % maxi(roundi(damage), 1), "age": 0.0})
 
@@ -331,12 +367,15 @@ func hurt_numbers() -> Array[Dictionary]:
 	return _hurt_numbers
 
 
-## 攻撃が当たった直後の敵ほど1に近い、白く光らせる強さ（0〜1）。
+## 攻撃が当たった敵を白く光らせる強さ（0〜1）。当たった時刻のあとの16分音符の線から HIT_FLASH_TIME 秒だけ光る
 func hit_flash(enemy: StageEnemy) -> float:
 	if enemy.hit_at < 0.0:
 		return 0.0
-	var since := stage.time - enemy.hit_at
-	return 1.0 if since < HIT_FLASH_TIME else 0.0
+	var now := stage.clock.time()
+	# 当たった時刻を曲の時計で表す（ウェーブの時刻と曲の時計は同じ速さで進む）
+	var hit_time := now - (stage.time - enemy.hit_at)
+	var since := now - stage.beat_grid.next_time(hit_time, HIT_BEATS)
+	return 1.0 if since >= -0.0001 and since < HIT_FLASH_TIME else 0.0
 
 
 ## プレイヤーが攻撃を受けてからの秒数。受けていなければ INF
@@ -519,6 +558,7 @@ func _draw() -> void:
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
+	_draw_dying(view_scale)
 	_draw_particles(view_scale)
 	_draw_burst_rings(view_scale)
 	_draw_skill_effects(view_scale)
@@ -703,6 +743,18 @@ func _draw_drop(drop: StageDrop, view_scale: float) -> void:
 	draw_rect(label, COLOR_LABEL_BACK)
 	draw_rect(label, color, false, 1.0)
 	draw_string(font, label.position + Vector2(4, text_size.y - 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+## 倒れる演出を待っている敵。倒した所に、白く光った姿で残す
+func _draw_dying(view_scale: float) -> void:
+	for item: Dictionary in _beats.pending():
+		if item["type"] != "death":
+			continue
+		var death: Dictionary = item["death"]
+		var center := to_screen(death["position"])
+		var radius: float = death["radius"] * view_scale
+		_draw_disc(center, radius + 2.5, COLOR_OUTLINE)
+		_draw_disc(center, radius, ENEMY_COLORS[death["kind"]].lerp(Color.WHITE, 0.85))
 
 
 ## クリアで消した敵。縮みながら薄くなり、白い輪が広がって消える。
