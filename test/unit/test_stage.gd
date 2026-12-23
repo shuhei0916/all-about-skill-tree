@@ -8,6 +8,8 @@ const NO_CRIT := {"type": "more", "stat": "crit_chance", "value": -100}
 func _stage(effects := []) -> Stage:
 	var stage := Stage.new(effects, 1)
 	stage.spawning = false
+	# 弾と当たりの仕組みを見る。数えやすいよう、拍を BPM 60（1秒に1回撃つ）にする
+	stage.beat_grid = BeatGrid.new(60.0)
 	return stage
 
 

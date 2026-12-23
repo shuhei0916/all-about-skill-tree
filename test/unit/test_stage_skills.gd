@@ -126,16 +126,18 @@ func test_スタンはすぐに消えるので間を空けると骨砕きの衝�
 	assert_gt(_taken(beside_adjacent), _taken(beside_apart), "叩きつけの直後に骨砕きを撃つほうが強い")
 
 
-func test_曲がなければBPM120の2拍つまり1秒ごとに撃つ():
+func test_曲がなければBPM120の1拍つまり0点5秒ごとに撃つ():
+	assert_eq(Stage.BEATS_PER_CAST, 1.0)
+	assert_eq(Stage.SKILL_INTERVAL, 0.5)
 	assert_eq(Stage.DEFAULT_BPM * Stage.SKILL_INTERVAL / 60.0, Stage.BEATS_PER_CAST)
 
 
-func test_スキルは曲の拍の線で2拍ごとに撃つ():
+func test_スキルは曲の拍の線で1拍ごとに撃つ():
 	var stage := _stage(["slam"])
 	stage.beat_grid = BeatGrid.new(140.0, 0.3)
 	var times: Array[float] = []
 
-	for i in 300:
+	for i in 150:
 		stage.step(1.0 / 120.0, Vector2.ZERO)
 		if not stage.take_casts().is_empty():
 			times.append(stage.time)
@@ -164,10 +166,10 @@ func test_曲の時計と拍を替えると前の時計とは比べずに新し�
 	var clock := TimerClock.new(1000.0)
 	clock.advance(0.2)
 
-	stage.use_music(clock, BeatGrid.new(60.0, 0.0))
+	stage.use_music(clock, BeatGrid.new(30.0, 0.0))
 
 	assert_eq(_run(stage, 0.5).size(), 0, "時計が巻き戻っても撃たず、余分にも撃たない")
-	assert_eq(_run(stage, 1.4).size(), 1, "曲の 2 秒（2拍目）で撃つ")
+	assert_eq(_run(stage, 1.4).size(), 1, "曲の 2 秒（BPM 30 の1拍目）で撃つ")
 
 
 func test_攻撃速度を上げても撃つ間隔は拍に固定する():
@@ -178,7 +180,7 @@ func test_攻撃速度を上げても撃つ間隔は拍に固定する():
 
 func test_次に撃つまでの溜まり具合は次の拍の線までの割合():
 	var stage := _stage(["slam"])
-	_run(stage, 1.5)
+	_run(stage, Stage.SKILL_INTERVAL * 2.5)
 
 	assert_almost_eq(stage.skill_charge(), 0.5, 0.02)
 

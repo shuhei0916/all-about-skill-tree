@@ -1,6 +1,8 @@
 extends GutTest
 ## 武器で戦う: 武器の初期スキル（射撃・ストライク）はスキル列の順番に入り、ほかのスキルと同じ間隔で撃つ。
 
+## テストの拍（BPM 60）で撃つ間隔（秒）
+const BEAT := 1.0
 const NO_CRIT := {"type": "override", "stat": "crit_chance", "value": 0}
 
 
@@ -11,6 +13,8 @@ func _flat(stat: String, value: float) -> Dictionary:
 func _stage(weapons: Array, effects := []) -> Stage:
 	var stage := Stage.new([NO_CRIT] + effects, 1, 1, null, weapons)
 	stage.spawning = false
+	# 武器の仕組みを見る。数えやすいよう、拍を BPM 60（1秒に1回撃つ）にする
+	stage.beat_grid = BeatGrid.new(60.0)
 	return stage
 
 
@@ -56,7 +60,7 @@ func test_射程の中に敵がいなくても武器のスキルを今向いて�
 	var stage := _stage([{"range": 200}])
 	stage.weapon_aims[0] = Vector2.UP
 
-	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+	_run(stage, BEAT + 0.05)
 
 	assert_eq(stage.take_events().count("shoot"), 1)
 	assert_eq(stage.projectiles.size(), 1)
@@ -66,7 +70,7 @@ func test_射程の中に敵がいなくても武器のスキルを今向いて�
 func test_連射の武器は敵がいなくても続けて撃つ():
 	var stage := _stage([{"range": 200, "burst": 3}])
 
-	_run(stage, Stage.SKILL_INTERVAL + Stage.BURST_GAP * 2 + 0.05)
+	_run(stage, BEAT + Stage.BURST_GAP * 2 + 0.05)
 
 	assert_eq(stage.take_events().count("shoot"), 3)
 
@@ -74,7 +78,7 @@ func test_連射の武器は敵がいなくても続けて撃つ():
 func test_近接の武器は敵がいなくても空振りする():
 	var stage := _stage([{"range": 80, "skill": "strike"}])
 
-	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+	_run(stage, BEAT + 0.05)
 
 	assert_eq(stage.take_events().count("strike"), 1)
 

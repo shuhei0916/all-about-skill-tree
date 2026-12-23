@@ -38,12 +38,12 @@ const LIFE_STEAL_LIMIT := 0.1
 const BURST_RADIUS := 90.0
 ## 状態異常の持続時間（秒）。重ねがけすると持続時間が戻る。
 ## スタン（叩きつけ）と烙印（烙印のスキル）は、別のスキルが使って消す（骨砕き・薙ぎ払い）。間を空けると消えるよう、スキルの間隔の2倍より短くする
-const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "stun": 1.5, "mark": 1.5}
+const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "stun": SKILL_INTERVAL * 1.5, "mark": SKILL_INTERVAL * 1.5}
 ## スキル列のスキルは、曲の拍の線で BEATS_PER_CAST 拍ごとに1つ撃つ（攻撃速度には左右されない）。
 ## 曲がなければ BPM DEFAULT_BPM の時計で数えるので、SKILL_INTERVAL 秒ごとになる
-const BEATS_PER_CAST := 2.0
+const BEATS_PER_CAST := 1.0
 const DEFAULT_BPM := 120.0
-const SKILL_INTERVAL := 1.0
+const SKILL_INTERVAL := 0.5
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
 ## 毎秒湧く敵の数の、ウェーブの始めと終わりの比（終わりは始めの 1.5 / 0.12 倍）。その間は指数関数的に増える（同じ時間ごとに同じ倍率）。
