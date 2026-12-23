@@ -98,22 +98,6 @@ func test_プレイヤーは射程内でいちばん近い敵を攻撃速度に�
 	assert_eq(far.hp, far.max_hp)
 
 
-func test_射程内に敵がいなければ攻撃せず準備を溜めたまま待つ():
-	var stage := _stage([NO_CRIT])
-	var enemy := _target(stage, Vector2(Stats.BASE["range"] + 50, 0))
-
-	for i in 30:
-		stage.step(0.1, Vector2.ZERO)
-	assert_eq(enemy.hp, enemy.max_hp)
-
-	# 射程に入ったらすぐに1発だけ撃ち、それが届く
-	enemy.position = stage.player_position + Vector2(150, 0)
-	stage.step(0.1, Vector2.ZERO)
-	assert_eq(stage.projectiles.size(), 1)
-	stage.step(0.2, Vector2.ZERO)
-	assert_almost_eq(enemy.max_hp - enemy.hp, 10.0, 0.001)
-
-
 func test_射程のステータスが伸びれば遠くの敵も狙う():
 	# 射程 300 + 100 = 400。基礎の射程の外にいる敵が射程に入る
 	var stage := _stage([NO_CRIT, {"type": "flat", "stat": "range", "value": 100}])
@@ -353,14 +337,15 @@ func test_射程が伸びれば弾の飛距離も伸びる():
 	for i in 10:
 		stage.step(0.1, Vector2.ZERO)
 	assert_eq(stage.projectiles.size(), 1)
+	var shot := stage.projectiles[0]
 	enemy.position = stage.player_position + Vector2(0, 2000)
 
 	# 基礎の射程なら消えている距離（450）を越えても、まだ飛んでいる
 	stage.step(500.0 / Stage.PROJECTILE_SPEED, Vector2.ZERO)
-	assert_eq(stage.projectiles.size(), 1)
+	assert_true(stage.projectiles.has(shot))
 
 	stage.step(110.0 / Stage.PROJECTILE_SPEED, Vector2.ZERO)
-	assert_true(stage.projectiles.is_empty())
+	assert_false(stage.projectiles.has(shot))
 
 
 func test_投射物の数だけ狙った敵を中心に扇状に弾を撃つ():
@@ -596,7 +581,7 @@ func test_クリアと失敗の出来事を記録する():
 	_target(failed, Vector2(20, 0)).attack = 1000.0
 	failed.step(0.1, Vector2.ZERO)
 
-	assert_eq(cleared.take_events(), ["clear"])
+	assert_eq(cleared.take_events().filter(func(e: String): return e != "shoot"), ["clear"], "敵がいなくても撃つ")
 	assert_eq(failed.take_events(), ["hurt", "fail"])
 
 

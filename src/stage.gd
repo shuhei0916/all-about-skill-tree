@@ -370,6 +370,14 @@ func _player_attack(delta: float) -> void:
 	_cast_skills(delta)
 
 
+## 武器 index が狙う位置。射程の中でいちばん近い敵、いなければ今向いている方向。
+func _weapon_target(index: int) -> Vector2:
+	var nearest := _nearest_enemy_within(_stats(null, weapons[index])["range"])
+	if nearest != null:
+		return nearest.position
+	return weapon_position(index) + weapon_aims[index] * 100.0
+
+
 ## 武器の初期スキルを撃つ。連射の武器なら残りの弾を少しずつ間を空けて撃つ。
 func _fire_weapon(target: Vector2) -> void:
 	_fire(0, target)
@@ -383,11 +391,7 @@ func _fire_volleys() -> void:
 	for volley in _volleys.duplicate():
 		while volley["left"] > 0 and time >= volley["next"] - 0.0001:
 			var index: int = volley["index"]
-			var target := _nearest_enemy_within(_stats(null, weapons[index])["range"])
-			if target == null:
-				volley["left"] = 0
-				break
-			_fire(index, target.position)
+			_fire(index, _weapon_target(index))
 			volley["left"] -= 1
 			volley["next"] += BURST_GAP
 		if volley["left"] <= 0:
@@ -401,9 +405,7 @@ func _cast_skills(delta: float) -> void:
 	_skill_gauge += ACTION_GAUGE * _stats()["speed"] / 100.0 / SKILL_INTERVAL * delta
 	while _skill_gauge >= ACTION_GAUGE:
 		var skill := skills[skill_index]
-		if _nearest_enemy_within(_reach(skill)) == null:
-			_skill_gauge = ACTION_GAUGE
-			return
+		# 届く敵がいなくても撃つ（空振り）。列は止めない
 		_skill_gauge -= ACTION_GAUGE
 		_cast(skill)
 		skill_index = (skill_index + 1) % skills.size()
@@ -434,7 +436,7 @@ func _cast(skill: String) -> void:
 	var cast := {"skill": skill, "position": player_position, "targets": [] as Array[Vector2], "bursts": [] as Array[Vector2]}
 	_casts.append(cast)
 	if Skills.WEAPON_SKILLS.has(skill):
-		_fire_weapon(_nearest_enemy_within(_reach(skill)).position)
+		_fire_weapon(_weapon_target(0))
 		return
 	_events.append("skill")
 	match skill:
@@ -450,6 +452,8 @@ func _cast(skill: String) -> void:
 				_skill_hit(enemy, damage)
 		"shatter":
 			var target := _nearest_enemy_within(Skills.SHATTER_RANGE)
+			if target == null:
+				return
 			cast["targets"].append(target.position)
 			var broken := target.statuses.has("stun")
 			target.statuses.erase("stun")

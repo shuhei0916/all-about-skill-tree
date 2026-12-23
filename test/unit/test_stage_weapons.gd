@@ -52,14 +52,31 @@ func test_武器のスキルもほかのスキルと順番に撃つ():
 	assert_eq(stage.take_casts().map(func(c): return c["skill"]), ["shot", "slam"])
 
 
-func test_射程の外の敵には武器のスキルを撃たず待つ():
+func test_射程の中に敵がいなくても武器のスキルを今向いている方向に撃つ():
 	var stage := _stage([{"range": 200}])
-	_target(stage, 350)
+	stage.weapon_aims[0] = Vector2.UP
 
-	_run(stage, 1.05)
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
 
-	assert_eq(stage.take_events().count("shoot"), 0)
-	assert_eq(stage.attack_range(), 200.0)
+	assert_eq(stage.take_events().count("shoot"), 1)
+	assert_eq(stage.projectiles.size(), 1)
+	assert_almost_eq(stage.projectiles[0].velocity.normalized(), Vector2.UP, Vector2.ONE * 0.001)
+
+
+func test_連射の武器は敵がいなくても続けて撃つ():
+	var stage := _stage([{"range": 200, "burst": 3}])
+
+	_run(stage, Stage.SKILL_INTERVAL + Stage.BURST_GAP * 2 + 0.05)
+
+	assert_eq(stage.take_events().count("shoot"), 3)
+
+
+func test_近接の武器は敵がいなくても空振りする():
+	var stage := _stage([{"range": 80, "skill": "strike"}])
+
+	_run(stage, Stage.SKILL_INTERVAL + 0.05)
+
+	assert_eq(stage.take_events().count("strike"), 1)
 
 
 func test_武器がなければ基本の攻撃をする():

@@ -43,12 +43,10 @@ func test_スキル列は左から順に一定間隔で撃ち最後まで行っ�
 	assert_eq(_run(stage, Stage.SKILL_INTERVAL * 4 + 0.05), ["slam", "brand", "sweep", "slam"])
 
 
-func test_敵が届く所にいなければ撃たずに待つ():
-	var stage := _stage(["shatter"])
+func test_届く敵がいなくても間隔ごとに撃って空振りする():
+	var stage := _stage(["shatter", "brand"])
 
-	assert_eq(_run(stage, 2.0), [])
-	_target(stage, Vector2(60, 0))
-	assert_eq(_run(stage, 0.05), ["shatter"], "待っていた分はすぐに撃つ")
+	assert_eq(_run(stage, Stage.SKILL_INTERVAL * 2 + 0.05), ["shatter", "brand"], "列は止まらない")
 
 
 func test_叩きつけは周りの敵すべてにダメージを与えてスタンさせる():

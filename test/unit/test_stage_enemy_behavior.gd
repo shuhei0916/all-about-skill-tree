@@ -7,6 +7,8 @@ const NO_CRIT := {"type": "more", "stat": "crit_chance", "value": -100}
 func _stage(number := 1) -> Stage:
 	var stage := Stage.new([NO_CRIT], 1, number)
 	stage.spawning = false
+	# 敵の動きだけを見る。プレイヤーの弾で押さない
+	stage.skills.clear()
 	stage.duration = 1000.0
 	return stage
 
