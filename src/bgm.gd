@@ -1,7 +1,8 @@
 class_name Bgm
 extends Node
-## BGM。曲のフォルダ（music_dir）の、解析の JSON（曲.beats.json）がある曲を順に流す。
-## 曲の再生位置の時計（MusicClock）と解析の拍の格子をウェーブに渡し、スキルを曲の拍で撃たせる。
+## BGM。既定では、コードで合成した曲（SynthMusic）を流し、攻撃速度でテンポを上げる（B の案）。
+## synth を切ると、曲のフォルダ（music_dir）の、解析の JSON（曲.beats.json）がある曲を順に流す（A の案）。
+## どちらも、曲の時計と拍の格子をウェーブに渡し、スキルを曲の拍で撃たせる。
 
 signal song_changed
 
@@ -11,8 +12,14 @@ const DEFAULT_MUSIC_DIR := "res://music"
 static var music_dir := DEFAULT_MUSIC_DIR
 ## 起動したときに Main が曲を流すか（テストと動作確認のツールでは流さない）
 static var autoplay := true
+## 合成した曲を流すか（false ならフォルダの曲）
+static var synth := true
+## 合成した曲のテンポの範囲。攻撃速度 100% で Stage.DEFAULT_BPM
+const MIN_BPM := 60.0
+const MAX_BPM := 180.0
 
 var player := AudioStreamPlayer.new()
+var synth_music := SynthMusic.new()
 ## 流している曲の時計と拍の格子。曲がなければ null
 var clock: SongClock
 var grid: BeatGrid
@@ -28,14 +35,39 @@ func _init() -> void:
 	player.bus = Settings.MUSIC_BUS
 	player.finished.connect(play_next)
 	add_child(player)
+	synth_music.song_changed.connect(_on_synth_changed)
+	add_child(synth_music)
 
 
 func has_music() -> bool:
 	return clock != null
 
 
-## フォルダの次の曲を流す。曲がなければ何もしない
+## 攻撃速度 speed（%）のときの、合成した曲のテンポ
+static func tempo(speed: float) -> float:
+	return clampf(Stage.DEFAULT_BPM * speed / 100.0, MIN_BPM, MAX_BPM)
+
+
+## 合成した曲のテンポを、次の小節の頭から bpm にする
+func set_tempo(bpm: float) -> void:
+	if synth and synth_music.song != null:
+		synth_music.set_bpm(bpm)
+
+
+func _on_synth_changed() -> void:
+	clock = synth_music.clock
+	grid = synth_music.grid
+	song_changed.emit()
+
+
+## 次の曲を流す（合成した曲なら始めから）。曲がなければ何もしない
 func play_next() -> void:
+	if synth:
+		synth_music.start(Stage.DEFAULT_BPM)
+		if is_inside_tree():
+			synth_music.play()
+		_on_synth_changed()
+		return
 	var songs := SongLibrary.songs(music_dir)
 	if songs.is_empty():
 		return

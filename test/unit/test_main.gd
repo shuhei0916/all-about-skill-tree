@@ -479,6 +479,7 @@ func test_一時停止メニューからオプションを開き戻ると一時�
 
 
 func test_曲が流れていればウェーブに曲の時計と拍を渡す():
+	Bgm.synth = false
 	Bgm.music_dir = "res://addons/song_analysis/test/fixtures"
 	main._bgm.play_next()
 	main._start_stage()
@@ -487,3 +488,12 @@ func test_曲が流れていればウェーブに曲の時計と拍を渡す():
 	assert_eq(stage.clock, main._bgm.clock)
 	assert_eq(stage.beat_grid, main._bgm.grid)
 	Bgm.music_dir = Bgm.DEFAULT_MUSIC_DIR
+	Bgm.synth = true
+
+
+func test_ウェーブを始めると攻撃速度に合わせて曲のテンポを頼む():
+	main._bgm.play_next()
+	main._start_stage()
+
+	var speed: float = main._stage_view.stage._stats()["speed"]
+	assert_eq(main._bgm.synth_music.song.next_bpm, Bgm.tempo(speed))

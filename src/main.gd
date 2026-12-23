@@ -604,6 +604,8 @@ func _start_stage() -> void:
 	stage.skills.assign(_skills.filter(func(s: String): return s != "").map(_resolve_skill))
 	if _bgm.has_music():
 		stage.use_music(_bgm.clock, _bgm.grid)
+	# 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）
+	_bgm.set_tempo(Bgm.tempo(stage._stats()["speed"]))
 	_stage_view.start(stage, _level)
 
 
