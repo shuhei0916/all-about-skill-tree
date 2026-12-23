@@ -88,7 +88,7 @@ const MINIMUMS := {
 ## 武器が自分の値を持つステータス（Brotato に倣う）。ツリーや装備で伸ばした分は、どの武器の値にも足される。
 ## BASE の値は、何も武器を持っていないときの基本の攻撃のもの。ダメージ（damage）と攻撃間隔（interval）も武器が持つ
 const WEAPON_STATS: Array[String] = [
-	"crit_chance", "crit_damage", "range", "knockback", "life_steal", "projectile_count", "pierce",
+	"range", "knockback", "life_steal", "projectile_count", "pierce",
 ]
 
 ## ステータスの一覧での分類。ノックバック・投射物の数・貫通は武器ごとのものなので、一覧には出さず武器の説明に出す
@@ -358,7 +358,7 @@ static func calculate(effects: Array, context := {}, weapon := {}) -> Dictionary
 
 
 static func _base(stat: String, weapon: Dictionary) -> float:
-	return float(weapon.get(stat, BASE[stat]))
+	return float(weapon.get(stat, BASE[stat])) if WEAPON_STATS.has(stat) else float(BASE[stat])
 
 
 ## per 以外の効果を集計する。extra はステータスごとに flat に足す値。

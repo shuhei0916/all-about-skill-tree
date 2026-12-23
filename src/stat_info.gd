@@ -17,9 +17,9 @@ static func meaning(stat: String, value: float) -> Array[String]:
 		"speed":
 			return ["武器の攻撃の速さに掛かる"]
 		"crit_chance":
-			return ["武器のクリティカル率に加わる"]
+			return ["攻撃が %d%% の確率でクリティカルになる" % shown]
 		"crit_damage":
-			return ["武器のクリティカルの倍率に加わる"]
+			return ["クリティカルのダメージが %s 倍になる" % _number(value / 100.0)]
 		"move_speed":
 			return ["1秒に %d の距離を動く" % shown]
 		"range":
@@ -70,8 +70,6 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else "") \
 			+ (" × %d連射" % int(weapon["burst"]) if weapon.get("burst", 1) > 1 else "") + _scaling_text(weapon),
 			["attack", "projectile_count"] + weapon.get("scaling", {}).keys(), stats, own),
-		_weapon_line("クリティカル", "×%s（確率 %d%%）" % [_number(stats["crit_damage"] / 100.0), roundi(stats["crit_chance"])],
-			["crit_chance", "crit_damage"], stats, own),
 		_weapon_line("攻撃間隔", "%s 秒" % _number(1.0 / Stats.attacks_per_second(stats, weapon)), ["speed"], stats, own),
 		_weapon_line("射程", "%d" % roundi(stats["range"]), ["range"], stats, own),
 	]

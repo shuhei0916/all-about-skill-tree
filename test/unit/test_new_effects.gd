@@ -255,7 +255,8 @@ func test_クリティカルの衝撃波で倒しても二重に数えない():
 
 
 func test_応じて伸びる効果は武器の元の値を数えず画面に出ている上乗せの分だけを数える():
-	var effects := [_flat("crit_chance", 4), _per("crit_chance", 1, "crit_damage", 3)]
+	var effects := [_flat("pierce", 2), _per("pierce", 1, "knockback", 3)]
 
-	assert_eq(Stats.calculate(effects, {}, {"crit_chance": 30, "crit_damage": 200})["crit_damage"], 212.0)
+	assert_eq(Stats.calculate(effects, {}, {"pierce": 1, "knockback": 5})["knockback"], 11.0)
+	effects = [_flat("crit_chance", 4), _per("crit_chance", 1, "crit_damage", 3)]
 	assert_eq(Stats.describe([effects[1]]), "クリティカル率 1% ごとにクリティカルダメージ +3%")

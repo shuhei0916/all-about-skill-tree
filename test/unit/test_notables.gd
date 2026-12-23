@@ -55,4 +55,5 @@ func test_応じて伸びる効果はどれも1ごとで画面に0から出る�
 		for effect in template["effects"]:
 			if effect["type"] == "per":
 				assert_eq(effect["unit"], 1, template["name"])
-				assert_true(Stats.is_bonus(effect["from"]) or Stats.BASE[effect["from"]] == 0, template["name"])
+				# クリティカル率は基礎値 5% を超えた分を数える
+				assert_true(Stats.is_bonus(effect["from"]) or Stats.BASE[effect["from"]] == 0 or effect["from"] == "crit_chance", template["name"])

@@ -271,7 +271,7 @@ func test_ステータスの内訳には変換と上書きと条件付きの効�
 func test_内訳でも百分率のステータスのflatは数値にパーセントを付けて表示する():
 	var sources := [{"label": "鋭い目", "effects": [{"type": "flat", "stat": "crit_chance", "value": 3}]}]
 
-	assert_eq(Stats.breakdown("crit_chance", sources), ["鋭い目　+3%"])
+	assert_eq(Stats.breakdown("crit_chance", sources), ["基礎 5%", "鋭い目　+3%"], "クリティカル率はプレイヤーの基礎値から始まる")
 
 
 func test_武器を渡すと武器の値を元にして計算する():
@@ -288,7 +288,7 @@ func test_武器に加わるステータスは一覧では上乗せの分だけ�
 	assert_eq(Stats.panel_value("attack", 103.0), "+3%")
 	assert_eq(Stats.panel_value("attack", 100.0), "0%")
 	assert_eq(Stats.panel_value("speed", 80.0), "-20%")
-	assert_eq(Stats.panel_value("crit_chance", 13.0), "+8%")
+	assert_eq(Stats.panel_value("crit_chance", 13.0), "13%", "クリティカル率はプレイヤーのステータスなので値そのものを出す")
 	assert_eq(Stats.panel_value("defense", 18.0), "18")
 	assert_eq(Stats.panel_value("drop_rate", 12.0), "12%")
 
@@ -375,3 +375,11 @@ func test_マイナスのダメージのステータスでも武器のダメー�
 	var stats := Stats.calculate([{"type": "flat", "stat": "ranged_damage", "value": -10}], {}, pistol)
 
 	assert_almost_eq(Stats.weapon_damage(stats, pistol), 1.0, 0.001)
+
+
+func test_クリティカル率と倍率は武器ではなくプレイヤーのステータス():
+	assert_false(Stats.WEAPON_STATS.has("crit_chance"))
+	assert_false(Stats.WEAPON_STATS.has("crit_damage"))
+	var stats := Stats.calculate([], {}, {"damage": 10, "crit_chance": 50})
+	assert_eq(stats["crit_chance"], 5.0, "武器の値は使わない")
+	assert_eq(stats["crit_damage"], 150.0)

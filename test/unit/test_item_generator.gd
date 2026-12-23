@@ -77,7 +77,7 @@ func _values(item: Item) -> Dictionary:
 
 
 func _dps(item: Item) -> float:
-	var s := Stats.calculate([], {}, item.weapon)
+	var s := Stats.calculate(item.effects, {}, item.weapon)
 	return Stats.weapon_damage(s, item.weapon) * Stats.attacks_per_second(s, item.weapon) * s["projectile_count"] * item.weapon.get("burst", 1) * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
 
 
@@ -166,8 +166,9 @@ func test_アイテムのスロットは種類で決まり武器と防具と指�
 func test_どの武器も攻撃の値をひと通り自分で持ち装備の効果では攻撃を変えない():
 	for base in _weapons():
 		var item := ItemGenerator.create(base["id"], "legendary")
-		for key in ["damage", "interval", "crit_chance", "crit_damage", "range", "knockback", "projectile_count", "pierce", "life_steal"]:
+		for key in ["damage", "interval", "range", "knockback", "projectile_count", "pierce", "life_steal"]:
 			assert_has(item.weapon, key, base["name"])
+		assert_false(item.weapon.has("crit_chance") or item.weapon.has("crit_damage"), "クリティカルはプレイヤーのステータス")
 		for effect in item.effects:
 			assert_false(Stats.is_bonus(effect["stat"]), base["name"])
 
@@ -219,3 +220,11 @@ func test_三連銃は1回の攻撃で3発続けて撃つ():
 func test_近距離の武器は近距離ダメージで伸びる():
 	for id in ["mist_dagger", "blood_sickle", "keen_needle"]:
 		assert_true(ItemGenerator.create(id, "common").weapon["scaling"].has("melee_damage"), id)
+
+
+func test_クリティカルの得意な武器は装備するとプレイヤーのクリティカル率と倍率を上げる():
+	var needle := ItemGenerator.create("keen_needle", "legendary")
+
+	assert_eq(needle.effects, [
+		{"type": "flat", "stat": "crit_chance", "value": 35},
+		{"type": "flat", "stat": "crit_damage", "value": 110}])

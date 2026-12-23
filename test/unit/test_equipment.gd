@@ -241,7 +241,8 @@ func test_武器を装備したときにその武器の攻撃に効く効果を�
 	var stats := Stats.calculate(effects, {}, dagger.weapon)
 
 	assert_eq(stats["defense"], 1.0, "防具の効果は足す")
-	assert_eq(stats["dodge"], float(dagger.effects[0]["value"]), "持ち替える武器の効果を足す")
+	var dodge: Dictionary = dagger.effects.filter(func(e: Dictionary): return e["stat"] == "dodge")[0]
+	assert_eq(stats["dodge"], float(dodge["value"]), "持ち替える武器の効果を足す")
 
 
 func test_武器を何も装備していなければ武器の一覧は空():

@@ -36,7 +36,12 @@ func test_表示する値で差を取る():
 func test_武器の攻撃に効くステータスは武器に効くと書く():
 	for stat in Stats.WEAPON_STATS:
 		assert_string_contains(_meaning(stat, Stats.BASE[stat]), "武器の", stat)
-	assert_eq(_meaning("crit_chance", 13), "武器のクリティカル率に加わる")
+	assert_eq(_meaning("range", 400), "武器の射程に加わる")
+
+
+func test_クリティカルはすべての攻撃に効くと書く():
+	assert_eq(_meaning("crit_chance", 13), "攻撃が 13% の確率でクリティカルになる")
+	assert_eq(_meaning("crit_damage", 150), "クリティカルのダメージが 1.5 倍になる")
 
 
 func test_近距離と遠距離と属性のダメージは武器ごとの割合で加わると書く():
