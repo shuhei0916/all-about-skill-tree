@@ -262,6 +262,7 @@ func _make_skill_bar() -> Control:
 	_skill_bar = SkillBar.new()
 	_skill_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_skill_bar.slot_pressed.connect(_on_skill_slot_pressed)
+	_skill_bar.slot_dragged.connect(_on_skill_slot_dragged)
 	_skill_bar.slot_hovered.connect(_on_skill_slot_hovered)
 	return _skill_bar
 
@@ -273,6 +274,19 @@ func _weapon_count() -> int:
 func _on_skill_slot_pressed(index: int) -> void:
 	if index >= _weapon_count():
 		_cycle_skill(index - _weapon_count())
+
+
+## スキル列の枠どうしをドラッグすると入れ替える。武器の初期スキルは武器の間隔で撃つので、列の順番には入らない。
+func _on_skill_slot_dragged(from: int, to: int) -> void:
+	var a := from - _weapon_count()
+	var b := to - _weapon_count()
+	if a < 0 or b < 0:
+		return
+	var skill := _skills[a]
+	_skills[a] = _skills[b]
+	_skills[b] = skill
+	_refresh_skills()
+	_autosave()
 
 
 func _on_skill_slot_hovered(index: int) -> void:

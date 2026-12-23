@@ -1,16 +1,18 @@
 class_name SkillBar
 extends Control
 ## 画面の下の中央に出すスキルバー（Soulstone Survivors に倣う）。
-## 武器の初期スキル、少し空けてスキル列の枠をアイコンで並べる。戦闘中は上に HP、下に EXP のバーも出す（show_bars）。
-## 枠をクリックすると slot_pressed、カーソルを合わせると slot_hovered（外れたら -1）を出す。
+## 武器の初期スキルとスキル列の枠を、同じ隙間でアイコンで並べる。戦闘中は上に HP、下に EXP のバーも出す（show_bars）。
+## 枠をクリックすると slot_pressed、ドラッグして別の枠で離すと slot_dragged、カーソルを合わせると slot_hovered（外れたら -1）を出す。
 
 signal slot_pressed(index: int)
+signal slot_dragged(from: int, to: int)
 signal slot_hovered(index: int)
 
-## 枠の1辺、枠どうしの隙間、武器のスキルとスキル列の間の隙間
+## 枠の1辺、枠どうしの隙間
 const SLOT := 56.0
 const GAP := 8.0
-const GROUP_GAP := 26.0
+## これより動かしてから離すとドラッグ、動かさなければクリック
+const DRAG_THRESHOLD := 6.0
 ## HP・EXP のバーの最小の幅と高さ、枠との隙間
 const BAR_MIN_WIDTH := 420.0
 const HP_HEIGHT := 22.0
@@ -45,6 +47,11 @@ var level := 1
 var exp_ratio := 0.0
 
 var _hovered := -1
+## 押した枠（押していなければ -1）、押した位置、今のカーソルの位置、ドラッグ中か
+var _pressed := -1
+var _press_position := Vector2.ZERO
+var _cursor := Vector2.ZERO
+var _dragging := false
 static var _icons := {}
 
 
@@ -60,12 +67,7 @@ static func icon(skill: String) -> Texture2D:
 
 
 func _row_width() -> float:
-	var width := 0.0
-	for i in entries.size():
-		width += SLOT
-		if i > 0:
-			width += GROUP_GAP if entries[i - 1]["weapon"] and not entries[i]["weapon"] else GAP
-	return width
+	return maxf(entries.size() * (SLOT + GAP) - GAP, 0.0)
 
 
 func _bar_width() -> float:
@@ -86,10 +88,8 @@ func slot_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	var x := (size.x - _row_width()) / 2.0
 	for i in entries.size():
-		if i > 0:
-			x += GROUP_GAP if entries[i - 1]["weapon"] and not entries[i]["weapon"] else GAP
 		rects.append(Rect2(Vector2(x, _top()), Vector2.ONE * SLOT))
-		x += SLOT
+		x += SLOT + GAP
 	return rects
 
 
@@ -113,10 +113,28 @@ func slot_at(position: Vector2) -> int:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_set_hovered(slot_at(event.position))
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_cursor = event.position
+		if _pressed >= 0 and event.position.distance_to(_press_position) > DRAG_THRESHOLD:
+			_dragging = true
+		if _dragging:
+			queue_redraw()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var index := slot_at(event.position)
+		if event.pressed:
+			_pressed = index
+			_press_position = event.position
+			_cursor = event.position
+			_dragging = false
+		elif _pressed >= 0:
+			if _dragging or event.position.distance_to(_press_position) > DRAG_THRESHOLD:
+				if index >= 0 and index != _pressed:
+					slot_dragged.emit(_pressed, index)
+			elif index == _pressed:
+				slot_pressed.emit(index)
+			_pressed = -1
+			_dragging = false
+			queue_redraw()
 		if index >= 0:
-			slot_pressed.emit(index)
 			accept_event()
 
 
@@ -137,6 +155,9 @@ func _draw() -> void:
 	var rects := slot_rects()
 	for i in rects.size():
 		_draw_slot(rects[i], entries[i], i == _hovered)
+	if _dragging and _pressed >= 0 and _pressed < entries.size() and entries[_pressed]["skill"] != "":
+		# ドラッグ中のスキルをカーソルに付けて描く
+		draw_texture_rect(icon(entries[_pressed]["skill"]), Rect2(_cursor - Vector2.ONE * SLOT * 0.4, Vector2.ONE * SLOT * 0.8), false, Color(1, 1, 1, 0.8))
 	if show_bars:
 		_draw_bar(hp_rect(), hp / maxf(max_hp, 1.0), Color.WHITE if hp_flash else COLOR_HP,
 			"%d / %d" % [ceili(hp), roundi(max_hp)], HORIZONTAL_ALIGNMENT_CENTER, 15)

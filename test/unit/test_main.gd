@@ -424,3 +424,29 @@ func test_スキルバーは画面の下の中央に収まる():
 ## スキル列の index 番目の枠の、スキルバーでの番号（先頭は武器の初期スキル）
 func _slot(index: int) -> int:
 	return main._equipment.weapons().size() + index
+
+
+func test_スキル列の枠をドラッグすると順番が入れ替わり保存される():
+	main._reset()
+	var first := _unlock_skill(0)
+	var second := _unlock_skill(1)
+
+	main._skill_bar.slot_dragged.emit(_slot(0), _slot(2))
+	assert_eq(main._skills, ["", second, first])
+	main._skill_bar.slot_dragged.emit(_slot(1), _slot(0))
+	assert_eq(main._skills, [second, "", first])
+	assert_eq(main._skill_bar.entries[_slot(0)]["skill"], second)
+
+	var again := _launch()
+	again._resume()
+	assert_eq(again._skills, [second, "", first])
+
+
+func test_武器のスキルの枠はドラッグしても動かない():
+	main._reset()
+	var first := _unlock_skill(0)
+
+	main._skill_bar.slot_dragged.emit(0, _slot(1))
+	main._skill_bar.slot_dragged.emit(_slot(0), 0)
+
+	assert_eq(main._skills, [first, "", ""])

@@ -18,7 +18,7 @@ func _entries() -> Array:
 	]
 
 
-func test_枠は正方形で横に並び武器のスキルとスキル列の間は広く空く():
+func test_枠は正方形で武器のスキルもほかのスキルも同じ隙間で横に並ぶ():
 	bar.entries = _entries()
 	var rects := bar.slot_rects()
 
@@ -26,7 +26,7 @@ func test_枠は正方形で横に並び武器のスキルとスキル列の間�
 	for rect: Rect2 in rects:
 		assert_eq(rect.size, Vector2.ONE * SkillBar.SLOT)
 	assert_almost_eq(rects[2].position.x - rects[1].end.x, SkillBar.GAP, 0.01)
-	assert_gt(rects[1].position.x - rects[0].end.x, SkillBar.GAP, "武器とスキル列の間")
+	assert_almost_eq(rects[1].position.x - rects[0].end.x, SkillBar.GAP, 0.01, "武器のスキルとの間も同じ")
 	assert_almost_eq((rects[0].position.x + rects[2].end.x) / 2.0, bar.size.x / 2.0, 0.5, "中央にそろえる")
 
 
@@ -64,3 +64,55 @@ func test_最小の大きさは中身が収まる大きさ():
 	var minimum := bar.get_minimum_size()
 	assert_gte(minimum.x, bar.hp_rect().size.x)
 	assert_gte(minimum.y, bar.exp_rect().end.y - bar.hp_rect().position.y)
+
+
+func _mouse(position: Vector2, pressed := true) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = position
+	event.pressed = pressed
+	bar._gui_input(event)
+
+
+func _motion(position: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = position
+	bar._gui_input(event)
+
+
+func test_枠をドラッグして別の枠で離すと入れ替えを頼む():
+	bar.entries = _entries()
+	var rects := bar.slot_rects()
+	watch_signals(bar)
+
+	_mouse(rects[1].get_center())
+	_motion(rects[2].get_center())
+	_mouse(rects[2].get_center(), false)
+
+	assert_signal_emitted_with_parameters(bar, "slot_dragged", [1, 2])
+	assert_signal_not_emitted(bar, "slot_pressed", "ドラッグはクリックとして扱わない")
+
+
+func test_動かさずに離すとクリックになる():
+	bar.entries = _entries()
+	var rects := bar.slot_rects()
+	watch_signals(bar)
+
+	_mouse(rects[1].get_center())
+	_mouse(rects[1].get_center() + Vector2(2, 0), false)
+
+	assert_signal_emitted_with_parameters(bar, "slot_pressed", [1])
+	assert_signal_not_emitted(bar, "slot_dragged")
+
+
+func test_枠の外で離すと何も頼まない():
+	bar.entries = _entries()
+	var rects := bar.slot_rects()
+	watch_signals(bar)
+
+	_mouse(rects[1].get_center())
+	_motion(Vector2(-50, -50))
+	_mouse(Vector2(-50, -50), false)
+
+	assert_signal_not_emitted(bar, "slot_dragged")
+	assert_signal_not_emitted(bar, "slot_pressed")
