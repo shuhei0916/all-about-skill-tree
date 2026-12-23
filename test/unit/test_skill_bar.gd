@@ -119,3 +119,14 @@ func test_枠の外で離すと何も頼まない():
 
 	assert_signal_not_emitted(bar, "slot_dragged")
 	assert_signal_not_emitted(bar, "slot_pressed")
+
+
+func test_脈打っている枠は少し大きく描く():
+	var entries := _entries()
+	entries[0]["pulse"] = 1.0
+	bar.entries = entries
+
+	var still := bar.slot_rects()[0]
+	assert_gt(bar.slot_draw_rect(0).size.x, still.size.x)
+	assert_eq(bar.slot_draw_rect(0).get_center(), still.get_center(), "真ん中は動かない")
+	assert_eq(bar.slot_draw_rect(1), bar.slot_rects()[1], "脈打っていない枠はそのまま")

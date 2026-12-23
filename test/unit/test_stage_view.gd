@@ -279,3 +279,13 @@ func test_アリーナの端ではカメラが止まり外側を映さない():
 	assert_almost_eq(view.to_screen(Vector2.ZERO), Vector2.ZERO, Vector2.ONE * 0.01)
 	stage.player_position = Stage.ARENA_SIZE - Vector2(10, 10)
 	assert_almost_eq(view.to_screen(Stage.ARENA_SIZE), view.size, Vector2.ONE * 0.01)
+
+
+func test_スキルバーは撃った枠の脈も持つ():
+	view.size = Vector2(1152, 648)
+	stage.skills.assign(["shot", "slam"])
+	_advance(Stage.SKILL_INTERVAL)
+
+	var entries := view.skill_bar.entries
+	assert_almost_eq(entries[0]["pulse"], stage.skill_pulse(0), 0.001)
+	assert_gt(entries[0]["pulse"], 0.0)

@@ -42,6 +42,8 @@ const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "stun": SKILL_INTERVAL * 
 const BEATS_PER_CAST := 1.0
 const DEFAULT_BPM := 120.0
 const SKILL_INTERVAL := 0.5
+## 撃った枠がスキルバーで脈打つ秒数（拍の表示。拍の半分ほどで収まる）
+const PULSE_TIME := 0.2
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
 ## 毎秒湧く敵の数の、ウェーブの始めと終わりの比（終わりは始めの 1.5 / 0.12 倍）。その間は指数関数的に増える（同じ時間ごとに同じ倍率）。
@@ -164,6 +166,9 @@ var clock: SongClock = TimerClock.new(INF)
 var beat_grid := BeatGrid.new(DEFAULT_BPM)
 ## 前の step の時計の時刻。最初の step で決める
 var _last_beat_time := NAN
+## 最後に撃ったスキル列の枠と、撃った時刻（曲の時計）。スキルバーの脈に使う
+var _pulse_index := -1
+var _pulse_time := 0.0
 ## 表示用に記録した、撃ったスキル。take_casts で取り出す
 var _casts: Array[Dictionary] = []
 ## ウェーブを始めたときのプレイヤーのレベル。ここでは変えない（EXP はクリアしたときに Main が足す）
@@ -416,6 +421,8 @@ func _cast_skills(delta: float) -> void:
 	var lines := _beat_line(now) - _beat_line(_last_beat_time)
 	_last_beat_time = now
 	for i in lines:
+		_pulse_index = skill_index
+		_pulse_time = now
 		_cast(skills[skill_index])
 		skill_index = (skill_index + 1) % skills.size()
 
@@ -504,6 +511,13 @@ func _cast(skill: String) -> void:
 
 
 
+
+
+## スキル列の index 番目の枠の脈（撃った瞬間が 1、PULSE_TIME 秒で 0）。表示用
+func skill_pulse(index: int) -> float:
+	if index != _pulse_index:
+		return 0.0
+	return clampf(1.0 - (clock.time() - _pulse_time) / PULSE_TIME, 0.0, 1.0)
 
 
 ## 次のスキルを撃つまでの溜まり具合（0〜1）。表示用

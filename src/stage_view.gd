@@ -196,7 +196,7 @@ func _update_skill_bar() -> void:
 	for i in stage.skills.size():
 		var next := i == stage.skill_index
 		entries.append({"skill": stage.skills[i], "weapon": Skills.WEAPON_SKILLS.has(stage.skills[i]),
-			"charge": stage.skill_charge() if next else 0.0, "active": next})
+			"charge": stage.skill_charge() if next else 0.0, "active": next, "pulse": stage.skill_pulse(i)})
 	skill_bar.entries = entries
 	skill_bar.hp = stage.player_hp
 	skill_bar.max_hp = stage.player_max_hp

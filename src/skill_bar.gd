@@ -13,6 +13,9 @@ const SLOT := 56.0
 const GAP := 8.0
 ## これより動かしてから離すとドラッグ、動かさなければクリック
 const DRAG_THRESHOLD := 6.0
+## 撃った枠が脈打つとき（pulse 1）に大きくする割合と、重ねる白の濃さ
+const PULSE_GROW := 0.18
+const PULSE_FLASH := 0.6
 ## HP・EXP のバーの最小の幅と高さ、枠との隙間
 const BAR_MIN_WIDTH := 420.0
 const HP_HEIGHT := 22.0
@@ -147,10 +150,19 @@ func _set_hovered(index: int) -> void:
 	slot_hovered.emit(index)
 
 
+## index 番目の枠を描く大きさ。撃った直後（entry の pulse）は真ん中を中心に少し大きくする
+func slot_draw_rect(index: int) -> Rect2:
+	var rect := slot_rects()[index]
+	var pulse: float = entries[index].get("pulse", 0.0) if index < entries.size() else 0.0
+	if pulse <= 0.0:
+		return rect
+	return rect.grow(rect.size.x * PULSE_GROW * pulse / 2.0)
+
+
 func _draw() -> void:
 	var rects := slot_rects()
 	for i in rects.size():
-		_draw_slot(rects[i], entries[i], i == _hovered)
+		_draw_slot(slot_draw_rect(i), entries[i], i == _hovered)
 	if _dragging and _pressed >= 0 and _pressed < entries.size() and entries[_pressed]["skill"] != "":
 		# ドラッグ中のスキルをカーソルに付けて描く
 		draw_texture_rect(icon(entries[_pressed]["skill"]), Rect2(_cursor - Vector2.ONE * SLOT * 0.4, Vector2.ONE * SLOT * 0.8), false, Color(1, 1, 1, 0.8))
@@ -178,9 +190,13 @@ func _draw_slot(rect: Rect2, entry: Dictionary, hovered: bool) -> void:
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x, cover)), Color(0, 0, 0, 0.55))
 	else:
 		draw_rect(rect, Color(0, 0, 0, 0.45))
-	var frame := color if entry["active"] or hovered else Color(color, 0.4)
+	var pulse: float = entry.get("pulse", 0.0)
+	if pulse > 0.0:
+		# 撃った瞬間に白く光らせる（拍の表示）
+		draw_rect(rect, Color(1, 1, 1, PULSE_FLASH * pulse))
+	var frame := color if entry["active"] or hovered or pulse > 0.0 else Color(color, 0.4)
 	draw_rect(rect, COLOR_OUTLINE, false, 4.0)
-	draw_rect(rect.grow(-1.0), frame, false, 2.5 if entry["active"] else 1.5)
+	draw_rect(rect.grow(-1.0), frame, false, 2.5 if entry["active"] or pulse > 0.0 else 1.5)
 
 
 func _draw_bar(rect: Rect2, ratio: float, color: Color, text: String, align: HorizontalAlignment, font_size: int) -> void:

@@ -292,3 +292,13 @@ func test_スキルの強化で付けた状態が長く残る():
 	_run(stage, Stage.SKILL_INTERVAL + 0.05)
 
 	assert_almost_eq(enemy.statuses["stun"], Stage.STATUS_DURATION["stun"] + 0.5 - 0.05, 0.05, "duration は 0.1 秒単位")
+
+
+func test_撃った直後はその枠が脈打ち拍の半分ほどで収まる():
+	var stage := _stage(["slam", "brand"])
+	_run(stage, Stage.SKILL_INTERVAL + 0.01)
+
+	assert_gt(stage.skill_pulse(0), 0.9, "いま撃った枠")
+	assert_eq(stage.skill_pulse(1), 0.0, "撃っていない枠")
+	_run(stage, Stage.PULSE_TIME)
+	assert_eq(stage.skill_pulse(0), 0.0)
