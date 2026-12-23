@@ -229,7 +229,12 @@ func _update_burst_rings(delta: float) -> void:
 		ring["age"] += delta
 	_burst_rings = _burst_rings.filter(func(r: Dictionary): return r["age"] < BURST_LIFETIME)
 	for center in stage.take_bursts():
-		_burst_rings.append({"position": center, "age": 0.0})
+		# 回避・被弾で自分の位置に出た衝撃波は、動いても自分に付いていく
+		_burst_rings.append({"position": center, "follow": center.is_equal_approx(stage.player_position), "age": 0.0})
+
+
+func _ring_center(ring: Dictionary) -> Vector2:
+	return stage.player_position if ring["follow"] else ring["position"]
 
 
 func _update_skill_effects(delta: float) -> void:
@@ -246,7 +251,7 @@ func _draw_skill_effects(view_scale: float) -> void:
 		var cast: Dictionary = effect["cast"]
 		var t: float = effect["age"] / SKILL_EFFECT_LIFETIME
 		var color: Color = SKILL_COLORS[cast["skill"]]
-		var origin := to_screen(cast["position"])
+		var origin := to_screen(_effect_origin(cast))
 		if cast["skill"] == "slam":
 			var radius: float = cast.get("radius", Skills.SLAM_RADIUS) * view_scale * lerpf(0.5, 1.0, sqrt(t))
 			draw_circle(origin, radius, Color(color, 0.25 * (1.0 - t)))
@@ -260,12 +265,18 @@ func _draw_skill_effects(view_scale: float) -> void:
 			draw_arc(to_screen(center), burst, 0.0, TAU, 40, Color(Color.WHITE, 1.0 - t), 5.0, true)
 
 
+## スキルの演出の起点。叩きつけの輪や狙う線は自分から出るので、撃った位置ではなく今のプレイヤーの位置に付いていく。
+func _effect_origin(_cast: Dictionary) -> Vector2:
+	return stage.player_position
+
+
 func _draw_burst_rings(view_scale: float) -> void:
 	for ring in _burst_rings:
 		var t: float = ring["age"] / BURST_LIFETIME
 		var radius := Stage.BURST_RADIUS * view_scale * lerpf(0.4, 1.0, t)
-		draw_circle(to_screen(ring["position"]), radius, Color(COLOR_BURST, 0.2 * (1.0 - t)))
-		draw_arc(to_screen(ring["position"]), radius, 0.0, TAU, 40, Color(COLOR_BURST, 1.0 - t), 3.0, true)
+		var center := to_screen(_ring_center(ring))
+		draw_circle(center, radius, Color(COLOR_BURST, 0.2 * (1.0 - t)))
+		draw_arc(center, radius, 0.0, TAU, 40, Color(COLOR_BURST, 1.0 - t), 3.0, true)
 
 
 ## ダメージの数字・破片・染み・煙・プレイヤーの頭上の数字を delta 秒進め、戦闘で新しく起きた分を足す。

@@ -237,3 +237,20 @@ func test_ストライクの武器は打った敵まで突き出してから戻�
 
 	assert_gt(out.x - rest.x, 50.0 * view._view_scale(), "狙った向き（右）へ突き出す")
 	assert_almost_eq(back.x, rest.x, 0.01, "戻る")
+
+
+func test_自分の周りに出すスキルの輪は動いても今のプレイヤーの位置に描く():
+	view._skill_effects = [{"cast": {"skill": "slam", "position": Vector2(100, 100), "targets": [], "bursts": []}, "age": 0.0}]
+	stage.player_position = Vector2(300, 200)
+
+	assert_eq(view._effect_origin(view._skill_effects[0]["cast"]), stage.player_position)
+
+
+func test_自分の位置で起きた衝撃波の輪は動いても今のプレイヤーの位置に描く():
+	stage._bursts.append(stage.player_position)
+	stage._bursts.append(stage.player_position + Vector2(200, 0))
+	view._update_burst_rings(0.0)
+	stage.player_position += Vector2(50, 0)
+
+	assert_eq(view._ring_center(view._burst_rings[0]), stage.player_position, "自分の位置で起きたものは付いていく")
+	assert_ne(view._ring_center(view._burst_rings[1]), stage.player_position, "敵の位置で起きたものはその場に残る")
