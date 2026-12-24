@@ -215,15 +215,19 @@ func test_保存がなければ選ばずに戦闘から始まる():
 	assert_true(fresh._stage_view.visible)
 
 
-func test_力尽きたあとは同じツリーのウェーブ1から続けられる():
+func test_力尽きたら新しいツリーでウェーブ1から新しいランを始める():
+	var old_tree: SkillTree = main._allocation.tree
+	var old_seed: String = main._seed_edit.text
 	var stage := Stage.new([], 1, 2)
 	stage.state = Stage.State.FAILED
 	main._on_stage_finished(stage)
 
+	assert_ne(main._allocation.tree, old_tree)
+	assert_ne(main._seed_edit.text, old_seed, "新しいシード")
+	assert_eq(main._stage_number, 1)
 	var again := _launch()
-
 	assert_eq(again._stage_number, 1)
-	assert_eq(again._allocation.tree.nodes.size(), main._allocation.tree.nodes.size())
+	assert_eq(again._allocation.tree.nodes.size(), main._allocation.tree.nodes.size(), "新しいツリーのランを続けられる")
 
 
 func _clear(configure: Callable) -> void:
@@ -404,6 +408,20 @@ func test_武器を持ち替えると武器の枠のスキルも替わる():
 	main._on_equipment_changed()
 
 	assert_eq(main._skill_bar.entries[0]["skill"], "strike")
+
+
+func test_戦闘中もスキル列の枠にカーソルを合わせるとスキルの説明が出る():
+	main._start_stage()
+	var bar: SkillBar = main._stage_view.skill_bar
+
+	bar.slot_hovered.emit(0)
+	assert_true(main._battle_tooltip.visible)
+	assert_string_contains(main._battle_tooltip.text, Skills.label(main._stage_view.stage.skills[0]))
+	bar.slot_hovered.emit(-1)
+	assert_false(main._battle_tooltip.visible)
+	bar.slot_hovered.emit(0)
+	main._show_tree_screen()
+	assert_false(main._battle_tooltip.visible, "戦闘が終わったら消す")
 
 
 func test_スキル列の枠と武器の初期スキルにカーソルを合わせるとスキルの説明が出る():

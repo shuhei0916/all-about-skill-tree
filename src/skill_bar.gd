@@ -49,6 +49,8 @@ var hp_flash := false
 var level := 1
 var exp_ratio := 0.0
 
+## クリック・ドラッグを受けるか。戦闘中は受けず、カーソルを合わせた知らせ（説明を出す）だけ出す
+var interactive := true
 var _hovered := -1
 ## 押した枠（押していなければ -1）、押した位置、今のカーソルの位置、ドラッグ中か
 var _pressed := -1
@@ -117,7 +119,7 @@ func _gui_input(event: InputEvent) -> void:
 			_dragging = true
 		if _dragging:
 			queue_redraw()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	elif interactive and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var index := slot_at(event.position)
 		if event.pressed:
 			_pressed = index

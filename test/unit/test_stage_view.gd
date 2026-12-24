@@ -388,3 +388,8 @@ func test_ドロップの柱は現れてから伸びきる():
 	assert_between(view.pillar(drop), 0.0, 1.0, "伸びている途中")
 	view._physics_process(StageView.PILLAR_GROW_TIME)
 	assert_eq(view.pillar(drop), 1.0)
+
+
+func test_戦闘中のスキルバーはカーソルを合わせられるが操作はできない():
+	assert_ne(view.skill_bar.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_false(view.skill_bar.interactive)

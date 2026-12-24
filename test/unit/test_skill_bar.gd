@@ -130,3 +130,19 @@ func test_脈打っている枠は少し大きく描く():
 	assert_gt(bar.slot_draw_rect(0).size.x, still.size.x)
 	assert_eq(bar.slot_draw_rect(0).get_center(), still.get_center(), "真ん中は動かない")
 	assert_eq(bar.slot_draw_rect(1), bar.slot_rects()[1], "脈打っていない枠はそのまま")
+
+
+func test_操作できないときはカーソルを合わせた知らせだけ出しクリックもドラッグも受けない():
+	bar.entries = _entries()
+	bar.interactive = false
+	var rects := bar.slot_rects()
+	watch_signals(bar)
+
+	_motion(rects[1].get_center())
+	assert_signal_emitted_with_parameters(bar, "slot_hovered", [1])
+	_mouse(rects[1].get_center())
+	_motion(rects[2].get_center())
+	_mouse(rects[2].get_center(), false)
+	assert_signal_not_emitted(bar, "slot_dragged")
+	assert_signal_not_emitted(bar, "slot_pressed")
+	assert_false(bar._dragging)

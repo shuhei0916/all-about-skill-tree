@@ -143,8 +143,8 @@ func _init() -> void:
 	add_child(_route_bar)
 	skill_bar = SkillBar.new()
 	skill_bar.show_bars = true
-	# 戦闘中はクリックを受けない
-	skill_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 戦闘中はクリックもドラッグも受けない。カーソルを合わせるとスキルの説明が出る（Main）
+	skill_bar.interactive = false
 	add_child(skill_bar)
 	_ground = _make_ground()
 

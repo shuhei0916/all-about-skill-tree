@@ -36,6 +36,8 @@ var _resume_label: Label
 var _view: SkillTreeView
 var _inventory_view: InventoryView
 var _seed_edit: LineEdit
+## 戦闘中にスキルバーの枠にカーソルを合わせたときに出す説明
+var _battle_tooltip: NodeTooltip
 ## ツリー画面の中央の上の見出し（「ウェーブ 3 クリア！」など）と、その下の一言
 var _title_label: Label
 var _level_label: Label
@@ -214,6 +216,13 @@ func _build_ui() -> void:
 		add_child(_debug_console)
 	_resume_menu = _make_resume_menu()
 	add_child(_resume_menu)
+
+	# 戦闘の画面の上に重ねて出す
+	_battle_tooltip = NodeTooltip.new()
+	_stage_view.add_child(_battle_tooltip)
+	_battle_tooltip.top_level = true
+	_battle_tooltip.hide()
+	_stage_view.skill_bar.slot_hovered.connect(_on_battle_slot_hovered)
 
 	# ツリーの上に重ねて出すので、ツリー画面より後に足す
 	_tooltip = NodeTooltip.new()
@@ -477,6 +486,7 @@ func _run_dev_action(action: Callable) -> void:
 
 
 func _show_tree_screen() -> void:
+	_battle_tooltip.hide()
 	_stage_view.stop()
 	_stage_view.hide()
 	_tree_screen.show()
@@ -652,11 +662,12 @@ func _on_stage_finished(stage: Stage) -> void:
 		_refresh_status()
 		_autosave()
 	else:
+		# 力尽きたら、新しいツリーで新しいランを始める（ローグライク）
 		var reached := stage.number
-		_reset()
+		_randomize_seed()
 		_autosave()
 		_title_label.text = "ウェーブ %d で力尽きた" % reached
-		_message_label.text = "ウェーブ1からやり直します（ツリーの形はそのまま）"
+		_message_label.text = "新しいツリーでウェーブ1から"
 
 
 ## 拾ったアイテムを、レアリティの高いものから順にインベントリに入れる。入りきらないものは売り、結果の文に書き足す。
@@ -726,12 +737,24 @@ func _on_item_hovered(item: Item) -> void:
 
 ## スキルバーの枠にカーソルを合わせたときに、skill の説明を枠（rect、画面の座標）の上に出す。
 ## ダメージは weapon と、ツリー・装備の効果で計算する。
-func _show_skill_tooltip(skill: String, weapon: Dictionary, rect: Rect2) -> void:
-	_tooltip.show_skill(skill, _allocation.all_effects(), weapon)
-	var tooltip_size := _tooltip.get_combined_minimum_size()
+func _show_skill_tooltip(skill: String, weapon: Dictionary, rect: Rect2, tooltip: NodeTooltip = null) -> void:
+	if tooltip == null:
+		tooltip = _tooltip
+	tooltip.show_skill(skill, _allocation.all_effects(), weapon)
+	var tooltip_size := tooltip.get_combined_minimum_size()
 	var bounds := get_viewport_rect()
-	_tooltip.position = Vector2(rect.position.x, rect.position.y - tooltip_size.y - 6.0) \
+	tooltip.position = Vector2(rect.position.x, rect.position.y - tooltip_size.y - 6.0) \
 		.clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
+
+
+## 戦闘中のスキルバーの枠にカーソルを合わせた（外れたら -1）。ショップの画面と同じ説明を出す
+func _on_battle_slot_hovered(index: int) -> void:
+	var bar := _stage_view.skill_bar
+	if index < 0 or index >= bar.entries.size() or bar.entries[index]["skill"] == "":
+		_battle_tooltip.hide()
+		return
+	var rect := bar.slot_rects()[index]
+	_show_skill_tooltip(bar.entries[index]["skill"], _first_weapon(), Rect2(bar.get_global_rect().position + rect.position, rect.size), _battle_tooltip)
 
 
 ## スキル列のスキルのダメージの元になる、1つ目の武器（なければ素手）
