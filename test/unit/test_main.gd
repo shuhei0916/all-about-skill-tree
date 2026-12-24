@@ -346,12 +346,12 @@ func _unlock_skill(index := 0) -> String:
 	return node.effects[0]["skill"]
 
 
-func test_ランの始めはスキル列に武器のスキルだけがあり武器のスキルで戦う():
+func test_ランの始めはスキル列が射撃とポーションの交互で埋まっている():
 	main._reset()
 
-	assert_eq(main._skills, [Skills.WEAPON, "", "", ""])
+	assert_eq(main._skills, [Skills.WEAPON, "potion", Skills.WEAPON, "potion"])
 	main._start_stage()
-	assert_eq(main._stage_view.stage.skills, ["shot"] as Array[String], "武器の枠は装備中の武器の初期スキルになる")
+	assert_eq(main._stage_view.stage.skills, ["shot", "potion", "shot", "potion"] as Array[String], "武器の枠は装備中の武器の初期スキルになる")
 	main._show_tree_screen()
 
 
@@ -359,24 +359,26 @@ func test_アクティブスキルのノードを取得するとスキル列の�
 	main._reset()
 	var skill := _unlock_skill()
 
-	assert_eq(main._skills, [Skills.WEAPON, skill, "", ""])
+	assert_eq(main._skills, [Skills.WEAPON, skill, Skills.WEAPON, "potion"], "最初に置いてあった枠を左から置き換える")
 	assert_eq(main._skill_bar.entries[_slot(0)]["skill"], skill)
 	main._start_stage()
-	assert_eq(main._stage_view.stage.skills, ["shot", skill] as Array[String])
+	assert_eq(main._stage_view.stage.skills, ["shot", skill, "shot", "potion"] as Array[String])
 	main._show_tree_screen()
 
 
-func test_スキル列の枠をクリックすると取得したスキルと空きの間で替わる():
+func test_スキル列の枠をクリックすると武器のスキルとポーションと取得したスキルの間で替わり空きにはならない():
 	main._reset()
 	var first := _unlock_skill(0)
 	var second := _unlock_skill(1)
-	assert_eq(main._skills, [Skills.WEAPON, first, second, ""])
+	assert_eq(main._skills, [Skills.WEAPON, first, second, "potion"])
 
-	main._skill_bar.slot_pressed.emit(_slot(2))
-	assert_true([first, second].has(main._skills[3]), "取得したスキルだけが入る")
-	for i in 3:
+	var seen := []
+	for i in 4:
 		main._skill_bar.slot_pressed.emit(_slot(2))
-	assert_true(main._skills[3] in ["", first, second])
+		seen.append(main._skills[3])
+	for skill in [Skills.WEAPON, "potion", first, second]:
+		assert_has(seen, skill)
+	assert_does_not_have(seen, "")
 
 
 func test_スキル列は保存して続きから元どおりになる():
@@ -398,7 +400,7 @@ func test_スキル列の武器の枠には装備している武器の初期ス�
 	assert_eq(main._skill_bar.entries[0]["skill"], main._equipment.weapons()[0].get("skill", "shot"))
 	assert_true(main._skill_bar.entries[0]["weapon"])
 	main._skill_bar.slot_pressed.emit(0)
-	assert_eq(main._skills, [Skills.WEAPON, "", "", ""], "武器のスキルの枠は押しても替わらない")
+	assert_eq(main._skills, ["potion", "potion", Skills.WEAPON, "potion"], "武器のスキルの枠も替えられる")
 
 
 func test_武器を持ち替えると武器の枠のスキルも替わる():
@@ -437,8 +439,10 @@ func test_スキル列の枠と武器の初期スキルにカーソルを合わ�
 
 	main._skill_bar.slot_hovered.emit(0)
 	assert_string_contains(main._tooltip.text, Skills.label(main._equipment.weapons()[0].get("skill", "shot")))
-	main._skill_bar.slot_hovered.emit(_slot(2))
-	assert_false(main._tooltip.visible, "空き枠では出さない")
+	main._skills[3] = ""
+	main._refresh_skills()
+	main._skill_bar.slot_hovered.emit(3)
+	assert_false(main._tooltip.visible, "空き枠（古い保存の休み）では出さない")
 
 
 func test_スキルバーは画面の下の中央に収まる():
@@ -461,14 +465,14 @@ func test_スキル列の枠をドラッグすると順番が入れ替わり保�
 	var second := _unlock_skill(1)
 
 	main._skill_bar.slot_dragged.emit(_slot(0), _slot(2))
-	assert_eq(main._skills, [Skills.WEAPON, "", second, first])
+	assert_eq(main._skills, [Skills.WEAPON, "potion", second, first])
 	main._skill_bar.slot_dragged.emit(_slot(1), _slot(0))
-	assert_eq(main._skills, [Skills.WEAPON, second, "", first])
+	assert_eq(main._skills, [Skills.WEAPON, second, "potion", first])
 	assert_eq(main._skill_bar.entries[_slot(0)]["skill"], second)
 
 	var again := _launch()
 	again._resume()
-	assert_eq(again._skills, [Skills.WEAPON, second, "", first])
+	assert_eq(again._skills, [Skills.WEAPON, second, "potion", first])
 
 
 func test_武器のスキルの枠もドラッグしてほかのスキルと順番を入れ替えられる():
@@ -476,9 +480,9 @@ func test_武器のスキルの枠もドラッグしてほかのスキルと順�
 	var first := _unlock_skill(0)
 
 	main._skill_bar.slot_dragged.emit(0, _slot(0))
-	assert_eq(main._skills, [first, Skills.WEAPON, "", ""])
+	assert_eq(main._skills, [first, Skills.WEAPON, Skills.WEAPON, "potion"])
 	main._start_stage()
-	assert_eq(main._stage_view.stage.skills, [first, "shot"] as Array[String])
+	assert_eq(main._stage_view.stage.skills, [first, "shot", "shot", "potion"] as Array[String])
 	main._show_tree_screen()
 
 

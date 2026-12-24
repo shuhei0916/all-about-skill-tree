@@ -14,7 +14,8 @@ func _stage(weapons: Array, effects := []) -> Stage:
 	var stage := Stage.new([NO_CRIT] + effects, 1, 1, null, weapons)
 	stage.spawning = false
 	# 武器の仕組みを見る。数えやすいよう、拍を BPM 60（1秒に1回撃つ）にする
-	stage.beat_grid = BeatGrid.new(60.0)
+	# 最初にまたぐ線（1 秒）を小節の頭にして、1番目の枠から順に撃つようにする
+	stage.beat_grid = BeatGrid.new(60.0, 1.0)
 	return stage
 
 

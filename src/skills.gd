@@ -15,6 +15,14 @@ const WEAPON_SKILLS := {
 		"detail": "いちばん近い敵を突いて {damage} のダメージ"},
 }
 
+## 誰でも使える基本のスキル。ランの始めのスキル列に入っていて、ツリーのスキルと入れ替えて使う
+const BASIC_SKILLS := {
+	"potion": {"name": "HPポーション", "text": "HPを回復する。満タンなら何もしない", "mods": {},
+		"detail": "HPを {heal} 回復する。満タンなら何もしない"},
+}
+const POTION := "potion"
+const POTION_HEAL := 3
+
 ## スキル列のスキル名 -> 表示名、短い説明、ツリーで置かれやすい系統、強化できる項目（MODS の名前 -> 説明での呼び方）、
 ## 計算した値を入れる説明の型（{damage} などは skill_values のキー。カーソルを合わせたときに出す）。
 ## スキルはツリーのスキルのノード（kind "skill"）を取ると使えるようになり、その先のノードで強化する（Diablo 4 に倣う）。
@@ -50,10 +58,12 @@ const MODS := {
 	"count": {"unit": "", "range": [1, 1], "scale": 1.0},
 	"duration": {"unit": " 秒", "range": [3, 6], "scale": 0.1},
 }
-## スキル列の枠の数（武器の枠を含む）。空いた枠は ""
+## スキル列の枠の数。1小節の拍の数と同じで、小節の何拍目かでどの枠を撃つかが決まる（空いた枠 "" は休み）
 const SLOT_COUNT := 4
-## スキル列の、装備中の武器の初期スキルが入る枠。1つだけあり、外せない
+## スキル列の、装備中の武器の初期スキルが入る枠。いくつ置いてもよい
 const WEAPON := "weapon"
+## ランの始めのスキル列（射撃とポーションの交互）
+const START_SKILLS: Array[String] = [WEAPON, POTION, WEAPON, POTION]
 
 ## 叩きつけ: 自分を中心にこの半径の敵に当たる
 const SLAM_RADIUS := 110.0
@@ -99,6 +109,8 @@ static func damage_spec(skill: String, part: String, effects: Array, weapon: Dic
 
 ## effects の強化を含めた、skill の説明の型に入れる値。damage・burst・branded はダメージの元（damage_spec）、count は数。
 static func skill_values(skill: String, effects: Array, weapon: Dictionary) -> Dictionary:
+	if skill == POTION:
+		return {"heal": POTION_HEAL}
 	var count := int(mod_total(effects, skill, "count"))
 	var values := {"damage": damage_spec(skill, "damage", effects, weapon)}
 	match skill:
@@ -138,10 +150,18 @@ static func describe_mod(effect: Dictionary) -> String:
 
 ## skill の定義（スキル列のスキルか、武器の初期スキル）
 static func definition(skill: String) -> Dictionary:
-	return DEFS[skill] if DEFS.has(skill) else WEAPON_SKILLS[skill]
+	if DEFS.has(skill):
+		return DEFS[skill]
+	return BASIC_SKILLS[skill] if BASIC_SKILLS.has(skill) else WEAPON_SKILLS[skill]
 
 
-## 枠をクリックしたときに、skill の次に入るもの。空き（""）と options（使えるスキル）を順に一巡する。
+## ダメージを与えるスキルか（ポーションは与えない）
+static func deals_damage(skill: String) -> bool:
+	return DEFS.has(skill) or WEAPON_SKILLS.has(skill)
+
+
+## 枠をクリックしたときに、skill の次に入るもの。options（使えるスキル）を順に一巡する（空きにはしない）。
 static func next(skill: String, options: Array) -> String:
-	var cycle := [""] + options
-	return cycle[(cycle.find(skill) + 1) % cycle.size()]
+	if options.is_empty():
+		return skill
+	return options[(options.find(skill) + 1) % options.size()]

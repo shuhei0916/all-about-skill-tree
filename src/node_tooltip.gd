@@ -153,13 +153,18 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	_style.border_color = BORDER_COLOR
 	picture.hide()
 	_header.show()
-	_set_header(Skills.label(skill), Color.WHITE, "武器の初期スキル" if Skills.WEAPON_SKILLS.has(skill) else KIND_LABELS["skill"], COLOR_LABEL)
+	var kind: String = KIND_LABELS["skill"]
+	if Skills.WEAPON_SKILLS.has(skill):
+		kind = "武器の初期スキル"
+	elif Skills.BASIC_SKILLS.has(skill):
+		kind = "基本のスキル"
+	_set_header(Skills.label(skill), Color.WHITE, kind, COLOR_LABEL)
 	var def := Skills.definition(skill)
 	var stats := Stats.calculate(effects, {}, weapon)
 	var values := Skills.skill_values(skill, effects, weapon)
 	var detail: String = def["detail"]
 	for key in values:
-		var shown := str(values[key]) if key == "count" else _skill_damage_text(stats, values[key])
+		var shown := _skill_damage_text(stats, values[key]) if values[key] is Dictionary else str(values[key])
 		detail = detail.replace("{%s}" % key, shown)
 	var lines: Array[String] = [detail]
 	if def.has("keyword"):

@@ -12,6 +12,8 @@ func _stage(skills: Array, effects := [], weapon := NO_WEAPON) -> Stage:
 	var stage := Stage.new([NO_CRIT] + effects, 1, 1, null, [weapon])
 	stage.spawning = false
 	stage.skills.assign(skills)
+	# 撃つ枠は線の番号で決まる。最初にまたぐ線（0.5 秒）を小節の頭にして、1番目の枠から順に撃つようにする
+	stage.beat_grid = BeatGrid.new(Stage.DEFAULT_BPM, Stage.SKILL_INTERVAL)
 	return stage
 
 
@@ -313,3 +315,40 @@ func test_ウェーブが終わると曲の時計が進んでも溜まらない(
 
 	clock.advance(0.3)
 	assert_eq(stage.skill_charge(), 0.0)
+
+
+# --- 小節の何拍目かで撃つ枠が決まる（空いた枠は休み） ---
+
+## 曲の時刻 start から seconds 秒のあいだに撃ったスキル
+func _casts_on_beat(stage: Stage, start: float, seconds: float) -> Array[String]:
+	var clock := TimerClock.new(1000.0)
+	clock.advance(start)
+	stage.use_music(clock, BeatGrid.new(120.0))
+	return _run(stage, seconds)
+
+
+func test_小節の何拍目かで撃つ枠が決まり小節の頭はいつも1番目の枠():
+	var stage := _stage(["slam", "brand", "shatter", "sweep"])
+
+	# 0.6 秒（小節の2拍目のあと）から始めると、3拍目・4拍目・次の小節の頭の順に撃つ
+	assert_eq(_casts_on_beat(stage, 0.6, 1.5), ["shatter", "sweep", "slam"] as Array[String])
+
+
+func test_空いた枠は休み():
+	var stage := _stage(["slam", "brand", "", ""])
+
+	# 0.5・1.0・1.5・2.0 秒の線は、2・3・4拍目と次の小節の頭
+	assert_eq(_casts_on_beat(stage, 0.0, 2.01), ["brand", "slam"] as Array[String])
+
+
+func test_ポーションはHPを回復し満タンなら何もしない():
+	var stage := _stage(["potion"])
+	stage.player_hp = 50.0
+	_run(stage, Stage.SKILL_INTERVAL + 0.01)
+	assert_eq(stage.player_hp, 50.0 + Skills.POTION_HEAL)
+	assert_has(stage.take_events(), "potion")
+
+	stage.player_hp = stage.player_max_hp
+	_run(stage, Stage.SKILL_INTERVAL)
+	assert_eq(stage.player_hp, stage.player_max_hp)
+	assert_does_not_have(stage.take_events(), "potion", "満タンなら音も鳴らさない")

@@ -7,6 +7,8 @@ var stage: Stage
 func before_each():
 	stage = Stage.new([], 1)
 	stage.spawning = false
+	# 最初にまたぐ線（0.5 秒）を小節の頭にして、1番目の枠から順に撃つようにする
+	stage.beat_grid = BeatGrid.new(Stage.DEFAULT_BPM, Stage.SKILL_INTERVAL)
 	view = autofree(StageView.new())
 	view.start(stage)
 	watch_signals(view)

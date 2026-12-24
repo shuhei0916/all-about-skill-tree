@@ -434,3 +434,11 @@ func test_割合が1のステータスは係数を書かずアイコンだけを
 	assert_string_contains(tooltip.bbcode, "（10 + [img")
 	assert_false(tooltip.text.contains("1×"))
 	assert_string_contains(tooltip.bbcode, Stats.icon_path("ranged_damage"))
+
+
+func test_ポーションの説明は基本のスキルと出し回復する量を出す():
+	var tooltip: NodeTooltip = autofree(NodeTooltip.new())
+	tooltip.show_skill("potion", [], {})
+
+	assert_string_contains(tooltip.text, "基本のスキル")
+	assert_string_contains(tooltip.text, "HPを %d 回復する" % Skills.POTION_HEAL)

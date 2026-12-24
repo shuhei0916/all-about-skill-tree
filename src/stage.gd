@@ -430,14 +430,18 @@ func _cast_skills(delta: float) -> void:
 	if skills.is_empty():
 		return
 	var now := clock.time()
-	# 前の step から今までにまたいだ拍の線の数だけ撃つ。届く敵がいなくても撃つ（空振り）。列は止めない
-	var lines := _beat_line(now) - _beat_line(_last_beat_time)
-	_last_beat_time = now
-	for i in lines:
-		_pulse_index = skill_index
+	# 前の step から今までにまたいだ拍の線ごとに撃つ。どの枠を撃つかは線の番号（小節の何拍目か）で決まり、
+	# 小節の頭はいつも1番目の枠。空いた枠は休み。届く敵がいなくても撃つ（空振り）
+	var last := _beat_line(now)
+	for line in range(_beat_line(_last_beat_time) + 1, last + 1):
+		var slot := posmod(line, skills.size())
+		if skills[slot] == "":
+			continue
+		_pulse_index = slot
 		_pulse_time = now
-		_cast(skills[skill_index])
-		skill_index = (skill_index + 1) % skills.size()
+		_cast(skills[slot])
+	_last_beat_time = now
+	skill_index = posmod(last + 1, skills.size())
 
 
 ## 拍を数える時計と格子を替える（曲が替わったとき）。前の時計の時刻とは比べず、新しい時計の今から数え直す
@@ -483,6 +487,12 @@ func _skill_mod(skill: String, mod: String) -> float:
 
 
 func _cast(skill: String) -> void:
+	if skill == Skills.POTION:
+		# HP を回復する。満タンなら何もしない
+		if player_hp < player_max_hp:
+			player_hp = minf(player_hp + Skills.POTION_HEAL, player_max_hp)
+			_events.append("potion")
+		return
 	var damage := Skills.damage_spec(skill, "damage", _effects, weapons[0])
 	var radius := _skill_mod(skill, "radius")
 	var count := int(_skill_mod(skill, "count"))

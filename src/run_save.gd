@@ -137,13 +137,13 @@ static func _restore_skills(data: Dictionary) -> Array[String]:
 	var skills = data.get("skills", [])
 	if not skills is Array:
 		return result
-	# 武器の枠がなかった頃の保存は、先頭に武器の枠を足す
-	if not skills.has(Skills.WEAPON):
+	# 武器の枠がなかった頃の保存（枠が1つ少ない）は、先頭に武器の枠を足す
+	if not skills.has(Skills.WEAPON) and skills.size() == Skills.SLOT_COUNT - 1:
 		skills = [Skills.WEAPON] + skills
-	if skills.size() != Skills.SLOT_COUNT or skills.count(Skills.WEAPON) != 1:
+	if skills.size() != Skills.SLOT_COUNT:
 		return result
 	for skill in skills:
-		if skill != "" and skill != Skills.WEAPON and not Skills.DEFS.has(skill):
+		if skill != "" and skill != Skills.WEAPON and not Skills.DEFS.has(skill) and not Skills.BASIC_SKILLS.has(skill):
 			return [] as Array[String]
 		result.append(skill)
 	return result

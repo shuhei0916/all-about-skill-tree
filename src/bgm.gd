@@ -16,8 +16,6 @@ const MUFFLED_VOLUME_DB := -9.0
 const MUFFLED_CUTOFF_HZ := 600.0
 const OPEN_CUTOFF_HZ := 20000.0
 const MUFFLE_SECONDS := 0.4
-## 曲が鳴りはじめるスキルの数
-const MIN_SKILLS := 2
 ## スキルの系統ごとに加わる楽器。武器の初期スキルはハイハット
 const ARCHETYPE_LAYERS := {"warrior": "snare", "ranger": "chords", "assassin": "arp"}
 const WEAPON_LAYER := "hat"
@@ -56,16 +54,16 @@ static func tempo(speed: float) -> float:
 	return clampf(Stage.DEFAULT_BPM * speed / 100.0, MIN_BPM, MAX_BPM)
 
 
-## スキル列 skills（空の枠は ""）で鳴らすパート。スキルが MIN_SKILLS 個そろうまでは鳴らさない。
-## そろったら、キックとベースに、スキルごとの楽器を足す。スキル列の枠がすべて埋まったら、ウェーブの山場で鳴るリードも足す
+## スキル列 skills（空の枠は ""）で鳴らすパート。ツリーのスキルが1つ入るまでは鳴らさない（ランの始めの射撃とポーションだけなら無音）。
+## 入ったら、キックとベースに、スキルごとの楽器を足す。武器の枠のほかがすべてツリーのスキルで埋まったら、ウェーブの山場で鳴るリードも足す
 static func layers_for(skills: Array) -> Array:
-	var owned := skills.filter(func(s: String): return s != "")
-	if owned.size() < MIN_SKILLS:
+	var tree_skills := skills.filter(func(s: String): return Skills.DEFS.has(s))
+	if tree_skills.is_empty():
 		return []
 	var wanted := ["kick", "bass"]
-	if owned.size() >= Skills.SLOT_COUNT:
+	if tree_skills.size() >= Skills.SLOT_COUNT - 1:
 		wanted.append("lead")
-	for skill: String in owned:
+	for skill: String in skills:
 		if Skills.WEAPON_SKILLS.has(skill):
 			wanted.append(WEAPON_LAYER)
 		else:

@@ -19,7 +19,9 @@ static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd :
 	var stats := Stats.calculate(effects, {}, weapon)
 	# 撃つ間隔は曲の拍に固定（攻撃速度は掛からない）。曲がないときの間隔で見積もる
 	var casts_per_minute: float = 60.0 / Stage.SKILL_INTERVAL / skills.size()
-	for skill in skills:
+	for skill: String in skills:
+		if not Skills.deals_damage(skill):
+			continue
 		var count := int(Skills.mod_total(effects, skill, "count"))
 		var targets := 1
 		match skill:
@@ -31,7 +33,8 @@ static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd :
 				targets = mini(crowd, Skills.BRAND_COUNT + count)
 			"sweep":
 				targets = mini(crowd, Skills.SWEEP_COUNT + count)
-		result[skill] = hit(stats, Skills.damage_spec(skill, "damage", effects, weapon)) * targets * casts_per_minute
+		# 同じスキルが2つの枠にあれば足す
+		result[skill] = result.get(skill, 0.0) + hit(stats, Skills.damage_spec(skill, "damage", effects, weapon)) * targets * casts_per_minute
 	return result
 
 

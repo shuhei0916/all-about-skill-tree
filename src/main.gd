@@ -309,8 +309,7 @@ func _resolve_skill(skill: String) -> String:
 
 
 func _on_skill_slot_pressed(index: int) -> void:
-	if _skills[index] != Skills.WEAPON:
-		_cycle_skill(index)
+	_cycle_skill(index)
 
 
 ## スキル列の枠どうしをドラッグすると入れ替える。武器の枠も動かせる。
@@ -335,12 +334,9 @@ func _on_skill_slot_hovered(index: int) -> void:
 	_show_skill_tooltip(entry["skill"], weapon, Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
 
 
+## ランの始めのスキル列（射撃とポーションの交互）
 static func _empty_skills() -> Array[String]:
-	var empty: Array[String] = []
-	empty.resize(Skills.SLOT_COUNT)
-	empty.fill("")
-	empty[0] = Skills.WEAPON
-	return empty
+	return Skills.START_SKILLS.duplicate()
 
 
 ## ツリーで取ったスキル（取った順）
@@ -352,19 +348,24 @@ func _learned_skills() -> Array:
 	return learned
 
 
-## 枠をクリックすると、空きと取ったスキルを順に入れ替える。
+## 枠をクリックすると、武器のスキル・ポーション・取ったスキルを順に入れ替える（空きにはしない）。
 func _cycle_skill(index: int) -> void:
-	_skills[index] = Skills.next(_skills[index], _learned_skills())
+	_skills[index] = Skills.next(_skills[index], [Skills.WEAPON, Skills.POTION] + _learned_skills())
 	_refresh_skills()
 	_autosave()
 
 
-## 取ったスキルがまだ列になければ、空いた枠に入れる。
+## 取ったスキルがまだ列になければ、ランの始めに置いてあった枠（空き・ポーション・2つ目からの武器の枠）を左から置き換える。
 func _slot_new_skills() -> void:
 	for skill in _learned_skills():
-		var empty := _skills.find("")
-		if not _skills.has(skill) and empty >= 0:
-			_skills[empty] = skill
+		if _skills.has(skill):
+			continue
+		var first_weapon := _skills.find(Skills.WEAPON)
+		for i in range(1, _skills.size()):
+			var placeholder := _skills[i] in ["", Skills.POTION] or (_skills[i] == Skills.WEAPON and i != first_weapon)
+			if placeholder:
+				_skills[i] = skill
+				break
 
 
 func _refresh_skills() -> void:
@@ -613,7 +614,8 @@ func _start_stage() -> void:
 	_stage_view.show()
 	var stage := Stage.new(_allocation.all_effects(), randi(), _stage_number, _level, _equipment.weapons())
 	stage.invincible = _god
-	stage.skills.assign(_skills.filter(func(s: String): return s != "").map(_resolve_skill))
+	# 空いた枠 "" は休みとして残す（小節の何拍目かで撃つ枠が決まる）
+	stage.skills.assign(_skills.map(_resolve_skill))
 	if _bgm.has_music():
 		stage.use_music(_bgm.clock, _bgm.grid)
 	_bgm.muffle(false)

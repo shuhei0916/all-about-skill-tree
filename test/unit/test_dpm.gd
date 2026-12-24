@@ -83,3 +83,11 @@ func test_武器の初期スキルの強化がDPMに効く():
 	assert_almost_eq(Dpm.of_skills(effects, WEAPON.merged({"skill": "strike"}), ["strike"])["strike"], 15.0 * PER_MINUTE, 0.001)
 	assert_almost_eq(Dpm.of_skills(effects, WEAPON, ["shot"])["shot"], 10.0 * PER_MINUTE, 0.001, "射撃には効かない")
 
+
+func test_同じスキルが2つの枠にあれば足しポーションと休みはダメージがない():
+	var weapon := {"damage": 10}
+	var one := Dpm.total([], [weapon], ["shot", "", "", ""])
+	var two := Dpm.total([], [weapon], ["shot", "potion", "shot", "potion"])
+
+	assert_almost_eq(two, one * 2.0, 0.001)
+	assert_eq(Dpm.of_skills([], weapon, ["potion", "", "", ""]).get("potion", 0.0), 0.0)

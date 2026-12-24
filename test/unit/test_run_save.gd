@@ -149,3 +149,10 @@ func test_武器の枠がなかった頃のスキル列は先頭に武器の枠�
 
 	RunSave.save(allocation, level, 5, inventory, equipment, shop, ["slam", Skills.WEAPON, "", ""] as Array[String])
 	assert_eq(RunSave.load_run()["skills"], ["slam", Skills.WEAPON, "", ""] as Array[String])
+
+
+func test_スキル列には武器の枠をいくつでもポーションも入れて保存できる():
+	var skills: Array[String] = [Skills.WEAPON, "potion", Skills.WEAPON, "potion"]
+	RunSave.save(allocation, level, 1, inventory, equipment, shop, skills)
+
+	assert_eq(RunSave.load_run()["skills"], skills)

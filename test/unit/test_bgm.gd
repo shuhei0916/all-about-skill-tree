@@ -65,26 +65,27 @@ func test_くぐもらせると小さく高い音を削りもどすと元に戻�
 
 # --- スキルがそろうほど曲が豪華になる ---
 
-func test_スキルが2つそろうまでは曲を鳴らさない():
-	assert_eq(Bgm.layers_for(["shot"]), [])
-	assert_eq(Bgm.layers_for(["shot", "", ""]), [])
+func test_ツリーのスキルが入るまでは曲を鳴らさない():
+	assert_eq(Bgm.layers_for(["shot", "potion", "shot", "potion"]), [], "ランの始めのスキル列")
+	assert_eq(Bgm.layers_for(["shot", "", "", ""]), [])
 
 
 func test_スキルごとに系統の楽器が加わる():
-	var layers := Bgm.layers_for(["shot", "slam"])
+	var layers := Bgm.layers_for(["shot", "slam", "shot", "potion"])
 	for layer in ["kick", "bass", "hat", "snare"]:
 		assert_has(layers, layer)
 	assert_does_not_have(layers, "arp")
 	assert_does_not_have(layers, "lead", "リードはスキル列が埋まってから")
-	assert_has(Bgm.layers_for(["strike", "brand"]), "arp", "暗殺者はアルペジオ")
-	assert_has(Bgm.layers_for(["strike", "sweep"]), "chords", "狩人は和音")
+	assert_has(Bgm.layers_for(["strike", "brand", "potion", "potion"]), "arp", "暗殺者はアルペジオ")
+	assert_has(Bgm.layers_for(["strike", "sweep", "potion", "potion"]), "chords", "狩人は和音")
+	assert_does_not_have(Bgm.layers_for(["potion", "sweep", "potion", "potion"]), "hat", "武器のスキルがなければハイハットもない")
 
 
 func test_流す前に頼んだパートも流すと使う():
-	bgm.set_skills(["shot", "slam"])
+	bgm.set_skills(["shot", "slam", "shot", "potion"])
 	bgm.play()
 
-	assert_eq(bgm.synth_music.song.next_layers, Bgm.layers_for(["shot", "slam"]))
+	assert_eq(bgm.synth_music.song.next_layers, Bgm.layers_for(["shot", "slam", "shot", "potion"]))
 
 
 func test_音楽のバスに軽い残響を掛ける():
@@ -103,10 +104,11 @@ func test_毎フレーム曲の音を少しずつ合成しておく():
 	assert_gt(SynthSong._notes.size(), 0)
 
 
-func test_スキル列の枠がすべて埋まるとリードが加わる():
+func test_武器の枠のほかがすべてツリーのスキルで埋まるとリードが加わる():
 	assert_eq(Skills.SLOT_COUNT, 4)
 	assert_has(Bgm.layers_for(["shot", "slam", "brand", "sweep"]), "lead")
-	assert_does_not_have(Bgm.layers_for(["shot", "slam", "brand", ""]), "lead")
+	assert_does_not_have(Bgm.layers_for(["shot", "slam", "brand", "potion"]), "lead")
+	assert_does_not_have(Bgm.layers_for(["shot", "slam", "brand", "shot"]), "lead")
 
 
 func test_リードは山場の時刻の小節から鳴らす():
