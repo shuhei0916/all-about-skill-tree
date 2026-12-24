@@ -71,7 +71,7 @@ static func layers_for(skills: Array) -> Array:
 	return SynthSong.LAYERS.filter(func(layer: String): return wanted.has(layer))
 
 
-## スキル列が変わった。次の小節の頭から、鳴らすパートを合わせる
+## スキル列 skills でウェーブを始める。次の小節の頭から、鳴らすパートを合わせる
 func set_skills(skills: Array) -> void:
 	_layers = layers_for(skills)
 	if synth_music.song != null:

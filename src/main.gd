@@ -363,8 +363,6 @@ func _refresh_skills() -> void:
 	for skill in _skills:
 		entries.append({"skill": _resolve_skill(skill), "weapon": skill == Skills.WEAPON, "charge": 1.0, "active": true})
 	_skill_bar.entries = entries
-	# スキルが2つそろうと曲が鳴りはじめ、スキルごとに楽器が加わる
-	_bgm.set_skills(_skills.map(_resolve_skill))
 
 
 ## ツリーの下の店: 棚とリロールのボタン。
@@ -609,6 +607,8 @@ func _start_stage() -> void:
 	if _bgm.has_music():
 		stage.use_music(_bgm.clock, _bgm.grid)
 	_bgm.muffle(false)
+	# スキルが2つそろうと曲が鳴りはじめ、スキルごとに楽器が加わる。変わるのは戦闘中（ショップの画面では今の曲のまま）
+	_bgm.set_skills(stage.skills)
 	# 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）
 	_bgm.set_tempo(Bgm.tempo(stage._stats()["speed"]))
 	_stage_view.start(stage, _level)

@@ -495,12 +495,22 @@ func test_ステータスが変わるとツリーの画面でもすぐに曲の�
 	assert_eq(main._bgm.synth_music.song.next_bpm, Bgm.tempo(main._allocation.stats()["speed"]))
 
 
-func test_スキル列が変わると曲のパートも合わせる():
+func test_ショップの画面でスキル列を変えても曲のパートは変えない():
 	main._bgm.play()
+	main._skills[1] = "slam"
 	main._refresh_skills()
 
-	var skills: Array = main._skills.map(main._resolve_skill)
-	assert_eq(main._bgm.synth_music.song.next_layers, Bgm.layers_for(skills))
+	assert_eq(main._bgm.synth_music.song.next_layers, [], "パートが変わるのは戦闘中")
+
+
+func test_ウェーブを始めるとスキル列に合わせて曲のパートを変える():
+	main._bgm.play()
+	main._skills[1] = "slam"
+	main._start_stage()
+
+	var stage: Stage = main._stage_view.stage
+	assert_eq(main._bgm.synth_music.song.next_layers, Bgm.layers_for(stage.skills))
+	assert_ne(main._bgm.synth_music.song.next_layers, [])
 
 
 func test_ショップの画面では曲をくぐもらせウェーブでは戻す():
