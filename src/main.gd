@@ -363,6 +363,8 @@ func _refresh_skills() -> void:
 	for skill in _skills:
 		entries.append({"skill": _resolve_skill(skill), "weapon": skill == Skills.WEAPON, "charge": 1.0, "active": true})
 	_skill_bar.entries = entries
+	# スキルが2つそろうと曲が鳴りはじめ、スキルごとに楽器が加わる
+	_bgm.set_skills(_skills.map(_resolve_skill))
 
 
 ## ツリーの下の店: 棚とリロールのボタン。

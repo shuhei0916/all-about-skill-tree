@@ -1,6 +1,7 @@
 class_name Bgm
 extends Node
 ## BGM。コードで合成した曲（SynthMusic）を流し、曲の時計と拍の格子をウェーブに渡して、スキルを曲の拍で撃たせる。
+## スキル列にスキルが2つそろうと曲がフェードインし、スキルごとに系統の楽器が加わって豪華になる。
 ## 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）。ショップ（ツリー）の画面では、小さく、水の中のようにくぐもらせる。
 
 signal song_changed
@@ -15,12 +16,19 @@ const MUFFLED_VOLUME_DB := -9.0
 const MUFFLED_CUTOFF_HZ := 600.0
 const OPEN_CUTOFF_HZ := 20000.0
 const MUFFLE_SECONDS := 0.4
+## 曲が鳴りはじめるスキルの数
+const MIN_SKILLS := 2
+## スキルの系統ごとに加わる楽器。武器の初期スキルはハイハット
+const ARCHETYPE_LAYERS := {"warrior": "snare", "ranger": "chords", "assassin": "arp"}
+const WEAPON_LAYER := "hat"
 
 var synth_music := SynthMusic.new()
 ## 流している曲の時計と拍の格子。流す前は null
 var clock: SongClock
 var grid: BeatGrid
 var _muffled := false
+## 鳴らすパート（流す前に頼まれた分も、流したら使う）
+var _layers: Array = []
 var _tween: Tween
 
 
@@ -35,17 +43,64 @@ func has_music() -> bool:
 	return clock != null
 
 
+## 曲の音を毎フレーム少しずつ前もって合成する（1フレームに使うのは WARM_BUDGET_USEC まで）
+const WARM_BUDGET_USEC := 2000
+
+
+func _process(_delta: float) -> void:
+	SynthSong.warm(WARM_BUDGET_USEC)
+
+
 ## 攻撃速度 speed（%）のときの曲のテンポ
 static func tempo(speed: float) -> float:
 	return clampf(Stage.DEFAULT_BPM * speed / 100.0, MIN_BPM, MAX_BPM)
 
 
-## 曲を始めから流す
+## スキル列 skills（空の枠は ""）で鳴らすパート。スキルが MIN_SKILLS 個そろうまでは鳴らさない。
+## そろったら、キックとベースと、たまに入るリードに、スキルごとの楽器を足す
+static func layers_for(skills: Array) -> Array:
+	var owned := skills.filter(func(s: String): return s != "")
+	if owned.size() < MIN_SKILLS:
+		return []
+	var wanted := ["kick", "bass", "lead"]
+	for skill: String in owned:
+		if Skills.WEAPON_SKILLS.has(skill):
+			wanted.append(WEAPON_LAYER)
+		else:
+			wanted.append(ARCHETYPE_LAYERS.get(Skills.DEFS.get(skill, {}).get("archetype", ""), ""))
+	return SynthSong.LAYERS.filter(func(layer: String): return wanted.has(layer))
+
+
+## スキル列が変わった。次の小節の頭から、鳴らすパートを合わせる
+func set_skills(skills: Array) -> void:
+	_layers = layers_for(skills)
+	if synth_music.song != null:
+		synth_music.set_layers(_layers)
+
+
+## 曲を始めから流す（パートは少しずつ入る）
 func play() -> void:
+	_ensure_reverb()
 	synth_music.start(Stage.DEFAULT_BPM)
+	synth_music.set_layers(_layers)
 	if is_inside_tree():
 		synth_music.play()
 	_on_synth_changed()
+
+
+## 音楽のバスに軽い残響を掛ける（無ければ足す）。低い音には掛けず、濁らないようにする
+func _ensure_reverb() -> void:
+	var bus := Settings.music_bus()
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectReverb:
+			return
+	var reverb := AudioEffectReverb.new()
+	reverb.room_size = 0.5
+	reverb.damping = 0.5
+	reverb.hipass = 0.3
+	reverb.dry = 1.0
+	reverb.wet = 0.15
+	AudioServer.add_bus_effect(bus, reverb)
 
 
 ## 曲のテンポを、次の小節の頭から bpm にする。流す前なら何もしない

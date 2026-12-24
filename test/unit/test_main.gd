@@ -495,6 +495,14 @@ func test_ステータスが変わるとツリーの画面でもすぐに曲の�
 	assert_eq(main._bgm.synth_music.song.next_bpm, Bgm.tempo(main._allocation.stats()["speed"]))
 
 
+func test_スキル列が変わると曲のパートも合わせる():
+	main._bgm.play()
+	main._refresh_skills()
+
+	var skills: Array = main._skills.map(main._resolve_skill)
+	assert_eq(main._bgm.synth_music.song.next_layers, Bgm.layers_for(skills))
+
+
 func test_ショップの画面では曲をくぐもらせウェーブでは戻す():
 	main._show_tree_screen()
 	assert_true(main._bgm.is_muffled())

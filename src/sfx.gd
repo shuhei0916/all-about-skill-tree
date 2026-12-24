@@ -204,7 +204,7 @@ static func _add_voice(buffer: PackedFloat32Array, voice: Dictionary, rng: Rando
 		var t := i / float(MIX_RATE)
 		var progress := t / duration
 		# 周波数は指数的に動かすと、耳には一定の速さで音程が変わって聞こえる
-		var freq := f0 * pow(f1 / f0, progress) if f0 > 0.0 and f1 > 0.0 else f0
+		var freq := f0 * pow(f1 / f0, progress) if f0 > 0.0 and f1 > 0.0 and f0 != f1 else f0
 		phase = fmod(phase + freq / MIX_RATE, 1.0)
 		var envelope := amp * minf(t / attack, 1.0) * minf((duration - t) / FADE_OUT, 1.0)
 		if decay > 0.0:

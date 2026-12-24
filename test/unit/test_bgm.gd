@@ -61,3 +61,42 @@ func test_くぐもらせると小さく高い音を削りもどすと元に戻�
 	assert_eq(bgm.synth_music.player.volume_db, 0.0)
 	assert_gt(bgm.low_pass().cutoff_hz, 15000.0)
 	assert_false(bgm.is_muffled())
+
+
+# --- スキルがそろうほど曲が豪華になる ---
+
+func test_スキルが2つそろうまでは曲を鳴らさない():
+	assert_eq(Bgm.layers_for(["shot"]), [])
+	assert_eq(Bgm.layers_for(["shot", "", ""]), [])
+
+
+func test_スキルごとに系統の楽器が加わる():
+	var layers := Bgm.layers_for(["shot", "slam"])
+	for layer in ["kick", "bass", "hat", "snare", "lead"]:
+		assert_has(layers, layer)
+	assert_does_not_have(layers, "arp")
+	assert_has(Bgm.layers_for(["strike", "brand"]), "arp", "暗殺者はアルペジオ")
+	assert_has(Bgm.layers_for(["strike", "sweep"]), "chords", "狩人は和音")
+
+
+func test_流す前に頼んだパートも流すと使う():
+	bgm.set_skills(["shot", "slam"])
+	bgm.play()
+
+	assert_eq(bgm.synth_music.song.next_layers, Bgm.layers_for(["shot", "slam"]))
+
+
+func test_音楽のバスに軽い残響を掛ける():
+	bgm.play()
+	var bus := Settings.music_bus()
+	var found := false
+	for i in AudioServer.get_bus_effect_count(bus):
+		found = found or AudioServer.get_bus_effect(bus, i) is AudioEffectReverb
+	assert_true(found)
+
+
+func test_毎フレーム曲の音を少しずつ合成しておく():
+	SynthSong._notes.clear()
+	bgm._process(0.016)
+
+	assert_gt(SynthSong._notes.size(), 0)

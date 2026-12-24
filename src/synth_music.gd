@@ -37,9 +37,9 @@ func has_music() -> bool:
 	return clock != null
 
 
-## bpm の曲を始めから用意する（鳴らすのは play）
+## bpm の曲を、どのパートも鳴らさない状態で始めから用意する（鳴らすのは play、パートは set_layers）
 func start(bpm: float) -> void:
-	song = SynthSong.new(bpm)
+	song = SynthSong.new(bpm, [])
 	_pending.clear()
 	_rendered = 0
 	_played = 0
@@ -58,6 +58,11 @@ func play() -> void:
 	_live = true
 	_pushed = 0
 	_capacity = (player.get_stream_playback() as AudioStreamGeneratorPlayback).get_frames_available()
+
+
+## 次の小節の頭から、鳴らすパートを layers にする（少しずつ入り、消える）
+func set_layers(layers: Array) -> void:
+	song.next_layers = layers.duplicate()
 
 
 ## 次の小節の頭からテンポを変える

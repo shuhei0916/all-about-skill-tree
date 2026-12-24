@@ -1,52 +1,120 @@
 class_name SynthSong
 extends RefCounted
-## コードで合成する曲（試作: ドラムとベースの4小節を繰り返す）。16分音符を1つずつ書き出す。
-## テンポ（next_bpm）は次の小節の頭から変わる。音程は変わらない。
-## 音が16分音符より長く鳴る分（キックの余韻など）は、次に書き出す分に足す。
+## コードで合成する曲。パート（キック・ベース・ハイハット・スネア・和音・アルペジオ・リード）を重ねて、16分音符を1つずつ書き出す。
+## 4小節のコード進行（Am - F - C - G）を繰り返し、16小節に1回、リードの決めのフレーズ（オリジナル）が入る。
+## 鳴らすパート（next_layers）とテンポ（next_bpm）は次の小節の頭から変わる。パートは RAMP_BARS 小節かけて少しずつ入り、消える。
+## 今どきの EDM に寄せた音色: 和音とリードは音程を少しずつずらした鋸波を重ねる（スーパーソウ）。キックのたびに一瞬小さくする（サイドチェインのうねり）。
+## 同じ音は一度だけ合成して使い回す（毎回合成すると重い）。
 
 const MIX_RATE := Sfx.MIX_RATE
 const STEPS_PER_BAR := 16
-const LOOP_BARS := 4
-## 全体の音量（重なっても割れないように）
-const GAIN := 0.7
-## 小節ごとのベースの音（Am - F - C - G）
+## すべてのパート。鳴らす順に重ねる
+const LAYERS: Array[String] = ["kick", "bass", "hat", "snare", "chords", "arp", "lead"]
+const BASE_LAYERS: Array[String] = ["kick", "bass"]
+## パートが入りきる・消えきるまでの小節の数
+const RAMP_BARS := 2
+## 曲の1周の小節の数と、リードが入る小節
+const CYCLE_BARS := 16
+const LEAD_BARS: Array[int] = [12, 13, 14, 15]
+## 全体の音量。重ねた音はなめらかに頭打ちにする（割れない）
+const GAIN := 0.75
+## キックのたびに小さくする深さ（パートごと）と、元の大きさに戻るまでの拍の割合
+const PUMP := {"chords": 0.75, "arp": 0.45, "lead": 0.4}
+const PUMP_RELEASE := 0.55
+## 小節ごとのベースの音と和音（Am - F - C - G）
 const BASS_ROOTS: Array[float] = [55.0, 43.65, 65.41, 49.0]
+const CHORDS := [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [261.63, 329.63, 392.0], [196.0, 246.94, 293.66]]
+## リードの決めのフレーズ（オリジナル）。小節ごとに {16分音符の位置: [周波数, 長い音か]}
+const A4 := 440.0
+const B4 := 493.88
+const C5 := 523.25
+const D5 := 587.33
+const E5 := 659.26
+const F5 := 698.46
+const G5 := 783.99
+const LEAD_RIFF := [
+	{0: [E5, false], 3: [E5, false], 6: [D5, false], 8: [C5, false], 10: [D5, false], 11: [E5, false], 14: [A4, false]},
+	{0: [C5, false], 3: [C5, false], 6: [D5, false], 8: [E5, false], 10: [F5, false], 11: [E5, false], 14: [C5, false]},
+	{0: [E5, false], 3: [E5, false], 6: [G5, false], 8: [E5, false], 10: [D5, false], 11: [C5, false], 14: [D5, false]},
+	{0: [D5, false], 3: [B4, false], 6: [D5, false], 8: [E5, true]},
+]
+
+## 合成した音（声の書き方 -> サンプル）。プロセスの中で共有する
+static var _notes := {}
+## 曲で使うすべての声（前もって合成する順）と、次に合成するものの番号
+static var _all_voices: Array = []
+static var _warm_index := 0
 
 var bpm: float
-## 次の小節から使うテンポ
+## 次の小節から使うテンポとパート
 var next_bpm: float
+var next_layers: Array
 ## 今のテンポで書き出した16分音符の数（テンポが変わると0から数え直す）
 var _steps := 0
-## 書き出した小節の数（繰り返しの位置を決める）
+## 曲の始めから書き出した16分音符の数（何小節目かを決める）
 var _step_total := 0
-## まだ書き出していない、前の音の余韻
-var _tail := PackedFloat32Array()
+## パートごとの今の音量（0〜1）と目指す音量、まだ書き出していない音の余韻
+var _gains := {}
+var _targets := {}
+var _tails := {}
 
 
-func _init(p_bpm: float) -> void:
+func _init(p_bpm: float, layers: Array = BASE_LAYERS) -> void:
 	bpm = p_bpm
 	next_bpm = p_bpm
+	next_layers = layers.duplicate()
+	for layer in LAYERS:
+		var on := 1.0 if layers.has(layer) else 0.0
+		_gains[layer] = on
+		_targets[layer] = on
+		_tails[layer] = PackedFloat32Array()
 
 
 ## 次の16分音符1つ分の音を書き出す
 func render_step() -> PackedFloat32Array:
 	var step := _step_total % STEPS_PER_BAR
-	if step == 0 and not is_equal_approx(next_bpm, bpm):
-		bpm = next_bpm
-		_steps = 0
+	if step == 0:
+		if not is_equal_approx(next_bpm, bpm):
+			bpm = next_bpm
+			_steps = 0
+		for layer in LAYERS:
+			_targets[layer] = 1.0 if next_layers.has(layer) else 0.0
 	var length := _step_frame(_steps + 1) - _step_frame(_steps)
-	var buffer := _tail
-	if buffer.size() < length:
-		buffer.resize(length)
-	var bar := (_step_total / STEPS_PER_BAR) % LOOP_BARS
-	for voice in _voices(bar, step):
-		_add(buffer, voice, hash([bar, step, voice["wave"], voice["amp"]]))
+	var bar := (_step_total / STEPS_PER_BAR) % CYCLE_BARS
+	var beat_frames := MIX_RATE * 60.0 / bpm
+	var beat_start := (step % 4) * beat_frames / 4.0
+	var out := PackedFloat32Array()
+	out.resize(length)
+	for layer in LAYERS:
+		var g0: float = _gains[layer]
+		var g1 := move_toward(g0, _targets[layer], 1.0 / (STEPS_PER_BAR * RAMP_BARS))
+		_gains[layer] = g1
+		if g0 == 0.0 and g1 == 0.0:
+			_tails[layer] = PackedFloat32Array()
+			continue
+		var buffer: PackedFloat32Array = _tails[layer]
+		if buffer.size() < length:
+			buffer.resize(length)
+		for voice in _voices(layer, bar, step):
+			var note := _note(voice)
+			if buffer.size() < note.size():
+				buffer.resize(note.size())
+			for i in note.size():
+				buffer[i] += note[i]
+		var pump: float = PUMP.get(layer, 0.0)
+		for i in length:
+			# 入る・消えるときは、耳に自然に聞こえるよう音量の2乗で変える
+			var g := lerpf(g0, g1, float(i) / length)
+			g *= g
+			if pump > 0.0:
+				var x := clampf((beat_start + i) / beat_frames / PUMP_RELEASE, 0.0, 1.0)
+				g *= 1.0 - pump * (1.0 - x * x * (3.0 - 2.0 * x))
+			out[i] += buffer[i] * g
+		_tails[layer] = buffer.slice(length)
+	for i in length:
+		out[i] = tanh(out[i] * GAIN)
 	_steps += 1
 	_step_total += 1
-	_tail = buffer.slice(length)
-	var out := buffer.slice(0, length)
-	for i in out.size():
-		out[i] = clampf(out[i] * GAIN, -1.0, 1.0)
 	return out
 
 
@@ -55,33 +123,93 @@ func _step_frame(n: int) -> int:
 	return roundi(n * MIX_RATE * 60.0 / bpm / 4.0)
 
 
-func _step_seconds() -> float:
-	return 60.0 / bpm / 4.0
+## layer のパートが、bar 小節目の step 番目の16分音符で鳴らす音（Sfx の声の書き方。長さはテンポによらない）
+static func _voices(layer: String, bar: int, step: int) -> Array:
+	var chord: Array = CHORDS[bar % 4]
+	match layer:
+		"kick":
+			if step % 4 == 0:
+				return [{"dur": 0.3, "f": [160.0, 45.0], "wave": "sine", "amp": 0.85, "decay": 0.12}]
+		"bass":
+			# 8分音符。裏拍はオクターブ上
+			if step % 2 == 0:
+				var root: float = BASS_ROOTS[bar % 4] * (2.0 if step % 4 == 2 else 1.0)
+				return [{"dur": 0.22, "f": [root, root], "wave": "saw", "amp": 0.3, "attack": 0.005, "decay": 0.2, "lp": 500.0}]
+		"hat":
+			# 16分音符。裏拍を強く
+			return [{"dur": 0.05, "f": [0.0, 0.0], "wave": "noise", "amp": 0.11 if step % 4 == 2 else 0.035, "decay": 0.015}]
+		"snare":
+			if step == 4 or step == 12:
+				return [
+					{"dur": 0.2, "f": [0.0, 0.0], "wave": "noise", "amp": 0.35, "decay": 0.07, "lp": 4000.0},
+					{"dur": 0.12, "f": [220.0, 160.0], "wave": "tri", "amp": 0.3, "decay": 0.05},
+				]
+		"chords":
+			# 拍ごとに和音を鳴らし直す（キックのたびのうねりと合わせて、EDM のパッドの揺れになる）
+			if step % 4 == 0:
+				var voices := []
+				for f in chord:
+					voices.append_array(_supersaw(f, 0.6, 0.045, 3, 12.0, 2000.0, 0.03, 2.0))
+				return voices
+		"arp":
+			# 和音の音を1オクターブ上で、16分音符で上下する
+			var f: float = chord[[0, 1, 2, 1][step % 4]] * 2.0
+			return [{"dur": 0.15, "f": [f, f], "wave": "square", "amp": 0.06, "decay": 0.06, "lp": 2400.0}]
+		"lead":
+			if bar in LEAD_BARS:
+				var riff: Dictionary = LEAD_RIFF[LEAD_BARS.find(bar) % LEAD_RIFF.size()]
+				if riff.has(step):
+					var f: float = riff[step][0]
+					var long: bool = riff[step][1]
+					var voices := _supersaw(f, 0.9 if long else 0.32, 0.05, 5, 18.0, 3500.0, 0.004, 0.45 if long else 0.14)
+					voices.append({"dur": 0.9 if long else 0.32, "f": [f / 2.0, f / 2.0], "wave": "sine", "amp": 0.12, "decay": 0.45 if long else 0.14})
+					return voices
+	return []
 
 
-## bar 小節目の step 番目の16分音符で鳴らす音（Sfx の声の書き方）
-func _voices(bar: int, step: int) -> Array:
+## 曲で使う音を、budget_usec マイクロ秒を使い切るまで前もって合成する。すべて合成し終えていれば true。
+## 初めて鳴らす瞬間にまとめて合成すると止まるので、曲が鳴る前から毎フレーム少しずつ進める
+static func warm(budget_usec: int) -> bool:
+	if _all_voices.is_empty():
+		var keys := {}
+		for layer in LAYERS:
+			for bar in CYCLE_BARS:
+				for step in STEPS_PER_BAR:
+					for voice in _voices(layer, bar, step):
+						keys[str(voice)] = voice
+		_all_voices = keys.values()
+	if _notes.is_empty():
+		_warm_index = 0
+	var started := Time.get_ticks_usec()
+	while _warm_index < _all_voices.size():
+		if Time.get_ticks_usec() - started >= budget_usec:
+			return false
+		_note(_all_voices[_warm_index])
+		_warm_index += 1
+	return true
+
+
+## 音程を少しずつずらした鋸波を count 本重ねた音（スーパーソウ）。spread はいちばん外のずれ（セント）
+static func _supersaw(f: float, dur: float, amp: float, count: int, spread: float, lp: float, attack: float, decay: float) -> Array:
 	var voices := []
-	if step % 4 == 0:
-		# キック（4つ打ち）
-		voices.append({"t": 0.0, "dur": 0.3, "f": [160.0, 45.0], "wave": "sine", "amp": 0.8, "decay": 0.12})
-	if step == 4 or step == 12:
-		# スネア
-		voices.append({"t": 0.0, "dur": 0.2, "f": [0.0, 0.0], "wave": "noise", "amp": 0.35, "decay": 0.07, "lp": 4000.0})
-		voices.append({"t": 0.0, "dur": 0.12, "f": [220.0, 160.0], "wave": "tri", "amp": 0.3, "decay": 0.05})
-	if step % 2 == 0:
-		# ハイハット（裏拍を強く）と、8分音符のベース（裏拍はオクターブ上）
-		var offbeat := step % 4 == 2
-		voices.append({"t": 0.0, "dur": 0.05, "f": [0.0, 0.0], "wave": "noise", "amp": 0.12 if offbeat else 0.05, "decay": 0.015})
-		var root: float = BASS_ROOTS[bar] * (2.0 if offbeat else 1.0)
-		voices.append({"t": 0.0, "dur": _step_seconds() * 1.8, "f": [root, root], "wave": "saw", "amp": 0.3, "attack": 0.005, "decay": 0.2, "lp": 500.0})
+	for i in count:
+		var cents := lerpf(-spread, spread, float(i) / (count - 1)) if count > 1 else 0.0
+		var detuned := f * pow(2.0, cents / 1200.0)
+		voices.append({"dur": dur, "f": [detuned, detuned], "wave": "saw", "amp": amp, "attack": attack, "decay": decay, "lp": lp})
 	return voices
 
 
-static func _add(buffer: PackedFloat32Array, voice: Dictionary, seed: int) -> void:
-	var needed := ceili(voice["dur"] * MIX_RATE)
-	if buffer.size() < needed:
-		buffer.resize(needed)
+## voice の音のサンプル（初めてなら合成して取っておく）
+static func _note(voice: Dictionary) -> PackedFloat32Array:
+	var key := str(voice)
+	if _notes.has(key):
+		return _notes[key]
+	var voice_at_zero := voice.duplicate()
+	voice_at_zero["t"] = 0.0
+	var buffer := PackedFloat32Array()
+	buffer.resize(ceili(voice["dur"] * MIX_RATE))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	Sfx._add_voice(buffer, voice, rng)
+	rng.seed = hash(key)
+	Sfx._add_voice(buffer, voice_at_zero, rng)
+	_notes[key] = buffer
+	return buffer

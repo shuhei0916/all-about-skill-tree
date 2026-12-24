@@ -1,5 +1,6 @@
 extends GutTest
-## コードで合成する曲（試作: ドラムとベースの4小節を繰り返す）。16分音符を1つずつ書き出す。
+## コードで合成する曲。パート（キック・ベース・ハイハット・スネア・和音・アルペジオ・リード）を重ねて、16分音符を1つずつ書き出す。
+## 鳴らすパートは小節の頭から変わり、入るときも消えるときも RAMP_BARS 小節かけて少しずつ。
 
 
 func _render_bars(song: SynthSong, bars: int) -> PackedFloat32Array:
@@ -7,6 +8,27 @@ func _render_bars(song: SynthSong, bars: int) -> PackedFloat32Array:
 	for i in bars * SynthSong.STEPS_PER_BAR:
 		out.append_array(song.render_step())
 	return out
+
+
+func _bar(samples: PackedFloat32Array, index: int, bpm := 120.0) -> PackedFloat32Array:
+	var length := roundi(SynthSong.MIX_RATE * 240.0 / bpm)
+	return samples.slice(length * index, length * (index + 1))
+
+
+func _rms(samples: PackedFloat32Array, from := 0, count := -1) -> float:
+	if count < 0:
+		count = samples.size() - from
+	var sum := 0.0
+	for i in count:
+		sum += samples[from + i] * samples[from + i]
+	return sqrt(sum / maxi(count, 1))
+
+
+func _peak(samples: PackedFloat32Array) -> float:
+	var peak := 0.0
+	for s in samples:
+		peak = maxf(peak, absf(s))
+	return peak
 
 
 func test_1小節の長さはテンポで決まる():
@@ -36,26 +58,82 @@ func test_テンポの変更は次の小節の頭から効く():
 
 func test_音は割れず拍の頭は鳴っている():
 	var samples := _render_bars(SynthSong.new(120.0), 4)
-	var peak := 0.0
-	for s in samples:
-		peak = maxf(peak, absf(s))
-	assert_lte(peak, 1.0, "割れない")
-	assert_gt(peak, 0.3, "聞こえる大きさ")
+	assert_lte(_peak(samples), 1.0, "割れない")
+	assert_gt(_peak(samples), 0.3, "聞こえる大きさ")
 	# 拍の頭（キック）の直後は、その前の16分音符の終わりより大きい
 	var beat := SynthSong.MIX_RATE / 2
 	assert_gt(_rms(samples, beat, 600), _rms(samples, beat - 700, 600))
 
 
+func test_すべてのパートを重ねても割れない():
+	var samples := _render_bars(SynthSong.new(120.0, SynthSong.LAYERS), SynthSong.CYCLE_BARS)
+
+	assert_lte(_peak(samples), 1.0)
+
+
 func test_4小節で繰り返す():
 	var samples := _render_bars(SynthSong.new(120.0), 9)
-	var bar := SynthSong.MIX_RATE * 2
 
-	assert_eq(samples.slice(bar * 4, bar * 5), samples.slice(bar * 8, bar * 9))
-	assert_ne(samples.slice(bar * 4, bar * 5), samples.slice(bar * 5, bar * 6), "小節ごとにベースの音が違う")
+	assert_eq(_bar(samples, 4), _bar(samples, 8))
+	assert_ne(_bar(samples, 4), _bar(samples, 5), "小節ごとにベースの音が違う")
 
 
-func _rms(samples: PackedFloat32Array, from: int, count: int) -> float:
-	var sum := 0.0
-	for i in count:
-		sum += samples[from + i] * samples[from + i]
-	return sqrt(sum / count)
+func test_パートがなければ無音():
+	assert_eq(_peak(_render_bars(SynthSong.new(120.0, []), 2)), 0.0)
+
+
+func test_パートは次の小節の頭から少しずつ入る():
+	var song := SynthSong.new(120.0, [])
+	song.render_step()
+	song.next_layers = ["kick"]
+	var first := PackedFloat32Array()
+	for i in SynthSong.STEPS_PER_BAR - 1:
+		first.append_array(song.render_step())
+	assert_eq(_peak(first), 0.0, "まだ1小節目")
+
+	var entering := _render_bars(song, SynthSong.RAMP_BARS)
+	var beat := SynthSong.MIX_RATE / 2
+	assert_lt(_rms(entering, 0, 2000), _rms(entering, beat * 3, 2000) * 0.5, "入り始めは小さい")
+	var steady := _render_bars(song, 1)
+	assert_almost_eq(_rms(steady, 0, 2000), _rms(steady, beat, 2000), 0.0001, "入りきったら一定")
+
+
+func test_パートを外すと少しずつ消える():
+	var song := SynthSong.new(120.0, ["kick"])
+	_render_bars(song, 1)
+	song.next_layers = []
+
+	var leaving := _render_bars(song, SynthSong.RAMP_BARS)
+	assert_gt(_peak(leaving), 0.0, "すぐには消えない")
+	assert_eq(_peak(_render_bars(song, 1)), 0.0, "消えきった")
+
+
+func test_リードはたまに入る():
+	var song := SynthSong.new(120.0, ["lead"])
+	var samples := _render_bars(song, SynthSong.CYCLE_BARS)
+
+	for bar in SynthSong.CYCLE_BARS:
+		if bar in SynthSong.LEAD_BARS:
+			assert_gt(_peak(_bar(samples, bar)), 0.05, "%d 小節目は鳴る" % bar)
+		elif bar < SynthSong.LEAD_BARS[0]:
+			assert_eq(_peak(_bar(samples, bar)), 0.0, "%d 小節目は鳴らない" % bar)
+
+
+func test_和音はキックの直後に小さくなりうねる():
+	var song := SynthSong.new(120.0, ["chords"])
+	var samples := _render_bars(song, 1)
+	var beat := SynthSong.MIX_RATE / 2
+
+	# 2拍目の頭（キックの直後）と、2拍目の後ろ半分
+	assert_lt(_rms(samples, beat + 100, 400), _rms(samples, beat + beat * 3 / 4, 400) * 0.6)
+
+
+func test_前もって少しずつ合成しておけば鳴らすときに合成しない():
+	SynthSong._notes.clear()
+	assert_false(SynthSong.warm(0), "時間がなければ終わらない")
+	while not SynthSong.warm(5000):
+		pass
+	var prepared := SynthSong._notes.size()
+
+	_render_bars(SynthSong.new(150.0, SynthSong.LAYERS), SynthSong.CYCLE_BARS)
+	assert_eq(SynthSong._notes.size(), prepared)
