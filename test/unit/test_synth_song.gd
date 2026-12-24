@@ -66,7 +66,9 @@ func test_音は割れず拍の頭は鳴っている():
 
 
 func test_すべてのパートを重ねても割れない():
-	var samples := _render_bars(SynthSong.new(120.0, SynthSong.LAYERS), SynthSong.CYCLE_BARS)
+	var song := SynthSong.new(120.0, SynthSong.LAYERS)
+	song.lead_start_bar = 2
+	var samples := _render_bars(song, 8)
 
 	assert_lte(_peak(samples), 1.0)
 
@@ -108,15 +110,20 @@ func test_パートを外すと少しずつ消える():
 	assert_eq(_peak(_render_bars(song, 1)), 0.0, "消えきった")
 
 
-func test_リードはたまに入る():
+func test_リードは決めた小節から4小節だけ入る():
 	var song := SynthSong.new(120.0, ["lead"])
-	var samples := _render_bars(song, SynthSong.CYCLE_BARS)
+	song.lead_start_bar = 2
+	var samples := _render_bars(song, 8)
 
-	for bar in SynthSong.CYCLE_BARS:
-		if bar in SynthSong.LEAD_BARS:
+	for bar in 8:
+		if bar >= 2 and bar < 2 + SynthSong.LEAD_RIFF.size():
 			assert_gt(_peak(_bar(samples, bar)), 0.05, "%d 小節目は鳴る" % bar)
-		elif bar < SynthSong.LEAD_BARS[0]:
+		else:
 			assert_eq(_peak(_bar(samples, bar)), 0.0, "%d 小節目は鳴らない" % bar)
+
+
+func test_リードの小節を決めなければ鳴らない():
+	assert_eq(_peak(_render_bars(SynthSong.new(120.0, ["lead"]), 8)), 0.0)
 
 
 func test_和音はキックの直後に小さくなりうねる():
@@ -135,5 +142,7 @@ func test_前もって少しずつ合成しておけば鳴らすときに合成�
 		pass
 	var prepared := SynthSong._notes.size()
 
-	_render_bars(SynthSong.new(150.0, SynthSong.LAYERS), SynthSong.CYCLE_BARS)
+	var song := SynthSong.new(150.0, SynthSong.LAYERS)
+	song.lead_start_bar = 1
+	_render_bars(song, 6)
 	assert_eq(SynthSong._notes.size(), prepared)

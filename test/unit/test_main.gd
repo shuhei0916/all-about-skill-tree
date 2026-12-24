@@ -495,6 +495,15 @@ func test_ステータスが変わるとツリーの画面でもすぐに曲の�
 	assert_eq(main._bgm.synth_music.song.next_bpm, Bgm.tempo(main._allocation.stats()["speed"]))
 
 
+func test_ウェーブの終わりの4小節でリードを鳴らす():
+	main._bgm.play()
+	main._start_stage()
+
+	var stage: Stage = main._stage_view.stage
+	var end_bar: int = main._bgm.synth_music.bar_at(stage.clock.time() + stage.duration - stage.time)
+	assert_eq(main._bgm.synth_music.song.lead_start_bar, end_bar - SynthSong.LEAD_RIFF.size())
+
+
 func test_ショップの画面でスキル列を変えても曲のパートは変えない():
 	main._bgm.play()
 	main._skills[1] = "slam"

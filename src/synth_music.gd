@@ -19,6 +19,8 @@ var _rendered := 0
 var _played := 0
 ## これから鳴るテンポの変わり目 [{frame, bpm}]
 var _changes: Array[Dictionary] = []
+## 今の時計が数えはじめた小節（曲の始めから数える）
+var _segment_bar := 0
 ## 再生しているか（テストでは鳴らさずに数だけ進める）
 var _live := false
 var _pushed := 0
@@ -44,6 +46,7 @@ func start(bpm: float) -> void:
 	_rendered = 0
 	_played = 0
 	_changes.clear()
+	_segment_bar = 0
 	grid = BeatGrid.new(bpm)
 	clock = SynthClock.new(self, 0)
 
@@ -75,9 +78,10 @@ func take_frames(frames: int) -> PackedFloat32Array:
 	while _pending.size() < frames:
 		var before := song.bpm
 		var at := _rendered
+		var at_bar := song._step_total / SynthSong.STEPS_PER_BAR
 		var step := song.render_step()
 		if not is_equal_approx(song.bpm, before):
-			_changes.append({"frame": at, "bpm": song.bpm})
+			_changes.append({"frame": at, "bpm": song.bpm, "bar": at_bar})
 		_pending.append_array(step)
 		_rendered += step.size()
 	var out := _pending.slice(0, frames)
@@ -92,7 +96,13 @@ func set_played(frames: int) -> void:
 		var change: Dictionary = _changes.pop_front()
 		grid = BeatGrid.new(change["bpm"])
 		clock = SynthClock.new(self, change["frame"])
+		_segment_bar = change["bar"]
 		song_changed.emit()
+
+
+## 今の時計の時刻 time が、曲の始めから何小節目の頭に近いか
+func bar_at(time: float) -> int:
+	return _segment_bar + roundi(time * grid.bpm / 240.0)
 
 
 func played_frames() -> int:

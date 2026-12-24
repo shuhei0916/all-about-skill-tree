@@ -609,6 +609,7 @@ func _start_stage() -> void:
 	_bgm.muffle(false)
 	# スキルが2つそろうと曲が鳴りはじめ、スキルごとに楽器が加わる。変わるのは戦闘中（ショップの画面では今の曲のまま）
 	_bgm.set_skills(stage.skills)
+	_set_climax(stage)
 	# 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）
 	_bgm.set_tempo(Bgm.tempo(stage._stats()["speed"]))
 	_stage_view.start(stage, _level)
@@ -618,6 +619,15 @@ func _start_stage() -> void:
 func _on_song_changed() -> void:
 	if _stage_view.stage != null:
 		_stage_view.stage.use_music(_bgm.clock, _bgm.grid)
+		_set_climax(_stage_view.stage)
+
+
+## ウェーブの終わりの4小節で、リードの決めのフレーズを鳴らす（ウェーブは小節の頭で終わるので、フレーズの終わりとクリアが重なる）
+func _set_climax(stage: Stage) -> void:
+	if not _bgm.has_music() or stage.clock != _bgm.clock:
+		return
+	var end := stage.clock.time() + stage.duration - stage.time
+	_bgm.set_climax(end - SynthSong.LEAD_RIFF.size() * 240.0 / stage.beat_grid.bpm)
 
 
 func _on_stage_finished(stage: Stage) -> void:

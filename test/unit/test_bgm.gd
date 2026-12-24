@@ -72,9 +72,10 @@ func test_スキルが2つそろうまでは曲を鳴らさない():
 
 func test_スキルごとに系統の楽器が加わる():
 	var layers := Bgm.layers_for(["shot", "slam"])
-	for layer in ["kick", "bass", "hat", "snare", "lead"]:
+	for layer in ["kick", "bass", "hat", "snare"]:
 		assert_has(layers, layer)
 	assert_does_not_have(layers, "arp")
+	assert_does_not_have(layers, "lead", "リードはスキル列が埋まってから")
 	assert_has(Bgm.layers_for(["strike", "brand"]), "arp", "暗殺者はアルペジオ")
 	assert_has(Bgm.layers_for(["strike", "sweep"]), "chords", "狩人は和音")
 
@@ -100,3 +101,17 @@ func test_毎フレーム曲の音を少しずつ合成しておく():
 	bgm._process(0.016)
 
 	assert_gt(SynthSong._notes.size(), 0)
+
+
+func test_スキル列の枠がすべて埋まるとリードが加わる():
+	assert_eq(Skills.SLOT_COUNT, 4)
+	assert_has(Bgm.layers_for(["shot", "slam", "brand", "sweep"]), "lead")
+	assert_does_not_have(Bgm.layers_for(["shot", "slam", "brand", ""]), "lead")
+
+
+func test_リードは山場の時刻の小節から鳴らす():
+	bgm.play()
+	# BPM 120 の1小節は2秒。曲の時刻 10 秒は5小節目の頭
+	bgm.set_climax(10.0)
+
+	assert_eq(bgm.synth_music.song.lead_start_bar, 5)

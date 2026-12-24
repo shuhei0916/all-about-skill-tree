@@ -57,12 +57,14 @@ static func tempo(speed: float) -> float:
 
 
 ## スキル列 skills（空の枠は ""）で鳴らすパート。スキルが MIN_SKILLS 個そろうまでは鳴らさない。
-## そろったら、キックとベースと、たまに入るリードに、スキルごとの楽器を足す
+## そろったら、キックとベースに、スキルごとの楽器を足す。スキル列の枠がすべて埋まったら、ウェーブの山場で鳴るリードも足す
 static func layers_for(skills: Array) -> Array:
 	var owned := skills.filter(func(s: String): return s != "")
 	if owned.size() < MIN_SKILLS:
 		return []
-	var wanted := ["kick", "bass", "lead"]
+	var wanted := ["kick", "bass"]
+	if owned.size() >= Skills.SLOT_COUNT:
+		wanted.append("lead")
 	for skill: String in owned:
 		if Skills.WEAPON_SKILLS.has(skill):
 			wanted.append(WEAPON_LAYER)
@@ -76,6 +78,12 @@ func set_skills(skills: Array) -> void:
 	_layers = layers_for(skills)
 	if synth_music.song != null:
 		synth_music.set_layers(_layers)
+
+
+## 今の時計の時刻 time の小節から、リードの決めのフレーズを鳴らす（リードのパートが入っていれば）
+func set_climax(time: float) -> void:
+	if synth_music.song != null:
+		synth_music.song.lead_start_bar = synth_music.bar_at(time)
 
 
 ## 曲を始めから流す（パートは少しずつ入る）

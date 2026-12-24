@@ -14,12 +14,15 @@ func run(scene: Node) -> void:
 	print("[scenario] テンポが替わった: BPM %.0f / 新しい時計 %.3f 秒" % [bgm.grid.bpm, bgm.clock.time()])
 	SynthSong._notes.clear()
 	var song := SynthSong.new(120.0, SynthSong.LAYERS)
+	song.lead_start_bar = 12
 	var started := Time.get_ticks_usec()
-	for i in SynthSong.STEPS_PER_BAR * SynthSong.CYCLE_BARS:
+	for i in SynthSong.STEPS_PER_BAR * 16:
 		song.render_step()
 	print("[scenario] すべてのパートの16小節（32秒分）を初めて書き出す: %.0f ミリ秒" % ((Time.get_ticks_usec() - started) / 1000.0))
 	started = Time.get_ticks_usec()
-	for i in SynthSong.STEPS_PER_BAR * SynthSong.CYCLE_BARS:
+	song = SynthSong.new(120.0, SynthSong.LAYERS)
+	song.lead_start_bar = 12
+	for i in SynthSong.STEPS_PER_BAR * 16:
 		song.render_step()
 	print("[scenario] 同じ16小節を音を使い回して書き出す: %.0f ミリ秒" % ((Time.get_ticks_usec() - started) / 1000.0))
 	var out := OS.get_environment("OUT")
@@ -27,9 +30,11 @@ func run(scene: Node) -> void:
 		_save_demo("%s/synth_demo.wav" % out)
 
 
-## スキルが増えるにつれてパートが加わる20小節（BPM 128）。0小節目: 射撃と叩きつけ / 4小節目: 烙印 / 8小節目: 薙ぎ払い
+## スキルが増えるにつれてパートが加わる20小節（BPM 128）。0小節目: 射撃と叩きつけ / 4小節目: 烙印 / 8小節目: 薙ぎ払い（スキル列が埋まりリードが加わる）。
+## 16〜19小節目をウェーブの山場とし、リードの決めのフレーズを鳴らす
 func _save_demo(path: String) -> void:
 	var song := SynthSong.new(128.0, [])
+	song.lead_start_bar = 16
 	var plan := {0: ["shot", "slam"], 4: ["shot", "slam", "brand"], 8: ["shot", "slam", "brand", "sweep"]}
 	var samples := PackedFloat32Array()
 	for bar in 20:
