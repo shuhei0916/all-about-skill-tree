@@ -523,7 +523,7 @@ func test_ウェーブの終わりの4小節でリードを鳴らす():
 
 	var stage: Stage = main._stage_view.stage
 	var end_bar: int = main._bgm.synth_music.bar_at(stage.clock.time() + stage.duration - stage.time)
-	assert_eq(main._bgm.synth_music.song.lead_start_bar, end_bar - SynthSong.LEAD_RIFF.size())
+	assert_eq(main._bgm.synth_music.song.lead_start_bar, end_bar - SynthSong.LEAD_BARS)
 
 
 func test_ショップの画面でスキル列を変えても曲のパートは変えない():

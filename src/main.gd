@@ -634,12 +634,12 @@ func _on_song_changed() -> void:
 		_set_climax(_stage_view.stage)
 
 
-## ウェーブの終わりの4小節で、リードの決めのフレーズを鳴らす（ウェーブは小節の頭で終わるので、フレーズの終わりとクリアが重なる）
+## ウェーブの終わりの8小節で、リードの決めのフレーズを2回鳴らす（ウェーブは小節の頭で終わるので、フレーズの終わりとクリアが重なる）
 func _set_climax(stage: Stage) -> void:
 	if not _bgm.has_music() or stage.clock != _bgm.clock:
 		return
 	var end := stage.clock.time() + stage.duration - stage.time
-	_bgm.set_climax(end - SynthSong.LEAD_RIFF.size() * 240.0 / stage.beat_grid.bpm)
+	_bgm.set_climax(end - SynthSong.LEAD_BARS * 240.0 / stage.beat_grid.bpm)
 
 
 func _on_stage_finished(stage: Stage) -> void:

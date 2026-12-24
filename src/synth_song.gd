@@ -1,7 +1,7 @@
 class_name SynthSong
 extends RefCounted
 ## コードで合成する曲。パート（キック・ベース・ハイハット・スネア・和音・アルペジオ・リード）を重ねて、16分音符を1つずつ書き出す。
-## 4小節のコード進行（Am - F - C - G）を繰り返す。リードの決めのフレーズ（オリジナル）は、lead_start_bar 小節目から4小節だけ入る（ウェーブの山場）。
+## 4小節のコード進行（Am - F - C - G）を繰り返す。リードの決めのフレーズ（オリジナル・4小節）は、lead_start_bar 小節目から2回くり返して8小節だけ入る（ウェーブの山場）。
 ## 鳴らすパート（next_layers）とテンポ（next_bpm）は次の小節の頭から変わる。パートは RAMP_BARS 小節かけて少しずつ入り、消える。
 ## 今どきの EDM に寄せた音色: 和音とリードは音程を少しずつずらした鋸波を重ねる（スーパーソウ）。キックのたびに一瞬小さくする（サイドチェインのうねり）。
 ## 同じ音は一度だけ合成して使い回す（毎回合成すると重い）。
@@ -29,6 +29,9 @@ const D5 := 587.33
 const E5 := 659.26
 const F5 := 698.46
 const G5 := 783.99
+## リードが鳴る小節の数（フレーズを2回くり返す）
+const LEAD_REPEAT := 2
+const LEAD_BARS := 8
 const LEAD_RIFF := [
 	{0: [E5, false], 3: [E5, false], 6: [D5, false], 8: [C5, false], 10: [D5, false], 11: [E5, false], 14: [A4, false]},
 	{0: [C5, false], 3: [C5, false], 6: [D5, false], 8: [E5, false], 10: [F5, false], 11: [E5, false], 14: [C5, false]},
@@ -80,7 +83,7 @@ func render_step() -> PackedFloat32Array:
 			_targets[layer] = 1.0 if next_layers.has(layer) else 0.0
 	var length := _step_frame(_steps + 1) - _step_frame(_steps)
 	var bar := _step_total / STEPS_PER_BAR
-	var lead_bar := bar - lead_start_bar if lead_start_bar >= 0 and bar >= lead_start_bar and bar < lead_start_bar + LEAD_RIFF.size() else -1
+	var lead_bar := (bar - lead_start_bar) % LEAD_RIFF.size() if lead_start_bar >= 0 and bar >= lead_start_bar and bar < lead_start_bar + LEAD_BARS else -1
 	var beat_frames := MIX_RATE * 60.0 / bpm
 	var beat_start := (step % 4) * beat_frames / 4.0
 	var out := PackedFloat32Array()

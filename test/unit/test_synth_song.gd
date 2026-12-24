@@ -110,13 +110,15 @@ func test_パートを外すと少しずつ消える():
 	assert_eq(_peak(_render_bars(song, 1)), 0.0, "消えきった")
 
 
-func test_リードは決めた小節から4小節だけ入る():
+func test_リードは決めた小節からフレーズを2回くり返して8小節だけ入る():
+	assert_eq(SynthSong.LEAD_BARS, 8)
 	var song := SynthSong.new(120.0, ["lead"])
 	song.lead_start_bar = 2
-	var samples := _render_bars(song, 8)
+	var samples := _render_bars(song, 12)
 
-	for bar in 8:
-		if bar >= 2 and bar < 2 + SynthSong.LEAD_RIFF.size():
+	assert_eq(_bar(samples, 2), _bar(samples, 6), "2回目も同じフレーズ")
+	for bar in 12:
+		if bar >= 2 and bar < 2 + SynthSong.LEAD_BARS:
 			assert_gt(_peak(_bar(samples, bar)), 0.05, "%d 小節目は鳴る" % bar)
 		else:
 			assert_eq(_peak(_bar(samples, bar)), 0.0, "%d 小節目は鳴らない" % bar)
