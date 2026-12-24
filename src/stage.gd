@@ -87,6 +87,14 @@ const DURATION_GROWTH := 5.0
 const DURATION_MAX := 60.0
 ## 落ちたアイテムを拾える、プレイヤーの縁からの距離
 const PICKUP_RADIUS := 24.0
+## ドロップが現れるまで待つ拍の線（レアなほど大きな区切り。レジェンダリーは小節の頭）
+const REVEAL_BEATS := {"common": 0.5, "uncommon": 0.5, "rare": 1.0, "epic": 2.0, "legendary": 4.0}
+## 知らせる（音を鳴らす）レアリティ
+const ANNOUNCED_RARITIES: Array[String] = ["rare", "epic", "legendary"]
+## この秒数のうちに続けてクレジットを拾うと、音が音階で上がる
+const COIN_CHAIN_TIME := 0.6
+## ウェーブは小節の頭で終える。1小節の拍の数
+const BEATS_PER_BAR := 4.0
 ## 敵を倒したときに、1クレジットを落とす確率
 const CREDIT_RATE := 0.2
 
@@ -120,6 +128,9 @@ var drops: Array[StageDrop] = []
 var loot: Array[Item] = []
 ## 地面に落ちているクレジットの位置。1つにつき1クレジット
 var coins: Array[Vector2] = []
+## 続けて拾ったクレジットの数と、最後に拾った時刻
+var _coin_chain := 0
+var _last_coin_time := -INF
 ## 拾ったクレジット
 var credits := 0
 ## クリアしたときに画面から消した敵（消える演出用）。倒したことにはしない
@@ -198,6 +209,7 @@ func _init(player_effects: Array, seed: int, p_number := 1, p_level: PlayerLevel
 		weapon_reach.append(0.0)
 	_level = p_level if p_level != null else PlayerLevel.new()
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
+	_align_duration()
 	_effects = player_effects
 	_on_hits = player_effects.filter(func(e: Dictionary): return e["type"] == "on_hit")
 	_triggers = player_effects.filter(func(e: Dictionary): return e["type"] == "trigger")
@@ -275,6 +287,7 @@ func step(delta: float, move: Vector2) -> void:
 	if is_nan(_last_beat_time):
 		_last_beat_time = clock.time()
 	clock.advance(delta)
+	_reveal_drops()
 	_moving = not move.is_zero_approx()
 	player_position += move.limit_length(1.0) * _stats()["move_speed"] * delta
 	player_position = player_position.clamp(Vector2.ONE * PLAYER_RADIUS, ARENA_SIZE - Vector2.ONE * PLAYER_RADIUS)
@@ -432,6 +445,14 @@ func use_music(music_clock: SongClock, grid: BeatGrid) -> void:
 	clock = music_clock
 	beat_grid = grid
 	_last_beat_time = NAN
+	_align_duration()
+
+
+## ウェーブの終わりを、曲の小節の頭まで伸ばす（クリアの音が小節の頭に乗る）
+func _align_duration() -> void:
+	var now := clock.time()
+	var end := beat_grid.next_time(now + duration - time, BEATS_PER_BAR)
+	duration = time + end - now
 
 
 ## time までに引かれた、スキルを撃つ拍の線の番号
@@ -727,11 +748,33 @@ func _defeat(enemy: StageEnemy) -> void:
 	if _loot_rng.randf() * 100.0 < _stats()["drop_rate"]:
 		# ウェーブ中に溜めた EXP で上がった分も含めた、画面に出ているレベルで決める
 		var level: int = _level.preview(exp)["level"]
-		drops.append(StageDrop.new(enemy.position, ItemGenerator.generate(_loot_rng, level)))
+		drop_item(enemy.position, ItemGenerator.generate(_loot_rng, level))
 	if _credit_rng.randf() < CREDIT_RATE:
 		# アイテムと重ならないよう、少しずらして落とす
 		coins.append(enemy.position + Vector2(14, 10))
 	_trigger("kill", enemy.position)
+
+
+## アイテムを落とす。レアなほど大きな曲の区切り（REVEAL_BEATS）まで待って現れる
+func drop_item(position: Vector2, item: Item) -> StageDrop:
+	var drop := StageDrop.new(position, item)
+	drop.reveal_at = beat_grid.next_time(clock.time(), REVEAL_BEATS.get(item.rarity, 0.5))
+	drops.append(drop)
+	return drop
+
+
+func is_revealed(drop: StageDrop) -> bool:
+	return clock.time() >= drop.reveal_at - 0.0001
+
+
+## 現れたドロップを知らせる（レア以上は音を鳴らす）
+func _reveal_drops() -> void:
+	for drop in drops:
+		if drop.announced or not is_revealed(drop):
+			continue
+		drop.announced = true
+		if drop.item.rarity in ANNOUNCED_RARITIES and drop.reveal_at > -INF:
+			_events.append("drop_" + drop.item.rarity)
 
 
 ## プレイヤーの近くに落ちているアイテムとクレジットを拾う。
@@ -740,9 +783,12 @@ func _pick_up() -> void:
 		if coin.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
 			coins.erase(coin)
 			credits += 1
-			_events.append("coin")
+			# 続けて拾うと音階で上がる
+			_coin_chain = _coin_chain + 1 if time - _last_coin_time <= COIN_CHAIN_TIME else 0
+			_last_coin_time = time
+			_events.append("coin_%d" % mini(_coin_chain, Sfx.COIN_NOTES - 1))
 	for drop in drops.duplicate():
-		if drop.position.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
+		if is_revealed(drop) and drop.position.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
 			drops.erase(drop)
 			loot.append(drop.item)
 			_events.append("pickup")

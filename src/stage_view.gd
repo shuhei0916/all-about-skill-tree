@@ -93,7 +93,9 @@ const HIT_FLASH_TIME := 0.08
 ## 演出を待たせる拍の線（music-shooter に倣う）。当たり（音・数字・光）は16分音符、倒れる（音・煙・破片）は8分音符。被弾などほかの音はすぐ鳴らす
 const HIT_BEATS := 0.25
 const DEATH_BEATS := 0.5
-const BEAT_SOUNDS := {"hit": HIT_BEATS, "crit": HIT_BEATS, "kill": DEATH_BEATS}
+const BEAT_SOUNDS := {"hit": HIT_BEATS, "crit": HIT_BEATS, "kill": DEATH_BEATS, "pickup": HIT_BEATS}
+## レア以上のドロップの光の柱が、現れてから伸びきるまでの秒数。レジェンダリーの柱は画面の上から落ちてくる
+const PILLAR_GROW_TIME := 0.15
 const HIT_SQUASH := 0.18
 ## 倒した敵から飛び散る破片の数・飛ぶ速さの範囲・消えるまでの秒数・減速（毎秒、速さの何倍が残るか）
 const DEATH_PARTICLES := 9
@@ -219,10 +221,27 @@ func _update_skill_bar() -> void:
 
 func _play_sounds() -> void:
 	for event in stage.take_events():
-		if BEAT_SOUNDS.has(event):
-			_beats.add({"type": "sound", "name": event}, BEAT_SOUNDS[event])
+		var beats := _sound_beats(event)
+		if beats > 0.0:
+			_beats.add({"type": "sound", "name": event}, beats)
 		elif sound != null:
 			sound.play(event)
+
+
+## 効果音 event を待たせる拍の線（待たせないなら 0）。続けて拾うクレジットの音（coin_0 など）も16分音符に乗せる
+func _sound_beats(event: String) -> float:
+	if event.begins_with("coin_"):
+		return HIT_BEATS
+	return BEAT_SOUNDS.get(event, 0.0)
+
+
+## レア以上のドロップの光の柱の伸び具合（0〜1）。現れる前は 0
+func pillar(drop: StageDrop) -> float:
+	if not stage.is_revealed(drop):
+		return 0.0
+	if drop.reveal_at == -INF:
+		return 1.0
+	return clampf((stage.clock.time() - drop.reveal_at) / PILLAR_GROW_TIME, 0.0, 1.0)
 
 
 ## 待たせている演出のうち、拍の線が来たものを出す。ウェーブが終わったら、時計が止まるので残りもすべて出す
@@ -727,10 +746,13 @@ func _draw_enemy(enemy: StageEnemy, view_scale: float) -> void:
 func _draw_drop(drop: StageDrop, view_scale: float) -> void:
 	var center := to_screen(drop.position)
 	var color: Color = Item.RARITY_COLORS[drop.item.rarity]
-	if drop.item.rarity in ["rare", "epic", "legendary"]:
-		var beam := color
-		beam.a = 0.25
-		draw_rect(Rect2(center + Vector2(-4, -90) * view_scale, Vector2(8, 90) * view_scale), beam)
+	if not stage.is_revealed(drop):
+		# 現れる前は、地面に小さな光る点だけを出す（何が出たかはまだ見せない）
+		_draw_disc(center, 3.0 * view_scale, Color(1, 1, 1, 0.9))
+		draw_arc(center, 6.0 * view_scale, 0.0, TAU, 16, Color(1, 1, 1, 0.4), 1.5)
+		return
+	if drop.item.rarity in Stage.ANNOUNCED_RARITIES:
+		_draw_pillar(drop, center, color, view_scale)
 	var s := 7.0 * view_scale
 	var diamond := PackedVector2Array([center + Vector2(0, -s), center + Vector2(s, 0), center + Vector2(0, s), center + Vector2(-s, 0)])
 	draw_colored_polygon(diamond, color)
@@ -743,6 +765,22 @@ func _draw_drop(drop: StageDrop, view_scale: float) -> void:
 	draw_rect(label, COLOR_LABEL_BACK)
 	draw_rect(label, color, false, 1.0)
 	draw_string(font, label.position + Vector2(4, text_size.y - 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+## ドロップの光の柱。エピック以上は太く、レジェンダリーは画面の上から落ちてきて地面に届く
+func _draw_pillar(drop: StageDrop, center: Vector2, color: Color, view_scale: float) -> void:
+	var grow := pillar(drop)
+	var width: float = {"rare": 8.0, "epic": 12.0, "legendary": 16.0}[drop.item.rarity] * view_scale
+	var beam := Color(color, 0.25 if drop.item.rarity == "rare" else 0.35)
+	if drop.item.rarity == "legendary":
+		var bottom := lerpf(0.0, center.y, grow)
+		draw_rect(Rect2(center.x - width / 2.0, 0.0, width, bottom), beam)
+		if grow >= 1.0:
+			# 地面に届いたら、根もとに光の輪を出す
+			draw_arc(center, width, 0.0, TAU, 24, Color(color, 0.6), 2.0)
+		return
+	var height := 90.0 * view_scale * grow
+	draw_rect(Rect2(center.x - width / 2.0, center.y - height, width, height), beam)
 
 
 ## 倒れる演出を待っている敵。倒した所に、白く光った姿で残す

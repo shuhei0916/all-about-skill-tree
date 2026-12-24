@@ -409,8 +409,9 @@ func test_クリティカル率をoverrideで0にするとクリティカル率�
 	assert_almost_eq(target.max_hp - target.hp, 100.0, 0.001)
 
 
-func test_制限時間は1ウェーブ目が20秒で5秒ずつ伸び9ウェーブ目から60秒になる():
-	var expected := {1: 20.0, 2: 25.0, 5: 40.0, 8: 55.0, 9: 60.0, 19: 60.0, 30: 60.0}
+func test_制限時間は1ウェーブ目が20秒で5秒ずつ伸び9ウェーブ目から60秒になり小節の頭まで伸ばす():
+	# 曲がなければ BPM 120 で、1小節は2秒
+	var expected := {1: 20.0, 2: 26.0, 5: 40.0, 8: 56.0, 9: 60.0, 19: 60.0, 30: 60.0}
 	for number in expected:
 		assert_eq(Stage.new([], 1, number).duration, expected[number], "ウェーブ %d" % number)
 
@@ -642,7 +643,7 @@ func test_クレジットは近づくと拾い離れていれば残る():
 
 	assert_eq(stage.credits, 1)
 	assert_eq(stage.coins.size(), 1)
-	assert_has(stage.take_events(), "coin")
+	assert_has(stage.take_events(), "coin_0")
 
 
 func test_クリアすると拾い忘れたクレジットもすべて手に入る():

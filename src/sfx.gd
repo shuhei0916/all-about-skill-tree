@@ -59,10 +59,6 @@ const SOUNDS := {
 		{"t": 0.0, "dur": 0.2, "f": [0.0, 0.0], "wave": "noise", "amp": 0.35, "decay": 0.07},
 		{"t": 0.02, "dur": 0.18, "f": [880.0, 1320.0], "wave": "square", "amp": 0.08, "decay": 0.08},
 	],
-	"pickup": [
-		{"t": 0.0, "dur": 0.08, "f": [988.0, 988.0], "wave": "tri", "amp": 0.35, "decay": 0.06},
-		{"t": 0.07, "dur": 0.14, "f": [1480.0, 1480.0], "wave": "tri", "amp": 0.35, "decay": 0.07},
-	],
 	# クレジットを拾う・アイテムを売る。続けて鳴るので短くし、Brotato の素材を拾う音のように上がる音にする
 	"coin": [
 		{"t": 0.0, "dur": 0.07, "f": [1400.0, 2600.0], "wave": "tri", "amp": 0.3, "decay": 0.04},
@@ -105,15 +101,66 @@ const SOUNDS := {
 	],
 }
 
-static var NAMES: Array = SOUNDS.keys()
+## 曲（SynthSong。Am - F - C - G）の調に合わせた音。A マイナー・ペンタトニック（A C D E G）の音で作り、鳴らすときに音程を揺らさない
+## 続けて拾うクレジットの音（coin_0 から順に上がる）の数
+const COIN_NOTES := 8
+## A5（880 Hz）からの半音の数
+const COIN_SEMITONES: Array[int] = [0, 3, 5, 7, 10, 12, 15, 17]
+static var TUNED := _tuned_sounds()
+static var NAMES: Array = SOUNDS.keys() + TUNED.keys()
+
+
+static func _tuned_sounds() -> Dictionary:
+	var sounds := {
+		# アイテムを拾う（E6 → A6）
+		"pickup": [
+			{"t": 0.0, "dur": 0.08, "f": [1318.5, 1318.5], "wave": "tri", "amp": 0.35, "decay": 0.06},
+			{"t": 0.07, "dur": 0.14, "f": [1760.0, 1760.0], "wave": "tri", "amp": 0.35, "decay": 0.07},
+		],
+		# レア以上のドロップが現れた瞬間。レアなほど音が重なり長くなる
+		"drop_rare": [
+			{"t": 0.0, "dur": 0.3, "f": [880.0, 880.0], "wave": "tri", "amp": 0.35, "decay": 0.12},
+			{"t": 0.0, "dur": 0.3, "f": [1760.0, 1760.0], "wave": "sine", "amp": 0.12, "decay": 0.1},
+		],
+		"drop_epic": [
+			{"t": 0.0, "dur": 0.3, "f": [659.3, 659.3], "wave": "tri", "amp": 0.3, "decay": 0.14},
+			{"t": 0.08, "dur": 0.5, "f": [880.0, 880.0], "wave": "tri", "amp": 0.35, "decay": 0.2},
+			{"t": 0.08, "dur": 0.5, "f": [1760.0, 1760.0], "wave": "sine", "amp": 0.12, "decay": 0.16},
+		],
+		# レジェンダリー: 低い一撃と、シンバルのような長い雑音と、A マイナーの和音
+		"drop_legendary": [
+			{"t": 0.0, "dur": 0.4, "f": [110.0, 50.0], "wave": "sine", "amp": 0.6, "decay": 0.15},
+			{"t": 0.0, "dur": 1.4, "f": [0.0, 0.0], "wave": "noise", "amp": 0.22, "decay": 0.4},
+			{"t": 0.0, "dur": 1.2, "f": [440.0, 440.0], "wave": "tri", "amp": 0.22, "decay": 0.5},
+			{"t": 0.0, "dur": 1.2, "f": [523.3, 523.3], "wave": "tri", "amp": 0.18, "decay": 0.5},
+			{"t": 0.0, "dur": 1.2, "f": [659.3, 659.3], "wave": "tri", "amp": 0.18, "decay": 0.5},
+			{"t": 0.0, "dur": 1.2, "f": [880.0, 880.0], "wave": "square", "amp": 0.05, "decay": 0.5},
+		],
+	}
+	for i in COIN_NOTES:
+		var f := 880.0 * pow(2.0, COIN_SEMITONES[i] / 12.0)
+		sounds["coin_%d" % i] = [
+			{"t": 0.0, "dur": 0.09, "f": [f, f], "wave": "tri", "amp": 0.3, "decay": 0.045},
+			{"t": 0.0, "dur": 0.03, "f": [f * 2.0, f * 2.0], "wave": "sine", "amp": 0.08, "decay": 0.01},
+		]
+	return sounds
+
+
+static func has(name: String) -> bool:
+	return SOUNDS.has(name) or TUNED.has(name)
+
+
+## 曲の調に合わせた音か（鳴らすときに音程を揺らさない）
+static func is_tuned(name: String) -> bool:
+	return TUNED.has(name)
 
 
 ## name の効果音を合成して返す。知らない名前なら null。
 static func make(name: String) -> AudioStreamWAV:
-	if not SOUNDS.has(name):
+	if not has(name):
 		return null
 	# 雑音は名前で決まる乱数にし、同じ名前なら毎回同じ音にする
-	return synthesize(SOUNDS[name], hash(name))
+	return synthesize(SOUNDS[name] if SOUNDS.has(name) else TUNED[name], hash(name))
 
 
 ## 声の並び voices を合成する。seed は雑音の乱数。

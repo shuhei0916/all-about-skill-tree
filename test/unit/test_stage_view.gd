@@ -84,7 +84,8 @@ func test_ウェーブで起きた出来事の効果音を鳴らす():
 	view.sound = sound
 	stage.drops.append(StageDrop.new(stage.player_position, Item.new()))
 
-	_advance(0.1)
+	# 拾う音は次の16分音符で鳴る
+	_advance(0.2)
 
 	var playing := sound.playing_streams()
 	assert_eq(playing.size(), 1)
@@ -361,3 +362,29 @@ func test_当たった敵は次の16分音符から白く光る():
 	assert_eq(view.hit_flash(enemy), 0.0, "まだ線の前")
 	view._physics_process(0.16)
 	assert_eq(view.hit_flash(enemy), 1.0, "0.25 秒の線を越えた")
+
+
+func test_クレジットを拾う音は次の16分音符まで待つ():
+	var recorder := _on_beat()
+	stage._events.append("coin_2")
+
+	view._physics_process(0.02)
+	assert_eq(recorder.played, [])
+	view._physics_process(0.15)
+	assert_eq(recorder.played, ["coin_2"])
+
+
+func test_ドロップの柱は現れてから伸びきる():
+	_on_beat()
+	var item := Item.new()
+	item.rarity = "rare"
+	var drop := stage.drop_item(stage.player_position + Vector2(300, 0), item)
+
+	assert_eq(view.pillar(drop), 0.0, "現れる前は柱がない")
+	# BPM 60 の次の拍（1 秒）で現れる
+	view._physics_process(0.5)
+	assert_eq(view.pillar(drop), 0.0)
+	view._physics_process(0.42)
+	assert_between(view.pillar(drop), 0.0, 1.0, "伸びている途中")
+	view._physics_process(StageView.PILLAR_GROW_TIME)
+	assert_eq(view.pillar(drop), 1.0)

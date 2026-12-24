@@ -75,3 +75,24 @@ func _rms(name: String) -> float:
 
 func test_突進の溜めの音は長く何体も重なって鳴るのでプレイヤーの射撃の音より大きくしない():
 	assert_lte(_rms("charge"), _rms("shoot"))
+
+
+func test_クレジットとドロップの音は曲の調の音で作れる():
+	for i in Sfx.COIN_NOTES:
+		assert_true(Sfx.has("coin_%d" % i))
+		assert_not_null(Sfx.make("coin_%d" % i))
+	for rarity in ["rare", "epic", "legendary"]:
+		assert_not_null(Sfx.make("drop_" + rarity))
+	assert_false(Sfx.has("coin_%d" % Sfx.COIN_NOTES))
+	assert_ne(Sfx.make("coin_0").data, Sfx.make("coin_1").data, "音程が違う")
+	assert_gt(Sfx.make("drop_legendary").get_length(), Sfx.make("drop_rare").get_length(), "レアなほど長く派手")
+
+
+func test_曲の調に合わせた音は音程を揺らさない():
+	var sound: SoundPlayer = add_child_autofree(SoundPlayer.new())
+	assert_true(Sfx.is_tuned("coin_3"))
+	assert_true(Sfx.is_tuned("pickup"))
+	assert_false(Sfx.is_tuned("hit"))
+	sound.play("coin_3")
+
+	assert_eq(sound._voices[0].pitch_scale, 1.0)

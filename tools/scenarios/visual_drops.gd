@@ -9,12 +9,15 @@ func run(scene: Node) -> void:
 	scene._start_stage()
 	var stage: Stage = scene._stage_view.stage
 	stage.spawning = false
+	# ウェーブの始まりは小節の頭なので、少し進めてから落とす（ちょうど線の上で落とすとすぐ現れる）
+	for i in 10:
+		await scene.get_tree().physics_frame
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	var offsets := [Vector2(-180, -120), Vector2(170, -90), Vector2(-120, 140), Vector2(200, 160), Vector2(0, -220)]
+	var offsets := [Vector2(-180, -120), Vector2(170, -90), Vector2(-120, 140), Vector2(200, 160), Vector2(60, -150)]
 	for i in offsets.size():
 		var item := ItemGenerator.generate(rng, number, Item.RARITIES[i])
-		stage.drops.append(StageDrop.new(stage.player_position + offsets[i], item))
+		stage.drop_item(stage.player_position + offsets[i], item)
 	stage.spawn_enemy(stage.player_position + Vector2(-300, 0))
 	if OS.get_environment("END") == "1":
 		for offset in [Vector2(250, 40), Vector2(-60, 260), Vector2(320, -200)]:
