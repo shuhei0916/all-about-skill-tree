@@ -541,8 +541,10 @@ func skill_pulse(index: int) -> float:
 	return clampf(1.0 - (clock.time() - _pulse_time) / PULSE_TIME, 0.0, 1.0)
 
 
-## 次のスキルを撃つまでの溜まり具合（0〜1）。表示用
+## 次のスキルを撃つまでの溜まり具合（0〜1）。表示用。ウェーブが終わったら 0（曲の時計は進み続けるが、もう撃たない）
 func skill_charge() -> float:
+	if state != State.PLAYING:
+		return 0.0
 	var position := (clock.time() - beat_grid.offset) / _cast_step()
 	return clampf(position - floorf(position + 1e-6), 0.0, 1.0)
 

@@ -302,3 +302,14 @@ func test_撃った直後はその枠が脈打ち拍の半分ほどで収まる(
 	assert_eq(stage.skill_pulse(1), 0.0, "撃っていない枠")
 	_run(stage, Stage.PULSE_TIME)
 	assert_eq(stage.skill_pulse(0), 0.0)
+
+
+func test_ウェーブが終わると曲の時計が進んでも溜まらない():
+	var stage := _stage(["slam", "brand"])
+	var clock := TimerClock.new(1000.0)
+	stage.use_music(clock, BeatGrid.new(120.0))
+	stage.step(stage.duration, Vector2.ZERO)
+	assert_eq(stage.state, Stage.State.CLEARED)
+
+	clock.advance(0.3)
+	assert_eq(stage.skill_charge(), 0.0)
