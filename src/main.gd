@@ -92,7 +92,7 @@ func _ready() -> void:
 		_show_tree_screen()
 		_resume_menu.show()
 	if Bgm.autoplay:
-		_bgm.play_next()
+		_bgm.play()
 	if OS.is_debug_build():
 		DebugCommands.run_args(self, OS.get_cmdline_user_args())
 
@@ -480,6 +480,8 @@ func _show_tree_screen() -> void:
 	_stage_view.stop()
 	_stage_view.hide()
 	_tree_screen.show()
+	# ショップの画面では曲を小さく、水の中のようにくぐもらせる
+	_bgm.muffle(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -604,6 +606,7 @@ func _start_stage() -> void:
 	stage.skills.assign(_skills.filter(func(s: String): return s != "").map(_resolve_skill))
 	if _bgm.has_music():
 		stage.use_music(_bgm.clock, _bgm.grid)
+	_bgm.muffle(false)
 	# 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）
 	_bgm.set_tempo(Bgm.tempo(stage._stats()["speed"]))
 	_stage_view.start(stage, _level)
@@ -671,7 +674,10 @@ func _refresh_status() -> void:
 	_shop_view.queue_redraw()
 	_start_button.text = "GO（ウェーブ %d / %d）" % [_stage_number, StageRoute.LENGTH]
 	_route_bar.current = _stage_number
-	_stat_panel.show_stats(_allocation.stats())
+	var stats := _allocation.stats()
+	_stat_panel.show_stats(stats)
+	# ノードやアイテムで攻撃速度が変わったら、ツリーの画面でも次の小節の頭から曲のテンポを合わせる
+	_bgm.set_tempo(Bgm.tempo(stats["speed"]))
 
 
 func _on_node_hovered(node: SkillNode) -> void:

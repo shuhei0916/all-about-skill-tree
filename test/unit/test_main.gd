@@ -479,20 +479,31 @@ func test_一時停止メニューからオプションを開き戻ると一時�
 
 
 func test_曲が流れていればウェーブに曲の時計と拍を渡す():
-	Bgm.synth = false
-	Bgm.music_dir = "res://addons/song_analysis/test/fixtures"
-	main._bgm.play_next()
+	main._bgm.play()
 	main._start_stage()
 
 	var stage: Stage = main._stage_view.stage
 	assert_eq(stage.clock, main._bgm.clock)
 	assert_eq(stage.beat_grid, main._bgm.grid)
-	Bgm.music_dir = Bgm.DEFAULT_MUSIC_DIR
-	Bgm.synth = true
+
+
+func test_ステータスが変わるとツリーの画面でもすぐに曲のテンポを合わせる():
+	main._bgm.play()
+	main._bgm.set_tempo(90.0)
+	main._refresh_status()
+
+	assert_eq(main._bgm.synth_music.song.next_bpm, Bgm.tempo(main._allocation.stats()["speed"]))
+
+
+func test_ショップの画面では曲をくぐもらせウェーブでは戻す():
+	main._show_tree_screen()
+	assert_true(main._bgm.is_muffled())
+	main._start_stage()
+	assert_false(main._bgm.is_muffled())
 
 
 func test_ウェーブを始めると攻撃速度に合わせて曲のテンポを頼む():
-	main._bgm.play_next()
+	main._bgm.play()
 	main._start_stage()
 
 	var speed: float = main._stage_view.stage._stats()["speed"]

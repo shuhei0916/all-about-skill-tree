@@ -161,7 +161,7 @@ var weapon_reach: Array[float] = []
 var skill_index := 0
 ## 連射の残り {index（武器の番号）, left（残りの弾の数）, next（次に撃つ時刻）}
 var _volleys: Array[Dictionary] = []
-## 拍を数える時計と拍の格子。曲を流すときは Main が曲の時計（MusicClock）と曲の解析の格子に差し替える
+## 拍を数える時計と拍の格子。曲を流すときは Main が合成した曲の時計と格子に差し替える
 var clock: SongClock = TimerClock.new(INF)
 var beat_grid := BeatGrid.new(DEFAULT_BPM)
 ## 前の step の時計の時刻。最初の step で決める

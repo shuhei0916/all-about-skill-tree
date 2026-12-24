@@ -1,40 +1,32 @@
 class_name Bgm
 extends Node
-## BGM。既定では、コードで合成した曲（SynthMusic）を流し、攻撃速度でテンポを上げる（B の案）。
-## synth を切ると、曲のフォルダ（music_dir）の、解析の JSON（曲.beats.json）がある曲を順に流す（A の案）。
-## どちらも、曲の時計と拍の格子をウェーブに渡し、スキルを曲の拍で撃たせる。
+## BGM。コードで合成した曲（SynthMusic）を流し、曲の時計と拍の格子をウェーブに渡して、スキルを曲の拍で撃たせる。
+## 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）。ショップ（ツリー）の画面では、小さく、水の中のようにくぐもらせる。
 
 signal song_changed
 
-const DEFAULT_MUSIC_DIR := "res://music"
-
-## 曲を探すフォルダ（テストで差し替える）
-static var music_dir := DEFAULT_MUSIC_DIR
 ## 起動したときに Main が曲を流すか（テストと動作確認のツールでは流さない）
 static var autoplay := true
-## 合成した曲を流すか（false ならフォルダの曲）
-static var synth := true
-## 合成した曲のテンポの範囲。攻撃速度 100% で Stage.DEFAULT_BPM
+## 曲のテンポの範囲。攻撃速度 100% で Stage.DEFAULT_BPM
 const MIN_BPM := 60.0
 const MAX_BPM := 180.0
+## くぐもらせたときの音量（dB）と、削る高い音の境目（Hz）。切り替えにかける秒数
+const MUFFLED_VOLUME_DB := -9.0
+const MUFFLED_CUTOFF_HZ := 600.0
+const OPEN_CUTOFF_HZ := 20000.0
+const MUFFLE_SECONDS := 0.4
 
-var player := AudioStreamPlayer.new()
 var synth_music := SynthMusic.new()
-## 流している曲の時計と拍の格子。曲がなければ null
+## 流している曲の時計と拍の格子。流す前は null
 var clock: SongClock
 var grid: BeatGrid
-## 次に流す曲の番号
-var _next := 0
+var _muffled := false
+var _tween: Tween
 
 
 func _init() -> void:
 	# 一時停止で曲も止める（Main は一時停止中も動くので、明示する）
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	player.process_mode = Node.PROCESS_MODE_PAUSABLE
-	Settings.music_bus()
-	player.bus = Settings.MUSIC_BUS
-	player.finished.connect(play_next)
-	add_child(player)
 	synth_music.song_changed.connect(_on_synth_changed)
 	add_child(synth_music)
 
@@ -43,14 +35,22 @@ func has_music() -> bool:
 	return clock != null
 
 
-## 攻撃速度 speed（%）のときの、合成した曲のテンポ
+## 攻撃速度 speed（%）のときの曲のテンポ
 static func tempo(speed: float) -> float:
 	return clampf(Stage.DEFAULT_BPM * speed / 100.0, MIN_BPM, MAX_BPM)
 
 
-## 合成した曲のテンポを、次の小節の頭から bpm にする
+## 曲を始めから流す
+func play() -> void:
+	synth_music.start(Stage.DEFAULT_BPM)
+	if is_inside_tree():
+		synth_music.play()
+	_on_synth_changed()
+
+
+## 曲のテンポを、次の小節の頭から bpm にする。流す前なら何もしない
 func set_tempo(bpm: float) -> void:
-	if synth and synth_music.song != null:
+	if synth_music.song != null:
 		synth_music.set_bpm(bpm)
 
 
@@ -60,36 +60,35 @@ func _on_synth_changed() -> void:
 	song_changed.emit()
 
 
-## 次の曲を流す（合成した曲なら始めから）。曲がなければ何もしない
-func play_next() -> void:
-	if synth:
-		synth_music.start(Stage.DEFAULT_BPM)
-		if is_inside_tree():
-			synth_music.play()
-		_on_synth_changed()
+## on なら曲を小さくくぐもらせ、off なら元に戻す。seconds 秒かけて移る
+func muffle(on: bool, seconds := MUFFLE_SECONDS) -> void:
+	_muffled = on
+	var volume := MUFFLED_VOLUME_DB if on else 0.0
+	var cutoff := MUFFLED_CUTOFF_HZ if on else OPEN_CUTOFF_HZ
+	if _tween != null:
+		_tween.kill()
+	var filter := low_pass()
+	if seconds <= 0.0 or not is_inside_tree():
+		synth_music.player.volume_db = volume
+		filter.cutoff_hz = cutoff
 		return
-	var songs := SongLibrary.songs(music_dir)
-	if songs.is_empty():
-		return
-	var path: String = songs[_next % songs.size()]["path"]
-	_next += 1
-	var stream := _load(path)
-	if stream == null:
-		return
-	player.stream = stream
-	grid = BeatGrid.from_json(SongFiles.read_text(SongFiles.beats_path(path)), Stage.DEFAULT_BPM)
-	clock = MusicClock.new(player)
-	clock.start()
-	song_changed.emit()
+	_tween = create_tween().set_parallel()
+	_tween.tween_property(synth_music.player, "volume_db", volume, seconds)
+	_tween.tween_property(filter, "cutoff_hz", cutoff, seconds)
 
 
-## 取り込み済みならそのまま読み、取り込んでいない曲（user:// など）はファイルから読む
-static func _load(path: String) -> AudioStream:
-	if ResourceLoader.exists(path):
-		return load(path)
-	match path.get_extension().to_lower():
-		"ogg":
-			return AudioStreamOggVorbis.load_from_file(path)
-		"mp3":
-			return AudioStreamMP3.load_from_file(path)
-	return null
+func is_muffled() -> bool:
+	return _muffled
+
+
+## 音楽のバスの、高い音を削るフィルター（無ければ足す）
+func low_pass() -> AudioEffectLowPassFilter:
+	var bus := Settings.music_bus()
+	for i in AudioServer.get_bus_effect_count(bus):
+		var effect := AudioServer.get_bus_effect(bus, i)
+		if effect is AudioEffectLowPassFilter:
+			return effect
+	var filter := AudioEffectLowPassFilter.new()
+	filter.cutoff_hz = OPEN_CUTOFF_HZ
+	AudioServer.add_bus_effect(bus, filter)
+	return filter

@@ -5,8 +5,7 @@ extends RefCounted
 
 func run(scene: Node) -> void:
 	var bgm: Bgm = scene._bgm
-	Bgm.synth = true
-	bgm.play_next()
+	bgm.play()
 	await scene.get_tree().create_timer(1.5).timeout
 	print("[scenario] BPM %.0f / 時計 %.2f 秒（1.5 秒待った）" % [bgm.grid.bpm, bgm.clock.time()])
 	bgm.set_tempo(150.0)
