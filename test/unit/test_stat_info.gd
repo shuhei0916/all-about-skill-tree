@@ -52,4 +52,5 @@ func test_近距離と遠距離と属性のダメージは武器ごとの割合�
 
 func test_攻撃速度とドロップ率が実際に何をするかを書く():
 	assert_string_contains(_meaning("speed", 130), "スキルを撃つ速さに掛かる")
-	assert_string_contains(_meaning("drop_rate", 12), "12%")
+	assert_string_contains(_meaning("drop_rate", 12), "+12%")
+	assert_string_contains(_meaning("drop_rate", 12), "落ちにくくなる")

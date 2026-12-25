@@ -1,6 +1,6 @@
 extends RefCounted
 ## 難しさの調整用（ヘッドレスで動く）。自動操縦でランを RUNS 回（既定 10）通しで遊び、ウェーブごとの到達・クリアの数と、
-## ウェーブの始めの DPM と必要 DPM の比、画面上の敵の最大数を出す。
+## ウェーブの始めの DPM と必要 DPM の比、画面上の敵の最大数、撃破数と落ちたアイテムの数（どちらも平均）を出す。
 ## 自動操縦: ウェーブの合間はスキルポイントを強くなるノードに振り（DPM と HP を見る）、DPM が上がる武器と空いた欄の防具・指輪を装備し、
 ## クレジットで EXP を買う。戦闘中は近い敵と敵の弾から離れ、周りに敵がいなければ落ちたアイテムを拾いに行く。
 ## ランごとにシード（SEED から1ずつ増やす）でツリーを作り直す。遊んでいる途中のセーブは上書きしない。
@@ -23,11 +23,15 @@ func run(scene: Node) -> void:
 	var cleared := {}
 	var ratios := {}
 	var peaks := {}
+	var kills := {}
+	var items := {}
 	for number in range(1, StageRoute.LENGTH + 1):
 		reached[number] = 0
 		cleared[number] = 0
 		ratios[number] = []
 		peaks[number] = 0
+		kills[number] = []
+		items[number] = []
 	var finished_runs := 0
 	for r in runs:
 		seed(first_seed + r)
@@ -45,6 +49,8 @@ func run(scene: Node) -> void:
 				stage.step(STEP, _steer(stage))
 				peak = maxi(peak, stage.enemies.size())
 			peaks[number] = maxi(peaks[number], peak)
+			kills[number].append(stage.kills)
+			items[number].append(stage.items_dropped)
 			var won := stage.state == Stage.State.CLEARED
 			if won:
 				cleared[number] += 1
@@ -57,11 +63,14 @@ func run(scene: Node) -> void:
 	RunSave.remove()
 	RunSave.path = RunSave.DEFAULT_PATH
 	print("[sim] ラン %d 回（シード %d〜）　完走 %d 回" % [runs, first_seed, finished_runs])
-	print("[sim] ウェーブ　到達　クリア　DPM/必要（敵3体・平均）　画面上の最大")
+	print("[sim] ウェーブ　到達　クリア　DPM/必要（敵3体・平均）　画面上の最大　撃破　アイテム")
 	for number in range(1, StageRoute.LENGTH + 1):
-		var list: Array = ratios[number]
-		var average: float = 0.0 if list.is_empty() else list.reduce(func(a, b): return a + b) / list.size()
-		print("[sim] %2d　　%3d　　%3d　　%.2f　　%d" % [number, reached[number], cleared[number], average, peaks[number]])
+		print("[sim] %2d　　%3d　　%3d　　%.2f　　%d　　%.0f　　%.1f" % [number, reached[number], cleared[number],
+			_average(ratios[number]), peaks[number], _average(kills[number]), _average(items[number])])
+
+
+func _average(list: Array) -> float:
+	return 0.0 if list.is_empty() else float(list.reduce(func(a, b): return a + b)) / list.size()
 
 
 ## ウェーブの合間の自動操縦: EXP を買い、ポイントを振り、装備を替える。

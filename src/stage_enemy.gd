@@ -6,11 +6,12 @@ extends RefCounted
 ## - charger: 近づくと溜めてから一直線に突進する。打たれ強い
 ## - shooter: 間合いを保ち、プレイヤーに向けて弾を撃つ。打たれ弱い
 
-## 種類ごとの1ウェーブ目の強さ
+## 種類ごとの1ウェーブ目の強さと、倒したときにアイテムを落とす確率（drop_rate、%。Stage.drop_chance）。
+## 突進と射撃の敵は手ごわいぶん落としやすい（Brotato も敵ごとに落とす確率が違う）
 const KINDS := {
-	"chaser": {"hp": 20.0, "attack": 8.0, "move_speed": 80.0, "radius": 14.0, "knockback_resistance": 0.0},
-	"charger": {"hp": 36.0, "attack": 12.0, "move_speed": 60.0, "radius": 17.0, "knockback_resistance": 0.8},
-	"shooter": {"hp": 14.0, "attack": 7.0, "move_speed": 70.0, "radius": 13.0, "knockback_resistance": 0.3},
+	"chaser": {"hp": 20.0, "attack": 8.0, "move_speed": 80.0, "radius": 14.0, "knockback_resistance": 0.0, "drop_rate": 10.0},
+	"charger": {"hp": 36.0, "attack": 12.0, "move_speed": 60.0, "radius": 17.0, "knockback_resistance": 0.8, "drop_rate": 15.0},
+	"shooter": {"hp": 14.0, "attack": 7.0, "move_speed": 70.0, "radius": 13.0, "knockback_resistance": 0.3, "drop_rate": 15.0},
 }
 
 var kind := "chaser"
@@ -28,6 +29,8 @@ var knockback_resistance := 0.0
 var push := Vector2.ZERO
 ## 倒したときに得られるEXP
 var exp := 1
+## 倒したときにアイテムを落とす確率（%）
+var drop_rate := 10.0
 ## 状態異常名 -> 残り秒数
 var statuses := {}
 ## 毒の毎秒ダメージ（付与したときの攻撃力で決まる）
@@ -58,3 +61,4 @@ func _init(p_position: Vector2, p_kind := "chaser") -> void:
 	move_speed = base["move_speed"]
 	radius = base["radius"]
 	knockback_resistance = base["knockback_resistance"]
+	drop_rate = base["drop_rate"]

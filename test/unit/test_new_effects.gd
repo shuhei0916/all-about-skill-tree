@@ -20,8 +20,9 @@ func _trigger(on: String, action: String, value: int, chance := 100) -> Dictiona
 
 
 func _stage(effects := []) -> Stage:
-	var stage := Stage.new(effects + [{"type": "override", "stat": "drop_rate", "value": 0}], 1)
+	var stage := Stage.new(effects, 1)
 	stage.spawning = false
+	stage.dropping = false
 	return stage
 
 

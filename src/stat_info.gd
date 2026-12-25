@@ -42,7 +42,8 @@ static func meaning(stat: String, value: float) -> Array[String]:
 		"elemental_damage":
 			return ["属性の武器のダメージに、武器ごとの割合で加わる"]
 		"drop_rate":
-			return ["敵を倒したとき %d%% の確率でアイテムが落ちる" % shown]
+			return ["敵ごとのアイテムが落ちる確率に +%d%%" % shown,
+				"1つ落ちるたびに、そのウェーブでは落ちにくくなる"]
 		"projectile_count":
 			return ["武器の弾の数に加わる"]
 		"pierce":
