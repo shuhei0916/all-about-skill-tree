@@ -74,29 +74,37 @@ func test_くぐもらせている間はビートを刻まない():
 	assert_true(bgm.synth_music.song.next_calm)
 
 
-# --- スキルがそろうほど曲が豪華になる ---
+# --- ツリーのスキルが入ると曲が始まり、ウェーブごとに楽器が1つずつ増える ---
 
-func test_ツリーのスキルが入るまでは曲を鳴らさない():
-	assert_eq(Bgm.layers_for(["shot", "potion", "shot", "potion"]), [], "ランの始めのスキル列")
-	assert_eq(Bgm.layers_for(["shot", "", "", ""]), [])
+func test_ツリーのスキルが入るまでは曲が始まらない():
+	assert_eq(Bgm.next_step(0, ["shot", "potion", "shot", "potion"]), 0, "ランの始めのスキル列")
+	assert_eq(Bgm.next_step(0, ["shot", "", "", ""]), 0)
+	assert_eq(Bgm.next_step(0, ["shot", "slam", "shot", "potion"]), 1)
+	assert_eq(Bgm.next_step(0, ["shot", "slam", "brand", "sweep"]), 1, "いくつ入れても1つ目の楽器から")
 
 
-func test_スキルごとに系統の楽器が加わる():
-	var layers := Bgm.layers_for(["shot", "slam", "shot", "potion"])
-	for layer in ["kick", "bass", "hat", "snare"]:
-		assert_has(layers, layer)
-	assert_does_not_have(layers, "arp")
-	assert_does_not_have(layers, "lead", "リードはスキル列が埋まってから")
-	assert_has(Bgm.layers_for(["strike", "brand", "potion", "potion"]), "arp", "暗殺者はアルペジオ")
-	assert_has(Bgm.layers_for(["strike", "sweep", "potion", "potion"]), "chords", "狩人は和音")
-	assert_does_not_have(Bgm.layers_for(["potion", "sweep", "potion", "potion"]), "hat", "武器のスキルがなければハイハットもない")
+func test_曲が始まったあとはスキルによらずウェーブごとに1つ進む():
+	assert_eq(Bgm.next_step(1, ["shot", "slam", "shot", "potion"]), 2)
+	assert_eq(Bgm.next_step(2, ["shot", "potion", "shot", "potion"]), 3, "ツリーのスキルを外しても減らない")
+	assert_eq(Bgm.next_step(SynthSong.LAYERS.size(), ["shot", "slam", "shot", "potion"]), SynthSong.LAYERS.size(), "全部そろったら止まる")
+
+
+func test_段階が進むごとに楽器がビートとベースから1つずつ増える():
+	assert_eq(Bgm.layers_for(0), [])
+	assert_eq(Bgm.layers_for(1), ["kick"])
+	assert_eq(Bgm.layers_for(2), ["kick", "bass"])
+	for step in range(1, SynthSong.LAYERS.size() + 1):
+		assert_eq(Bgm.layers_for(step).size(), step)
+	assert_eq(Bgm.layers_for(SynthSong.LAYERS.size())[-1], "lead", "山場のメロディは最後")
+	for layer in SynthSong.LAYERS:
+		assert_has(Bgm.layers_for(SynthSong.LAYERS.size()), layer)
 
 
 func test_流す前に頼んだパートも流すと使う():
-	bgm.set_skills(["shot", "slam", "shot", "potion"])
+	bgm.set_step(2)
 	bgm.play()
 
-	assert_eq(bgm.synth_music.song.next_layers, Bgm.layers_for(["shot", "slam", "shot", "potion"]))
+	assert_eq(bgm.synth_music.song.next_layers, ["kick", "bass"])
 
 
 func test_音楽のバスに軽い残響を掛ける():
@@ -113,13 +121,6 @@ func test_毎フレーム曲の音を少しずつ合成しておく():
 	bgm._process(0.016)
 
 	assert_gt(SynthSong._notes.size(), 0)
-
-
-func test_武器の枠のほかがすべてツリーのスキルで埋まるとリードが加わる():
-	assert_eq(Skills.SLOT_COUNT, 4)
-	assert_has(Bgm.layers_for(["shot", "slam", "brand", "sweep"]), "lead")
-	assert_does_not_have(Bgm.layers_for(["shot", "slam", "brand", "potion"]), "lead")
-	assert_does_not_have(Bgm.layers_for(["shot", "slam", "brand", "shot"]), "lead")
 
 
 func test_リードは山場の時刻の小節から鳴らす():

@@ -582,14 +582,28 @@ func test_ショップの画面でスキル列を変えても曲のパートは�
 	assert_eq(main._bgm.synth_music.song.next_layers, [], "パートが変わるのは戦闘中")
 
 
-func test_ウェーブを始めるとスキル列に合わせて曲のパートを変える():
+func test_ツリーのスキルを入れたウェーブから曲が始まりウェーブごとに楽器が1つ増える():
 	main._bgm.play()
+	main._start_stage()
+	assert_eq(main._bgm.synth_music.song.next_layers, [], "ツリーのスキルがなければ無音")
+
+	main._skills[1] = "slam"
+	for step in [1, 2, 3]:
+		main._start_stage()
+		assert_eq(main._bgm.synth_music.song.next_layers, Bgm.layers_for(step))
+
+
+func test_曲の段階は続きから始めても残り新しいランでは最初に戻る():
 	main._skills[1] = "slam"
 	main._start_stage()
+	main._start_stage()
+	main._autosave()
 
-	var stage: Stage = main._stage_view.stage
-	assert_eq(main._bgm.synth_music.song.next_layers, Bgm.layers_for(stage.skills))
-	assert_ne(main._bgm.synth_music.song.next_layers, [])
+	var again := _launch()
+	assert_eq(again._music_step, 2)
+
+	again._generate()
+	assert_eq(again._music_step, 0)
 
 
 func test_ショップの画面では曲をくぐもらせウェーブでは戻す():

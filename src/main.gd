@@ -14,6 +14,8 @@ var _allocation: SkillAllocation
 var _level: PlayerLevel
 ## 次に挑むウェーブ
 var _stage_number := 1
+## 曲の段階（鳴らす楽器の数。Bgm.next_step）。0 なら曲はまだ始まっていない
+var _music_step := 0
 var _route_bar: RouteBar
 ## ウェーブで拾ったアイテムと装備。ランをやり直すと空に戻る
 var _inventory := Inventory.new()
@@ -122,13 +124,14 @@ func _restore_run(run: Dictionary) -> void:
 	if _shop.offers.size() != Shop.OFFER_COUNT:
 		_shop.restock(_shop_rng, _level)
 	_stage_number = run["stage_number"]
+	_music_step = run["music_step"]
 	_title_label.text = "スキルツリー"
 	_message_label.text = ""
 	_show_run()
 
 
 func _autosave() -> void:
-	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop, _skills)
+	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop, _skills, _music_step)
 
 
 func _build_ui() -> void:
@@ -569,6 +572,7 @@ func _show_tree(tree: SkillTree) -> void:
 	_skills = _empty_skills()
 	_allocation.extra_sources = _equipment.sources()
 	_stage_number = 1
+	_music_step = 0
 	_title_label.text = "スキルツリー"
 	_message_label.text = ""
 	_show_run()
@@ -620,8 +624,9 @@ func _start_stage() -> void:
 	if _bgm.has_music():
 		stage.use_music(_bgm.clock, _bgm.grid)
 	_bgm.muffle(false)
-	# ツリーのスキルが1つ入ると曲がビートから順に鳴り始め、スキルごとに楽器が加わる。変わるのは戦闘中（ショップの画面では今の曲のまま）
-	_bgm.set_skills(stage.skills)
+	# ツリーのスキルが1つ入ると曲が始まり、ウェーブごとに楽器が1つ増える。変わるのは戦闘中（ショップの画面では今の曲のまま）
+	_music_step = Bgm.next_step(_music_step, stage.skills)
+	_bgm.set_step(_music_step)
 	_set_climax(stage)
 	# 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）
 	_bgm.set_tempo(Bgm.tempo(stage._stats()["speed"]))
