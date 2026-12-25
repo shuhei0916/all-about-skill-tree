@@ -47,7 +47,7 @@ Godot 4.7 の GDScript。Brotato のようなウェーブ制のサバイバル�
 - Godot はリポジトリに入っていない。Linux では `tools/install_godot_linux.sh` を1回流すと公式ビルド（4.7）が入り、`tools/find_godot.sh` が見つける。探す順は、環境変数 `GODOT` → PATH の `godot` / `godot4` → よくある設置場所
 - テスト: `tools/run_tests.sh`（全体）、`tools/run_tests.sh -gselect=test_stage.gd`。2026-12-25 時点で 756 件すべて通る
 - シーンツリーでの動作確認: `tools/dump_tree.sh "--do=call:_start_stage;wait:60" --depth=1`（ヘッドレス）
-- スクリーンショット（tools/screenshot.sh）は、Windows では見えないデスクトップ、Linux では仮想ディスプレイ（`xvfb-run`）で撮る。使い方は同じ。クラウドの環境には xvfb-run が入っている。GPU が無いので OpenGL（gl_compatibility）でソフトウェア描画する（Forward+ と見た目が変わらないことは 2026-12-25 に確かめた。シェーダーや HDR を入れたら確かめ直す）
+- スクリーンショット（tools/screenshot.sh）は、Windows では見えないデスクトップ、Linux では仮想ディスプレイ（`xvfb-run`）で撮る。使い方は同じ。クラウドの環境には xvfb-run が入っている。GPU が無いので OpenGL（gl_compatibility）でソフトウェア描画する（2026-12-25 にツリー画面を Forward+ と目で見比べて、違いは見つからなかった。シェーダーや HDR を入れたら確かめ直す）
 - tools のスクリプトを変えたら `tools/test/test_tools.sh`（偽物の Godot と xvfb-run で確かめるテスト。Linux 用）
 
 ## 先行研究（スキルツリーの自動生成。2026-12-22 に調査）

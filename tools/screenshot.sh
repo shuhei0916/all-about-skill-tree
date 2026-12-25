@@ -22,7 +22,7 @@ if ! command -v cygpath >/dev/null 2>&1 || ! command -v powershell >/dev/null 2>
 	GAME_ARGS=(--audio-driver Dummy --resolution "$RESOLUTION")
 	SCRIPT_ARGS=(--script res://tools/dump_scene_tree.gd -- "$@")
 	if command -v xvfb-run >/dev/null 2>&1; then
-		# GPU も Vulkan も要らない OpenGL で描く（ソフトウェアでの描画。2D の見た目は Forward+ と変わらない）
+		# GPU も Vulkan も要らない OpenGL で描く（ソフトウェアでの描画。2D の画面なら Forward+ とほぼ同じ見た目になる）
 		status=0
 		xvfb-run -a -s "-screen 0 ${RESOLUTION}x24" timeout "$TIMEOUT" \
 			"$GODOT_BIN" "${GAME_ARGS[@]}" --rendering-method gl_compatibility "${SCRIPT_ARGS[@]}" || status=$?
