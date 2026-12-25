@@ -471,6 +471,20 @@ func test_どのツリーにもアクティブスキルのノードが決まっ�
 			assert_eq(ids.count(id), 1, "シード %d で %s が重複" % [seed, id])
 
 
+func test_置ける枝が足りないツリーでもアクティブスキルのノードを決まった数だけ置く():
+	# シード 175 は、浅いところの候補が少ない枝にかたまり、枝ごとに1つまでだと1つしか置けなかった
+	var tree := generator.generate(175)
+	var skills := _skill_nodes(tree)
+
+	assert_gte(skills.size(), generator.skill_count[0])
+	for node in skills:
+		var skill: String = node.effects[0]["skill"]
+		for child in tree.children_of(node.id):
+			if child.kind != "keystone":
+				assert_true(child.effects.any(func(e): return e["type"] == "skill_mod" and e["skill"] == skill),
+					"%s の子 %d はそのスキルを強化する" % [skill, child.id])
+
+
 func test_アクティブスキルのノードは名前がスキル名で取得すると使えるようになる効果を持つ():
 	var node: SkillNode = _skill_nodes(generator.generate(3))[0]
 
@@ -491,7 +505,7 @@ func test_アクティブスキルのノードの子はそのスキルを強化�
 					"シード %d: %s の子 %d" % [seed, skill, child.id])
 
 
-func test_アクティブスキルのノードは別々の枝の浅いところに置く():
+func test_アクティブスキルのノードはなるべく別々の枝の浅いところに置く():
 	for seed in 10:
 		var tree := generator.generate(seed)
 		var branches := []

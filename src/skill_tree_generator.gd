@@ -290,7 +290,7 @@ func _theme_nodes(tree: SkillTree, candidates: Array, archetype: String, count: 
 	return picked
 
 
-## アクティブスキルのノードを置く。別々の枝の浅いところの、子を持つ小ノードを選び、
+## アクティブスキルのノードを置く。なるべく別々の枝の浅いところの、子を持つ小ノードを選び（違う枝が尽きたら同じ枝のまだ使っていない候補に置く）、
 ## なるべくスキルの系統に合う枝にする。子はそのスキルを強化するノードにする（小ノードは強化だけ、ノータブルは強化を足す）。
 func _assign_skills(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 	var candidates := tree.nodes.filter(func(n: SkillNode): return n.kind == "small" and SKILL_DEPTHS.has(n.depth) \
@@ -302,6 +302,12 @@ func _assign_skills(tree: SkillTree, rng: RandomNumberGenerator) -> void:
 	var count := rng.randi_range(skill_count[0], skill_count[1])
 	for skill in skills.slice(0, count):
 		var open := candidates.filter(func(n: SkillNode): return not used_branches.has(_branch_of(tree, n)))
+		if open.is_empty():
+			# 違う枝の候補が尽きたら、同じ枝でもまだスキルにしていない候補に置く（決まった数を必ず置く）
+			# スキルのノードの真下・真上は選ばない（子は親のスキルを強化するノードのままにする）
+			open = candidates.filter(func(n: SkillNode): return n.kind == "small" \
+				and tree.get_node(n.parent_id).kind != "skill" \
+				and not tree.children_of(n.id).any(func(c: SkillNode): return c.kind == "skill"))
 		if open.is_empty():
 			return
 		var matching := open.filter(func(n: SkillNode): return n.archetype == Skills.DEFS[skill]["archetype"])

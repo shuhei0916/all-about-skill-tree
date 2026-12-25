@@ -4,6 +4,8 @@ extends GutTest
 const SCREEN := Vector2i(1152, 648)
 
 const SAVE := "user://test_run.json"
+## テストで使うツリーのシード。起動のたびに乱数でツリーを作ると、ツリーによって結果が変わる（スキルのノードの数など）ので固定する
+const TREE_SEED := "1"
 
 var main: Control
 
@@ -18,6 +20,8 @@ func before_each():
 	viewport.size = SCREEN
 	main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	viewport.add_child(main)
+	main._seed_edit.text = TREE_SEED
+	main._generate()
 	var stage := Stage.new([], 1, 1)
 	stage.state = Stage.State.CLEARED
 	main._on_stage_finished(stage)
@@ -333,7 +337,9 @@ func test_店は中央の列でツリーの下に収まる():
 ## ツリーのアクティブスキルのノードを、ルートからの道ごと取得する。取得したスキル名を返す
 func _unlock_skill(index := 0) -> String:
 	var tree: SkillTree = main._allocation.tree
-	var node: SkillNode = tree.nodes.filter(func(n: SkillNode): return n.kind == "skill")[index]
+	var skill_nodes := tree.nodes.filter(func(n: SkillNode): return n.kind == "skill")
+	assert_gt(skill_nodes.size(), index, "シード %s のツリーにスキルのノードが %d 個以上ある" % [TREE_SEED, index + 1])
+	var node: SkillNode = skill_nodes[index]
 	var path: Array[SkillNode] = []
 	var at := node
 	while at.kind != "root":
