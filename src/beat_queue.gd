@@ -3,6 +3,10 @@ extends RefCounted
 ## 演出（効果音・ダメージの数字・倒れる演出）を、曲の次の拍の線まで待たせてから出す（music-shooter の敵の演出に倣う）。
 ## ゲームの計算はすぐに済ませ、見せ方と聞かせ方だけを拍に乗せる。時計か格子が無ければすぐに出す。
 
+## 線を過ぎてからこの秒数までに起きたものは、その線のものとみなす。拍の線で撃つ攻撃は、線をまたいだあとのフレームで
+## 当たるので、次の線まで待たせるとリズムがずれる（BPM 180 の16分音符 0.083 秒より十分短くする）
+const LATE := 0.03
+
 var _clock: SongClock
 var _grid: BeatGrid
 ## [{item, at（出す曲の時刻）}]。足した順
@@ -14,11 +18,16 @@ func _init(clock: SongClock, grid: BeatGrid) -> void:
 	_grid = grid
 
 
+## time に起きたものを出す線の時刻
+static func line_time(grid: BeatGrid, time: float, beats: float) -> float:
+	return grid.next_time(time - LATE, beats)
+
+
 ## item を、今のあとで最初に来る beats 拍ごとの線で出す。今がちょうど線の上ならその線で出す
 func add(item: Variant, beats: float) -> void:
 	var at := -INF
 	if _clock != null and _grid != null:
-		at = _grid.next_time(_clock.time(), beats)
+		at = line_time(_grid, _clock.time(), beats)
 	_pending.append({"item": item, "at": at})
 
 

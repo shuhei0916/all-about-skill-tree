@@ -66,10 +66,11 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	var stats := Stats.calculate(effects, {}, weapon)
 	var own := Stats.calculate([], {}, weapon)
 	var count := int(stats["projectile_count"])
+	var hits := Skills.rhythm(weapon).size()
 	var lines := [
 		{"label": "スキル", "text": Skills.label(weapon.get("skill", "shot")), "trend": 0},
 		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else "") \
-			+ (" × %d連射" % int(weapon["burst"]) if weapon.get("burst", 1) > 1 else "") + _scaling_text(weapon),
+			+ (" × %d%s" % [hits, "連撃" if Skills.is_melee(weapon.get("skill", "shot")) else "連射"] if hits > 1 else "") + _scaling_text(weapon),
 			["attack", "projectile_count"] + weapon.get("scaling", {}).keys(), stats, own),
 		_weapon_line("射程", "%d" % roundi(stats["range"]), ["range"], stats, own),
 	]

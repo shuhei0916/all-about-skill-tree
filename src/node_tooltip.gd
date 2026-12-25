@@ -37,6 +37,14 @@ var bbcode: String:
 	get:
 		return _label.text
 
+## 状態の言葉（Skills.KEYWORDS）の意味も出すか（Alt を押している間）。出ている説明にもすぐ効く
+var detailed := false:
+	set(value):
+		if detailed == value:
+			return
+		detailed = value
+		_compose()
+
 ## 見出しの左の絵
 var picture := TooltipPicture.new()
 
@@ -45,6 +53,8 @@ var _title := Label.new()
 var _subtitle := Label.new()
 var _label := RichTextLabel.new()
 var _style := StyleBoxFlat.new()
+## 本文の行（状態の言葉の下線と意味を付ける前）
+var _lines: Array[String] = []
 ## 符号の付いた数と、「×」の付いた倍率
 var _number_pattern := RegEx.create_from_string("[+-]\\d+(?:\\.\\d+)?%?|×\\d+(?:\\.\\d+)?")
 
@@ -167,8 +177,6 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 		var shown := _skill_damage_text(stats, values[key]) if values[key] is Dictionary else str(values[key])
 		detail = detail.replace("{%s}" % key, shown)
 	var lines: Array[String] = [detail]
-	if def.has("keyword"):
-		lines.append(_paint(Skills.KEYWORDS[def["keyword"]], COLOR_LABEL))
 	_show_body(lines)
 
 
@@ -191,10 +199,24 @@ func _set_header(title: String, title_color: Color, subtitle: String, subtitle_c
 
 
 func _show_body(lines: Array[String]) -> void:
-	_label.text = "\n".join(lines)
+	_lines = lines
+	_compose()
+	show()
+
+
+## 本文を組み立てる。状態の言葉に下線を引き、詳しくするときは出てきた言葉の意味を下に続ける
+func _compose() -> void:
+	var body := "\n".join(_lines)
+	var meanings := ""
+	for word: String in Skills.KEYWORDS:
+		if not body.contains(word):
+			continue
+		body = body.replace(word, "[u]%s[/u]" % word)
+		if detailed:
+			meanings += "\n" + _paint("%s：%s" % [word, Skills.KEYWORDS[word]], COLOR_LABEL)
+	_label.text = body + meanings
 	# 文章の長さが変わったので、大きさを中身に合わせて縮め直す
 	reset_size()
-	show()
 
 
 static func _paint(content: String, color: Color) -> String:
@@ -226,6 +248,12 @@ func _color_numbers(sentence: String) -> String:
 static func place_side(anchor: Rect2, tooltip_size: Vector2, bounds: Rect2, to_left: bool) -> Vector2:
 	var x := anchor.position.x - GAP - tooltip_size.x if to_left else anchor.end.x + GAP
 	return Vector2(x, anchor.position.y).clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
+
+
+## slot（スキルバーの枠）の上に、左端をそろえて出す位置。
+static func place_above(slot: Rect2, tooltip_size: Vector2, bounds: Rect2) -> Vector2:
+	return Vector2(slot.position.x, slot.position.y - tooltip_size.y - GAP) \
+		.clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
 
 
 ## カーソルの右下に出す位置。右や下にはみ出すときはカーソルの反対側に出し、それでもはみ出すなら bounds に収める。

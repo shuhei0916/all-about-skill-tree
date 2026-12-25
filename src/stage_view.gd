@@ -85,6 +85,8 @@ const WEAPON_KICK := 7.0
 const WEAPON_KICK_TIME := 0.12
 ## ストライクの武器が敵まで突き出して戻るまでの秒数
 const THRUST_TIME := 0.16
+## 薙ぐ武器がプレイヤーの周りを1周する秒数
+const SWEEP_TIME := 0.16
 ## 武器の絵の、前（狙う向き）にあたる向き。弓は弧の側（左）、ほかは上
 const WEAPON_FORWARD := {"short_bow": Vector2.LEFT, "long_bow": Vector2.LEFT, "far_bow": Vector2.LEFT}
 ## 手触りの演出（Brotato のプレイ動画に倣う）
@@ -298,15 +300,15 @@ func _update_skill_effects(delta: float) -> void:
 		_skill_effects.append({"cast": cast, "age": 0.0})
 
 
-## 叩きつけは広がる輪、狙うスキルは自分から敵への線、骨砕きの衝撃波は大きな輪。
+## 叩きつけと剣の薙ぎは広がる輪、狙うスキルは自分から敵への線、骨砕きの衝撃波は大きな輪。
 func _draw_skill_effects(view_scale: float) -> void:
 	for effect in _skill_effects:
 		var cast: Dictionary = effect["cast"]
 		var t: float = effect["age"] / SKILL_EFFECT_LIFETIME
 		var color: Color = SKILL_COLORS[cast["skill"]]
 		var origin := to_screen(_effect_origin(cast))
-		if cast["skill"] == "slam":
-			var radius: float = cast.get("radius", Skills.SLAM_RADIUS) * view_scale * lerpf(0.5, 1.0, sqrt(t))
+		if cast.has("radius"):
+			var radius: float = cast["radius"] * view_scale * lerpf(0.5, 1.0, sqrt(t))
 			draw_circle(origin, radius, Color(color, 0.25 * (1.0 - t)))
 			draw_arc(origin, radius, 0.0, TAU, 48, Color(color, 1.0 - t), 4.0, true)
 		for target: Vector2 in cast["targets"]:
@@ -393,7 +395,7 @@ func hit_flash(enemy: StageEnemy) -> float:
 	var now := stage.clock.time()
 	# 当たった時刻を曲の時計で表す（ウェーブの時刻と曲の時計は同じ速さで進む）
 	var hit_time := now - (stage.time - enemy.hit_at)
-	var since := now - stage.beat_grid.next_time(hit_time, HIT_BEATS)
+	var since := now - BeatQueue.line_time(stage.beat_grid, hit_time, HIT_BEATS)
 	return 1.0 if since >= -0.0001 and since < HIT_FLASH_TIME else 0.0
 
 
@@ -649,13 +651,21 @@ func weapon_transform(index: int) -> Transform2D:
 	var aim: Vector2 = stage.weapon_aims[index]
 	var since: float = stage.time - stage.weapon_fired_at[index]
 	var offset := 0.0
+	var center := stage.weapon_position(index)
 	if stage.weapon_fired_at[index] >= 0.0:
-		if stage.weapons[index].get("skill", "shot") == "strike":
+		if stage.weapon_sweeping[index]:
+			# プレイヤーの周りを1周して戻る
+			var t := clampf(since / SWEEP_TIME, 0.0, 1.0)
+			if t < 1.0:
+				center = stage.player_position
+				aim = aim.rotated(TAU * t)
+				offset = Stage.WEAPON_DISTANCE + stage.weapons[index]["range"] * 0.5 * sin(PI * t)
+		elif Skills.is_melee(stage.weapons[index].get("skill", "shot")):
 			# 打った敵まで突き出して戻る（Brotato の近接武器に倣う）
 			offset = stage.weapon_reach[index] * sin(PI * clampf(since / THRUST_TIME, 0.0, 1.0))
 		else:
 			offset = -WEAPON_KICK * clampf(1.0 - since / WEAPON_KICK_TIME, 0.0, 1.0)
-	var origin := to_screen(stage.weapon_position(index) + aim * offset)
+	var origin := to_screen(center + aim * offset)
 	var forward: Vector2 = WEAPON_FORWARD.get(id, Vector2.UP)
 	return Transform2D(aim.angle() - forward.angle(), Vector2.ONE * shrink, 0.0, origin)
 

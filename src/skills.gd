@@ -7,12 +7,16 @@ extends RefCounted
 ## 状態（スタン・烙印）はすぐに消える（Stage.STATUS_DURATION）ので、付けるスキルの直後に使うスキルを並べるのがよい。
 
 ## 武器の初期スキル -> 表示名と、短い説明、強化できる項目。射撃は弾を撃ち、ストライクは射程内の敵をすぐに打つ（弾は出ない）。
+## rhythm は1回撃つ間に攻撃を出す位置（拍。0.75 は付点8分音符のあと）。
 ## スキル列では WEAPON の枠に入り、装備中の武器の初期スキルになる
 const WEAPON_SKILLS := {
 	"shot": {"name": "射撃", "text": "いちばん近い敵に弾を撃つ", "mods": {"percent": "のダメージ"},
 		"detail": "いちばん近い敵に弾を撃ち {damage} のダメージ"},
 	"strike": {"name": "ストライク", "text": "いちばん近い敵を突く", "mods": {"percent": "のダメージ"},
 		"detail": "いちばん近い敵を突いて {damage} のダメージ"},
+	"thrust_sweep": {"name": "突き薙ぎ", "text": "近い敵を突き、続けて射程内の敵すべてを薙ぐ", "mods": {"percent": "のダメージ"},
+		"rhythm": [0.0, 0.75],
+		"detail": "いちばん近い敵を突き、続けて射程内の敵すべてを薙ぐ。どちらも {damage} のダメージ"},
 }
 
 ## 誰でも使える基本のスキル。ランの始めのスキル列に入っていて、ツリーのスキルと入れ替えて使う
@@ -27,28 +31,30 @@ const POTION_HEAL := 3
 ## 計算した値を入れる説明の型（{damage} などは skill_values のキー。カーソルを合わせたときに出す）。
 ## スキルはツリーのスキルのノード（kind "skill"）を取ると使えるようになり、その先のノードで強化する（Diablo 4 に倣う）。
 const DEFS := {
-	"slam": {"name": "叩きつけ", "text": "周りの敵すべてにダメージを与え、スタンさせる", "archetype": "warrior", "keyword": "stun",
+	"slam": {"name": "叩きつけ", "text": "周りの敵すべてにダメージを与え、スタンさせる", "archetype": "warrior",
 		"mods": {"percent": "のダメージ", "radius": "の範囲", "duration": "のスタンの時間"},
 		"damage": {"base": 12, "scaling": {"melee_damage": 150}},
 		"detail": "周りの敵すべてに {damage} のダメージを与えてスタンさせる"},
-	"brand": {"name": "烙印", "text": "近い敵3体に烙印を付ける", "archetype": "assassin", "keyword": "mark",
+	"brand": {"name": "烙印", "text": "近い敵3体に烙印を付ける", "archetype": "assassin",
 		"mods": {"percent": "のダメージ", "count": "を付ける数", "duration": "の烙印の時間"},
 		"damage": {"base": 4, "scaling": {"elemental_damage": 50}},
 		"detail": "近い敵{count}体に {damage} のダメージを与えて烙印を付ける"},
-	"shatter": {"name": "骨砕き", "text": "近い敵を打つ。スタンしていれば衝撃波が出る", "archetype": "warrior", "keyword": "stun",
+	"shatter": {"name": "骨砕き", "text": "近い敵を打つ。スタンしていれば衝撃波が出る", "archetype": "warrior",
 		"mods": {"percent": "のダメージ", "radius": "の衝撃波の範囲"},
 		"damage": {"base": 20, "scaling": {"melee_damage": 200}}, "burst": {"base": 30, "scaling": {"melee_damage": 300}},
 		"detail": "近い敵に {damage} のダメージ。スタンした敵なら周りに {burst} の衝撃波"},
-	"sweep": {"name": "薙ぎ払い", "text": "近い敵5体を打つ。烙印の敵には3倍", "archetype": "ranger", "keyword": "mark",
+	"sweep": {"name": "薙ぎ払い", "text": "近い敵5体を打つ。烙印の敵には3倍", "archetype": "ranger",
 		"mods": {"percent": "のダメージ", "count": "で打つ数"},
 		"damage": {"base": 10, "scaling": {"ranged_damage": 100}},
 		"detail": "近い敵{count}体に {damage} のダメージ。烙印の敵には {branded}"},
 }
-## スキルが付ける・使う状態（DEFS の keyword）の意味。説明の下に出す。
-## スタンは状態異常（それだけで効く）、烙印は印（PoE2 の Mark に倣い、それだけでは効かず、別のスキルが使って消す）
+## 状態の言葉 -> 意味。説明の中の言葉には下線を引き、意味は Alt を押している間だけ出す（NodeTooltip）。
+## スタン・盲目・毒は状態異常（それだけで効く）、烙印は印（PoE2 の Mark に倣い、それだけでは効かず、別のスキルが使って消す）
 const KEYWORDS := {
-	"stun": "スタン：動けず、触れてもダメージを与えない。骨砕きで衝撃波になる",
-	"mark": "烙印：薙ぎ払いで3倍のダメージを受ける",
+	"スタン": "動けず、触れてもダメージを与えない。骨砕きで衝撃波になる",
+	"烙印": "薙ぎ払いで3倍のダメージを受ける",
+	"盲目": "プレイヤーを見失ってうろつく。触れても50%で外れる",
+	"毒": "毎秒、受けた攻撃の30%のダメージを受け、動きが鈍る",
 }
 ## スキルの強化（効果の type "skill_mod"）の項目 -> 単位、ツリーで出る値の範囲、値に掛ける倍率。
 ## percent はダメージの倍率（%）に、radius は範囲に、count は数に足す。duration は付けた状態の残り時間に 0.1 秒単位で足す
@@ -139,6 +145,20 @@ static func label(skill: String) -> String:
 	return definition(skill)["name"]
 
 
+## weapon の初期スキルを1回撃つ間に、攻撃を出す位置（拍）。スキルに決まったリズムがなければ、1拍を連射の数で等分する
+## （2連射は8分音符、3連射は3連符、4連射は16分音符）。
+static func rhythm(weapon: Dictionary) -> Array[float]:
+	var result: Array[float] = []
+	var def: Dictionary = WEAPON_SKILLS[weapon.get("skill", "shot")]
+	if def.has("rhythm"):
+		result.assign(def["rhythm"])
+		return result
+	var burst := int(weapon.get("burst", 1))
+	for i in burst:
+		result.append(float(i) / burst)
+	return result
+
+
 ## スキルの強化の効果の説明。例:「叩きつけのダメージ +30%」
 static func describe_mod(effect: Dictionary) -> String:
 	var mod: Dictionary = MODS[effect["mod"]]
@@ -153,6 +173,11 @@ static func definition(skill: String) -> Dictionary:
 	if DEFS.has(skill):
 		return DEFS[skill]
 	return BASIC_SKILLS[skill] if BASIC_SKILLS.has(skill) else WEAPON_SKILLS[skill]
+
+
+## 武器の初期スキル skill が、弾を撃たずに武器で直接打つものか
+static func is_melee(skill: String) -> bool:
+	return skill != "shot"
 
 
 ## ダメージを与えるスキルか（ポーションは与えない）

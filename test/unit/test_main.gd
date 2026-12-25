@@ -156,6 +156,48 @@ func test_2つの指輪と比べても説明は画面に収まり重ならない
 	Input.flush_buffered_events()
 
 
+func _press_alt(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_ALT
+	event.keycode = KEY_ALT
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func test_Altを押している間だけスキルの状態の意味を出し枠に重ならない():
+	main._skills[3] = "slam"
+	main._refresh_skills()
+	main._skill_bar.slot_hovered.emit(3)
+	var meaning: String = Skills.KEYWORDS["スタン"]
+	assert_false(main._tooltip.text.contains(meaning))
+
+	_press_alt(true)
+	await wait_process_frames(3)
+	assert_string_contains(main._tooltip.text, meaning)
+	var rect: Rect2 = main._tooltip.get_global_rect()
+	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(rect), str(rect))
+	assert_false(rect.intersects(main._skill_bar.get_global_rect()), "行が増えても枠を隠さない")
+
+	_press_alt(false)
+	await wait_process_frames(3)
+	assert_false(main._tooltip.text.contains(meaning))
+
+
+func test_戦闘中のスキルの説明もAltで詳しくなる():
+	main._skills[3] = "slam"
+	main._refresh_skills()
+	main._start_stage()
+	main._stage_view.skill_bar.slot_hovered.emit(3)
+
+	_press_alt(true)
+	await wait_process_frames(3)
+	var shown: String = main._battle_tooltip.text
+	_press_alt(false)
+
+	assert_string_contains(shown, Skills.KEYWORDS["スタン"])
+
+
 func test_次のウェーブに装備中の武器を渡す():
 	main._inventory.add(ItemGenerator.create("wand", "common"))
 	main._equipment.equip(main._inventory.items[0], main._inventory)

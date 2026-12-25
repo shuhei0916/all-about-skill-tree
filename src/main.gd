@@ -64,8 +64,9 @@ var _compare_tooltips: Array[NodeTooltip] = []
 var _hovered_item: Item
 ## 説明を出す行の範囲。横に出すときだけ使う（左右の欄の説明は、一覧を隠さないよう欄の外に出す）
 var _anchor := Rect2()
-## 説明を出す側: -1 なら _anchor の左、1 なら右、0 ならカーソルの近く
+## 説明を出す側: -1 なら _anchor の左、1 なら右、0 ならカーソルの近く、ANCHOR_ABOVE なら _anchor（スキルバーの枠）の上
 var _anchor_side := 0
+const ANCHOR_ABOVE := 2
 ## 取得できないノードをクリックしたときに、カーソルのそばに理由を出す
 var _floating_message: FloatingMessage
 ## ツリー上の最後のカーソル位置（画面の座標）。ツールチップをこの近くに出す
@@ -743,10 +744,9 @@ func _show_skill_tooltip(skill: String, weapon: Dictionary, rect: Rect2, tooltip
 	if tooltip == null:
 		tooltip = _tooltip
 	tooltip.show_skill(skill, _allocation.all_effects(), weapon)
-	var tooltip_size := tooltip.get_combined_minimum_size()
-	var bounds := get_viewport_rect()
-	tooltip.position = Vector2(rect.position.x, rect.position.y - tooltip_size.y - 6.0) \
-		.clamp(bounds.position, (bounds.end - tooltip_size).max(bounds.position))
+	_anchor = rect
+	_anchor_side = ANCHOR_ABOVE
+	_move_tooltip(tooltip)
 
 
 ## 戦闘中のスキルバーの枠にカーソルを合わせた（外れたら -1）。ショップの画面と同じ説明を出す
@@ -796,6 +796,19 @@ func _place_compare() -> void:
 	_tooltip.position = positions[0]
 	for i in shown.size():
 		shown[i].position = positions[i + 1]
+
+
+## Alt を押している間だけ、出ている説明に状態の言葉の意味を足す。
+## Alt+Tab で離したことが届かなくても戻るよう、押しているかを毎フレーム見る。
+func _process(_delta: float) -> void:
+	var detailed := Input.is_physical_key_pressed(KEY_ALT)
+	if _tooltip.detailed == detailed:
+		return
+	for tooltip: NodeTooltip in [_tooltip, _battle_tooltip] + _compare_tooltips:
+		tooltip.detailed = detailed
+	for tooltip: NodeTooltip in [_tooltip, _battle_tooltip]:
+		if tooltip.visible:
+			_move_tooltip(tooltip)
 
 
 ## Shift の押し下げと離しは、どの画面部品がフォーカスを持っていても受け取る。
@@ -896,10 +909,14 @@ func _anchor_to(panel: Control, y: float, side: int) -> void:
 	_anchor_side = side
 
 
-func _move_tooltip() -> void:
-	var tooltip_size := _tooltip.get_combined_minimum_size()
+func _move_tooltip(tooltip: NodeTooltip = null) -> void:
+	if tooltip == null:
+		tooltip = _tooltip
+	var tooltip_size := tooltip.get_combined_minimum_size()
 	if _anchor_side == 0:
-		_tooltip.position = NodeTooltip.place(_cursor, tooltip_size, get_viewport_rect())
+		tooltip.position = NodeTooltip.place(_cursor, tooltip_size, get_viewport_rect())
+	elif _anchor_side == ANCHOR_ABOVE:
+		tooltip.position = NodeTooltip.place_above(_anchor, tooltip_size, get_viewport_rect())
 	else:
-		_tooltip.position = NodeTooltip.place_side(_anchor, tooltip_size, get_viewport_rect(), _anchor_side < 0)
+		tooltip.position = NodeTooltip.place_side(_anchor, tooltip_size, get_viewport_rect(), _anchor_side < 0)
 	_place_compare()

@@ -315,3 +315,50 @@ func test_弾を広げる角度は武器ごとに変えられる():
 	var angles := stage.projectiles.map(func(p: StageProjectile): return rad_to_deg(p.velocity.angle()))
 	angles.sort()
 	assert_almost_eq(angles[2] - angles[0], 40.0, 0.5)
+
+
+# --- 剣（付点のリズム「ターンタ」で、突きと薙ぎを続けて出す） ---
+
+const SWORD := {"damage": 6, "skill": "thrust_sweep", "range": 200}
+
+
+func test_剣は拍の頭でいちばん近い敵だけを突き付点8分音符のあとに射程内の敵すべてを薙ぐ():
+	var stage := _stage([SWORD])
+	var near := _target(stage, 100)
+	var middle := _target(stage, 150)
+	var outside := _target(stage, 260)
+
+	_run(stage, BEAT + 0.7)
+	assert_almost_eq(100000.0 - near.hp, 6.0, 0.01, "突き")
+	assert_eq(middle.hp, 100000.0, "突きは1体だけ")
+
+	_run(stage, 0.1)
+	assert_almost_eq(100000.0 - near.hp, 12.0, 0.01, "薙ぎも突きと同じダメージ")
+	assert_almost_eq(100000.0 - middle.hp, 6.0, 0.01)
+	assert_eq(outside.hp, 100000.0, "射程の外には当たらない")
+	assert_eq(stage.projectiles.size(), 0)
+
+
+func test_剣の薙ぎは曲のテンポに合わせて付点8分音符の位置で出る():
+	var stage := _stage([SWORD])
+	stage.beat_grid = BeatGrid.new(120.0)
+	_target(stage, 100)
+	var times: Array[float] = []
+	for i in roundi(0.95 * 120.0):
+		stage.step(1.0 / 120.0, Vector2.ZERO)
+		for event in stage.take_events():
+			if event == "strike":
+				times.append(stage.time)
+
+	assert_eq(times.size(), 2)
+	assert_almost_eq(times[1] - times[0], 0.375, 2.0 / 120.0, "BPM 120 の付点8分音符")
+
+
+func test_薙ぎは届く範囲の輪を残す():
+	var stage := _stage([SWORD])
+
+	_run(stage, BEAT + 0.8)
+
+	var rings := stage.take_casts().filter(func(c): return c.has("radius"))
+	assert_eq(rings.size(), 1, "突きには輪がない")
+	assert_almost_eq(float(rings[0]["radius"]), 200.0, 0.01)

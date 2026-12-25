@@ -56,6 +56,14 @@ static func draw(canvas: CanvasItem, base_id: String, rect: Rect2, alpha := 1.0)
 			canvas.draw_colored_polygon(PackedVector2Array([
 				Vector2(c.x, rect.position.y), Vector2(c.x + half, c.y + h * 0.15), Vector2(c.x - half, c.y + h * 0.15)]), Color(blade, alpha))
 			canvas.draw_line(Vector2(c.x, c.y + h * 0.15), Vector2(c.x, rect.end.y), Color(Color("8a6a4a"), alpha), 5.0)
+		"sword":
+			# 剣: 長い刃と横に張り出した鍔
+			var guard := c.y + h * 0.2
+			canvas.draw_colored_polygon(PackedVector2Array([
+				Vector2(c.x, rect.position.y), Vector2(c.x + w * 0.16, rect.position.y + h * 0.12), Vector2(c.x + w * 0.16, guard),
+				Vector2(c.x - w * 0.16, guard), Vector2(c.x - w * 0.16, rect.position.y + h * 0.12)]), Color(Color("d9dce6"), alpha))
+			canvas.draw_line(Vector2(c.x, guard), Vector2(c.x, rect.end.y), Color(Color("8a5a32"), alpha), 6.0)
+			canvas.draw_line(Vector2(c.x - w * 0.4, guard), Vector2(c.x + w * 0.4, guard), Color(Color("e2b53e"), alpha), 5.0)
 		"blood_sickle":
 			canvas.draw_arc(c, minf(w, h) * 0.4, PI, TAU + 0.4, 24, Color(Color("d0405a"), alpha), 6.0)
 			canvas.draw_line(Vector2(c.x - w * 0.4, c.y), Vector2(c.x - w * 0.1, rect.end.y), glyph, 5.0)
