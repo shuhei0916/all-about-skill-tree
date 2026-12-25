@@ -44,10 +44,11 @@ Godot 4.7 の GDScript。Brotato のようなウェーブ制のサバイバル�
 - 人を指すときは、代名詞が分からなければ they/them
 
 ## クラウドの環境で動かすとき
-- Godot はリポジトリに入っていない。`tools/find_godot.sh` は、環境変数 `GODOT` → PATH の `godot` / `godot4` → よくある設置場所の順で探す。Linux なら Godot 4.7 の公式ビルド（`Godot_v4.7-stable_linux.x86_64`）を置いて `GODOT` に指すか、PATH に `godot` として置く
+- Godot はリポジトリに入っていない。Linux では `tools/install_godot_linux.sh` を1回流すと公式ビルド（4.7）が入り、`tools/find_godot.sh` が見つける。探す順は、環境変数 `GODOT` → PATH の `godot` / `godot4` → よくある設置場所
 - テスト: `tools/run_tests.sh`（全体）、`tools/run_tests.sh -gselect=test_stage.gd`。2026-12-25 時点で 756 件すべて通る
 - シーンツリーでの動作確認: `tools/dump_tree.sh "--do=call:_start_stage;wait:60" --depth=1`（ヘッドレス）
-- スクリーンショット（tools/screenshot.sh）は、Windows では見えないデスクトップで撮る。Linux では描画ありで起動するので、画面のない環境では `xvfb-run` などの仮想ディスプレイが要る。用意できなければ見た目の確認はユーザーに頼む
+- スクリーンショット（tools/screenshot.sh）は、Windows では見えないデスクトップ、Linux では仮想ディスプレイ（`xvfb-run`）で撮る。使い方は同じ。クラウドの環境には xvfb-run が入っている。GPU が無いので OpenGL（gl_compatibility）でソフトウェア描画する（2026-12-25 にツリー画面を Forward+ と目で見比べて、違いは見つからなかった。シェーダーや HDR を入れたら確かめ直す）
+- tools のスクリプトを変えたら `tools/test/test_tools.sh`（偽物の Godot と xvfb-run で確かめるテスト。Linux 用）
 
 ## 先行研究（スキルツリーの自動生成。2026-12-22 に調査）
 既存研究はツリーの「形」だけを扱い、ノードの中身の割り当ては範囲外。遺伝で中身どうしを関係づけるこのゲームのやり方が独自性になる。ユーザーは研究に結びつけることに関心がある。詳しくは todo.md の「研究から」。
@@ -58,4 +59,4 @@ Godot 4.7 の GDScript。Brotato のようなウェーブ制のサバイバル�
 - 似たゲーム Path of Broken Builds: https://store.steampowered.com/app/5046870
 
 ## 次にやること
-todo.md の「次にやる」の上から。2026-12-25 時点の提案順は、多段ヒットの防止（16分音符に1回だけダメージを受ける）→ ドロップ率とレアリティの見直し → 敵の数の合わせ直し → 力尽きたときのスローモーション → 効果音の作り直し。
+todo.md の「次にやる」の上から。2026-12-25 時点の提案順は、ドロップの手応えの確認（確率の見直しは済み） → 敵の数の合わせ直し → 力尽きたときのスローモーション → 効果音の作り直し。多段ヒットの防止は後回しにした（ユーザーの判断。todo.md の「検討中」）。
