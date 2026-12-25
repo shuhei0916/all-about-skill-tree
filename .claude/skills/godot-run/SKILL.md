@@ -17,7 +17,8 @@ Godot は原則 **ヘッドレス** で実行する（ウィンドウを開か�
 2. PATH 上の `godot` / `godot4`
 3. よくある設置場所（`C:\Tools\Godot*` など。Windows ではコンソール版 `*_console.exe` を優先）
 
-見つからない場合は推測で探し回らず、ユーザーに `GODOT` の設定を依頼する。
+Linux（クラウドの環境）で見つからない場合は `tools/install_godot_linux.sh` で入れる。
+それ以外で見つからない場合は推測で探し回らず、ユーザーに `GODOT` の設定を依頼する。
 
 ## テスト実行
 
@@ -111,6 +112,7 @@ tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/tree.png;cal
 
 - 引数は dump_tree.sh と同じで、`shot:<絶対パス.png>` ステップで画面を保存する（Read で画像を見られる）。1回の起動で何枚でも撮れる。
 - Windows では見えない別のデスクトップで起動する（`tools/run_hidden.ps1`）ので、ウィンドウは画面に出ず、フォーカスも奪わない。
+- Linux では仮想ディスプレイ（`xvfb-run`）の中で起動する。画面も GPU も要らないので、クラウドの環境でもそのまま撮れる。
 - 音は出ない（`--audio-driver Dummy` で起動する）。ヘッドレスの dump_tree.sh・run_tests.sh も同じく無音。
 - 解像度は環境変数 `RESOLUTION`（既定 1280x720）。環境変数 `TIMEOUT`（秒、既定 120）を過ぎたら強制終了する。
 - 出力（シーンツリーや `print`）はゲームの終了後にまとめて表示される。
@@ -124,6 +126,6 @@ tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/tree.png;cal
 - マウスの入力イベントは **ウィンドウの座標** で送る。画面の伸縮（stretch）があるので、キャンバスの座標には `scene.get_viewport().get_final_transform()` を掛ける（`move:` / `click:` ステップはウィンドウの座標として扱われる）。
 - 最初のマウス移動は「ウィンドウに入った」扱いになり、ホバーの判定に届かない。数フレームに分けて何回か送る（`tools/scenarios/hover_node.gd` 参照）。
 - 見えないデスクトップでは OS のカーソル位置が壊れた値になるので、`get_global_mouse_position()` に頼るコードはそこで正しく動かない。入力イベントの位置を使う。
-- ツール本体は `tools/dump_scene_tree.gd`。足りない機能はそちらに追加する。
+- ツール本体は `tools/dump_scene_tree.gd`。足りない機能はそちらに追加する。`tools/*.sh` を変えたら `tools/test/test_tools.sh` を流す（Linux 用）。
 - `tools/run_hidden.ps1` は ASCII のみで書くこと（Windows PowerShell 5.1 は BOM なし UTF-8 を読み違える）。
 
