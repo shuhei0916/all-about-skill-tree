@@ -27,28 +27,30 @@ const POTION_HEAL := 3
 ## 計算した値を入れる説明の型（{damage} などは skill_values のキー。カーソルを合わせたときに出す）。
 ## スキルはツリーのスキルのノード（kind "skill"）を取ると使えるようになり、その先のノードで強化する（Diablo 4 に倣う）。
 const DEFS := {
-	"slam": {"name": "叩きつけ", "text": "周りの敵すべてにダメージを与え、スタンさせる", "archetype": "warrior", "keyword": "stun",
+	"slam": {"name": "叩きつけ", "text": "周りの敵すべてにダメージを与え、スタンさせる", "archetype": "warrior",
 		"mods": {"percent": "のダメージ", "radius": "の範囲", "duration": "のスタンの時間"},
 		"damage": {"base": 12, "scaling": {"melee_damage": 150}},
 		"detail": "周りの敵すべてに {damage} のダメージを与えてスタンさせる"},
-	"brand": {"name": "烙印", "text": "近い敵3体に烙印を付ける", "archetype": "assassin", "keyword": "mark",
+	"brand": {"name": "烙印", "text": "近い敵3体に烙印を付ける", "archetype": "assassin",
 		"mods": {"percent": "のダメージ", "count": "を付ける数", "duration": "の烙印の時間"},
 		"damage": {"base": 4, "scaling": {"elemental_damage": 50}},
 		"detail": "近い敵{count}体に {damage} のダメージを与えて烙印を付ける"},
-	"shatter": {"name": "骨砕き", "text": "近い敵を打つ。スタンしていれば衝撃波が出る", "archetype": "warrior", "keyword": "stun",
+	"shatter": {"name": "骨砕き", "text": "近い敵を打つ。スタンしていれば衝撃波が出る", "archetype": "warrior",
 		"mods": {"percent": "のダメージ", "radius": "の衝撃波の範囲"},
 		"damage": {"base": 20, "scaling": {"melee_damage": 200}}, "burst": {"base": 30, "scaling": {"melee_damage": 300}},
 		"detail": "近い敵に {damage} のダメージ。スタンした敵なら周りに {burst} の衝撃波"},
-	"sweep": {"name": "薙ぎ払い", "text": "近い敵5体を打つ。烙印の敵には3倍", "archetype": "ranger", "keyword": "mark",
+	"sweep": {"name": "薙ぎ払い", "text": "近い敵5体を打つ。烙印の敵には3倍", "archetype": "ranger",
 		"mods": {"percent": "のダメージ", "count": "で打つ数"},
 		"damage": {"base": 10, "scaling": {"ranged_damage": 100}},
 		"detail": "近い敵{count}体に {damage} のダメージ。烙印の敵には {branded}"},
 }
-## スキルが付ける・使う状態（DEFS の keyword）の意味。説明の下に出す。
-## スタンは状態異常（それだけで効く）、烙印は印（PoE2 の Mark に倣い、それだけでは効かず、別のスキルが使って消す）
+## 状態の言葉 -> 意味。説明の中の言葉には下線を引き、意味は Alt を押している間だけ出す（NodeTooltip）。
+## スタン・盲目・毒は状態異常（それだけで効く）、烙印は印（PoE2 の Mark に倣い、それだけでは効かず、別のスキルが使って消す）
 const KEYWORDS := {
-	"stun": "スタン：動けず、触れてもダメージを与えない。骨砕きで衝撃波になる",
-	"mark": "烙印：薙ぎ払いで3倍のダメージを受ける",
+	"スタン": "動けず、触れてもダメージを与えない。骨砕きで衝撃波になる",
+	"烙印": "薙ぎ払いで3倍のダメージを受ける",
+	"盲目": "プレイヤーを見失ってうろつく。触れても50%で外れる",
+	"毒": "毎秒、受けた攻撃の30%のダメージを受け、動きが鈍る",
 }
 ## スキルの強化（効果の type "skill_mod"）の項目 -> 単位、ツリーで出る値の範囲、値に掛ける倍率。
 ## percent はダメージの倍率（%）に、radius は範囲に、count は数に足す。duration は付けた状態の残り時間に 0.1 秒単位で足す

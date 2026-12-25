@@ -358,18 +358,53 @@ func test_スキルの説明は名前と計算したダメージと括弧の中�
 	assert_string_contains(tooltip.text, "周りの敵すべてに 12（12 + 1.5×", "括弧には計算式を出す")
 	assert_string_contains(tooltip.bbcode, Stats.icon_path("melee_damage"), "割合には伸びるステータスのアイコンを付ける")
 	assert_false(tooltip.bbcode.contains(Stats.icon_path("attack")), "攻撃力はすべてに掛かるので括弧には出さない")
-	assert_eq(tooltip.text.split("\n").size(), 4, "名前・種類・説明と、キーワードの意味の1行")
+	assert_eq(tooltip.text.split("\n").size(), 3, "名前・種類・説明だけ")
 
 
-func test_スキルの説明の下に付ける状態と使う状態の意味を出す():
-	for skill in ["slam", "shatter"]:
-		tooltip.show_skill(skill, [], SKILL_WEAPON)
-		assert_string_contains(tooltip.text, Skills.KEYWORDS["stun"], skill)
-	for skill in ["brand", "sweep"]:
-		tooltip.show_skill(skill, [], SKILL_WEAPON)
-		assert_string_contains(tooltip.text, Skills.KEYWORDS["mark"], skill)
+func test_状態の言葉には下線を引き意味は詳しい説明のときだけ出す():
+	for row in [["slam", "スタン"], ["shatter", "スタン"], ["brand", "烙印"], ["sweep", "烙印"]]:
+		tooltip.detailed = false
+		tooltip.show_skill(row[0], [], SKILL_WEAPON)
+		assert_string_contains(tooltip.bbcode, "[u]%s[/u]" % row[1], row[0])
+		assert_false(tooltip.text.contains(Skills.KEYWORDS[row[1]]), "普段は意味を出さない")
+
+		tooltip.detailed = true
+		assert_string_contains(tooltip.text, "%s：%s" % [row[1], Skills.KEYWORDS[row[1]]], "出ている説明がその場で変わる")
+
+		tooltip.detailed = false
+		assert_false(tooltip.text.contains(Skills.KEYWORDS[row[1]]), "戻すと消える")
+
+
+func test_状態に関わらない説明は詳しくしても変わらない():
 	tooltip.show_skill("strike", [], SKILL_WEAPON)
-	assert_false(tooltip.text.contains("スタン："), "状態に関わらないスキルには出さない")
+	var before := tooltip.bbcode
+
+	tooltip.detailed = true
+
+	assert_eq(tooltip.bbcode, before)
+	assert_false(before.contains("[u]"))
+
+
+func test_ノードの効果の状態にも下線を引き同じ状態の意味は1回だけ出す():
+	a.effects = [{"type": "on_hit", "chance": 20, "apply": "poison"},
+		{"type": "flat", "stat": "attack", "value": 20, "condition": "enemy_poisoned"},
+		{"type": "flat", "stat": "attack", "value": 20, "condition": "enemy_blinded"}]
+	tooltip.detailed = true
+
+	tooltip.show_node(a, allocation)
+
+	assert_eq(tooltip.bbcode.count("[u]毒[/u]"), 2)
+	assert_eq(tooltip.text.count(Skills.KEYWORDS["毒"]), 1)
+	assert_eq(tooltip.text.count(Skills.KEYWORDS["盲目"]), 1)
+
+
+func test_隠れている説明は詳しくしても現れない():
+	tooltip.show_skill("slam", [], SKILL_WEAPON)
+	tooltip.hide()
+
+	tooltip.detailed = true
+
+	assert_false(tooltip.visible)
 
 
 func test_スキルのダメージには攻撃力とスキルの強化が効く():
