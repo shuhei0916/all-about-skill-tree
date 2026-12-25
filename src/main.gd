@@ -620,7 +620,7 @@ func _start_stage() -> void:
 	if _bgm.has_music():
 		stage.use_music(_bgm.clock, _bgm.grid)
 	_bgm.muffle(false)
-	# スキルが2つそろうと曲が鳴りはじめ、スキルごとに楽器が加わる。変わるのは戦闘中（ショップの画面では今の曲のまま）
+	# ツリーのスキルが1つ入ると曲がビートから順に鳴り始め、スキルごとに楽器が加わる。変わるのは戦闘中（ショップの画面では今の曲のまま）
 	_bgm.set_skills(stage.skills)
 	_set_climax(stage)
 	# 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）

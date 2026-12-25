@@ -3,6 +3,7 @@ extends RefCounted
 ## コードで合成する曲。パート（キック・ベース・ハイハット・スネア・和音・アルペジオ・リード）を重ねて、16分音符を1つずつ書き出す。
 ## 4小節のコード進行（Am - F - C - G）を繰り返す。リードの決めのフレーズ（オリジナル・4小節）は、lead_start_bar 小節目から2回くり返して8小節だけ入る（ウェーブの山場）。
 ## 鳴らすパート（next_layers）とテンポ（next_bpm）は次の小節の頭から変わる。パートは RAMP_BARS 小節かけて少しずつ入り、消える。
+## 無音から鳴り始めるときは、ビート → ベース → 和音の順に時間をずらして入る（ENTRY_BARS）。
 ## 今どきの EDM に寄せた音色: 和音とリードは音程を少しずつずらした鋸波を重ねる（スーパーソウ）。キックのたびに一瞬小さくする（サイドチェインのうねり）。
 ## 同じ音は一度だけ合成して使い回す（毎回合成すると重い）。
 
@@ -13,6 +14,9 @@ const LAYERS: Array[String] = ["kick", "bass", "hat", "snare", "chords", "arp", 
 const BASE_LAYERS: Array[String] = ["kick", "bass"]
 ## パートが入りきる・消えきるまでの小節の数
 const RAMP_BARS := 2
+## 無音から鳴り始めたとき、パートが入り始めるまでに待つ小節の数（書いていないパートは待たない）。
+## いちばん短いウェーブ2（25秒、BPM 120 で約13小節）のうちに入りきるようにする
+const ENTRY_BARS := {"hat": 2, "snare": 2, "bass": 4, "chords": 8, "arp": 8}
 ## 全体の音量。重ねた音はなめらかに頭打ちにする（割れない）
 const GAIN := 0.75
 ## キックのたびに小さくする深さ（パートごと）と、元の大きさに戻るまでの拍の割合
@@ -51,6 +55,9 @@ var next_bpm: float
 var next_layers: Array
 ## リードの決めのフレーズを始める小節（曲の始めから数える）。-1 なら鳴らさない
 var lead_start_bar := -1
+## パートを鳴らし始めた小節（ENTRY_BARS を数える元）と、鳴らしている最中か
+var _entry_from := 0
+var _sounding := false
 ## 今のテンポで書き出した16分音符の数（テンポが変わると0から数え直す）
 var _steps := 0
 ## 曲の始めから書き出した16分音符の数（何小節目かを決める）
@@ -65,6 +72,9 @@ func _init(p_bpm: float, layers: Array = BASE_LAYERS) -> void:
 	bpm = p_bpm
 	next_bpm = p_bpm
 	next_layers = layers.duplicate()
+	# はじめから渡されたパートは、待たせずに鳴らす
+	_sounding = not layers.is_empty()
+	_entry_from = -ENTRY_BARS.values().max()
 	for layer in LAYERS:
 		var on := 1.0 if layers.has(layer) else 0.0
 		_gains[layer] = on
@@ -75,14 +85,18 @@ func _init(p_bpm: float, layers: Array = BASE_LAYERS) -> void:
 ## 次の16分音符1つ分の音を書き出す
 func render_step() -> PackedFloat32Array:
 	var step := _step_total % STEPS_PER_BAR
+	var bar := _step_total / STEPS_PER_BAR
 	if step == 0:
 		if not is_equal_approx(next_bpm, bpm):
 			bpm = next_bpm
 			_steps = 0
+		if not _sounding and not next_layers.is_empty():
+			_entry_from = bar
+		_sounding = not next_layers.is_empty()
 		for layer in LAYERS:
-			_targets[layer] = 1.0 if next_layers.has(layer) else 0.0
+			var entered: bool = bar >= _entry_from + ENTRY_BARS.get(layer, 0)
+			_targets[layer] = 1.0 if next_layers.has(layer) and entered else 0.0
 	var length := _step_frame(_steps + 1) - _step_frame(_steps)
-	var bar := _step_total / STEPS_PER_BAR
 	var lead_bar := (bar - lead_start_bar) % LEAD_RIFF.size() if lead_start_bar >= 0 and bar >= lead_start_bar and bar < lead_start_bar + LEAD_BARS else -1
 	var beat_frames := MIX_RATE * 60.0 / bpm
 	var beat_start := (step % 4) * beat_frames / 4.0

@@ -100,6 +100,45 @@ func test_パートは次の小節の頭から少しずつ入る():
 	assert_almost_eq(_rms(steady, 0, 2000), _rms(steady, beat, 2000), 0.0001, "入りきったら一定")
 
 
+## song を bars 小節進め、パートごとに音が入り始めた小節を返す
+func _entry_bars(song: SynthSong, bars: int) -> Dictionary:
+	var entered := {}
+	for bar in bars:
+		for i in SynthSong.STEPS_PER_BAR:
+			song.render_step()
+		for layer in SynthSong.LAYERS:
+			if song._gains[layer] > 0.0 and not entered.has(layer):
+				entered[layer] = bar
+	return entered
+
+
+func test_無音から鳴り始めるときはビートから順にパートが入る():
+	var song := SynthSong.new(120.0, [])
+	_entry_bars(song, 3)
+	song.next_layers = ["kick", "bass", "hat", "snare", "chords", "arp"]
+
+	assert_eq(_entry_bars(song, 10), {"kick": 0, "hat": 2, "snare": 2, "bass": 4, "chords": 8, "arp": 8},
+		"頼んだ小節から数える")
+
+
+func test_鳴っている曲に足したパートは順番を待たずに入る():
+	var song := SynthSong.new(120.0, [])
+	song.next_layers = ["kick", "bass"]
+	_entry_bars(song, 12)
+	song.next_layers = ["kick", "bass", "chords"]
+
+	assert_eq(_entry_bars(song, 1).get("chords"), 0)
+
+
+func test_いちど無音に戻すとまたビートから入る():
+	var song := SynthSong.new(120.0, ["kick", "bass"])
+	song.next_layers = []
+	_entry_bars(song, 3)
+	song.next_layers = ["kick", "bass"]
+
+	assert_eq(_entry_bars(song, 6), {"kick": 0, "bass": 4})
+
+
 func test_パートを外すと少しずつ消える():
 	var song := SynthSong.new(120.0, ["kick"])
 	_render_bars(song, 1)
