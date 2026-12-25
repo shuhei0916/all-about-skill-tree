@@ -6,7 +6,8 @@
 #
 # Windows では、見えない別のデスクトップでゲームを起動する（run_hidden.ps1）。
 # ウィンドウは画面に出ず、フォーカスも奪わないので、ほかの作業の邪魔にならない。
-# 環境変数 TIMEOUT（秒、既定 120）を過ぎたら強制終了する。
+# Linux では、仮想ディスプレイ（xvfb-run）の中で起動する。画面や GPU の無いクラウドの環境でも撮れる。
+# どちらも、環境変数 TIMEOUT（秒、既定 120）を過ぎたら強制終了し、124 で終わる。
 set -eu
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 PROJECT_DIR=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)
@@ -18,8 +19,22 @@ cd "$PROJECT_DIR"
 "$GODOT_BIN" --headless --import >/dev/null 2>&1 || true
 
 if ! command -v cygpath >/dev/null 2>&1 || ! command -v powershell >/dev/null 2>&1; then
-	# Windows 以外: 普通に起動する（ウィンドウが一瞬開く）
-	"$GODOT_BIN" --audio-driver Dummy --resolution "$RESOLUTION" --script res://tools/dump_scene_tree.gd -- "$@"
+	GAME_ARGS=(--audio-driver Dummy --resolution "$RESOLUTION")
+	SCRIPT_ARGS=(--script res://tools/dump_scene_tree.gd -- "$@")
+	if command -v xvfb-run >/dev/null 2>&1; then
+		# GPU も Vulkan も要らない OpenGL で描く（ソフトウェアでの描画。2D の見た目は Forward+ と変わらない）
+		status=0
+		xvfb-run -a -s "-screen 0 ${RESOLUTION}x24" timeout "$TIMEOUT" \
+			"$GODOT_BIN" "${GAME_ARGS[@]}" --rendering-method gl_compatibility "${SCRIPT_ARGS[@]}" || status=$?
+		[ "$status" -ne 124 ] || echo "FAILED: timed out after $TIMEOUT s (process killed)" >&2
+		exit "$status"
+	fi
+	if [ "$(uname -s 2>/dev/null)" != "Darwin" ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+		echo "画面がありません。xvfb-run を入れてください（Ubuntu なら apt-get install xvfb）" >&2
+		exit 1
+	fi
+	# 仮想ディスプレイが無ければ普通に起動する（ウィンドウが一瞬開く）
+	"$GODOT_BIN" "${GAME_ARGS[@]}" "${SCRIPT_ARGS[@]}"
 	exit $?
 fi
 

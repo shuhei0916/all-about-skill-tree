@@ -21,6 +21,7 @@ for pattern in \
 	"/c/Program Files/Godot*/Godot*_console.exe" \
 	"$HOME/Desktop/Godot*/Godot*_console.exe" \
 	"$HOME/Downloads/Godot*/Godot*_console.exe" \
+	"$HOME/.local/share/godot/Godot*_linux*" \
 	"/usr/local/bin/godot*" \
 	"/opt/godot*/godot*" \
 	"/Applications/Godot.app/Contents/MacOS/Godot"; do
@@ -32,5 +33,5 @@ for pattern in \
 	done
 done
 
-echo "Godot が見つかりません。環境変数 GODOT に実行ファイルのパスを設定してください。" >&2
+echo "Godot が見つかりません。環境変数 GODOT に実行ファイルのパスを設定してください（Linux なら tools/install_godot_linux.sh で入れられます）。" >&2
 exit 1
