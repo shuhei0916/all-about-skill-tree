@@ -53,8 +53,9 @@ const BASE := {
 	"knockback": 0,
 	## 倒した敵のEXPに掛ける倍率（%）
 	"exp_gain": 100,
-	## 敵を倒したときにアイテムが落ちる確率（%）。落ちるもののレアリティは、そのあとプレイヤーのレベルで決まる
-	"drop_rate": 12,
+	## 敵ごとのアイテムが落ちる確率（StageEnemy.KINDS の drop_rate）に足す値（%）。Stage.drop_chance を参照。
+	## 落ちるもののレアリティは、そのあとプレイヤーのレベルで決まる
+	"drop_rate": 0,
 	## 1回の攻撃で撃つ弾の数
 	"projectile_count": 1,
 	## 弾が貫ける敵の数

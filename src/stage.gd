@@ -105,6 +105,10 @@ var duration: float
 var time := 0.0
 ## false にすると敵が自動では湧かない（テスト用）
 var spawning := true
+## false にすると倒してもアイテムを落とさない（テスト用）
+var dropping := true
+## このウェーブで落ちたアイテムの数（拾っても減らない）。多いほど次が落ちにくくなる（drop_chance）
+var items_dropped := 0
 var player_position := ARENA_SIZE / 2.0
 var player_hp: float
 var player_max_hp: float
@@ -757,7 +761,8 @@ func _defeat(enemy: StageEnemy) -> void:
 	exp += whole
 	_exp_fraction -= whole
 	kills += 1
-	if _loot_rng.randf() * 100.0 < _stats()["drop_rate"]:
+	if dropping and _loot_rng.randf() < drop_chance(enemy.drop_rate, _stats()["drop_rate"], items_dropped):
+		items_dropped += 1
 		# ウェーブ中に溜めた EXP で上がった分も含めた、画面に出ているレベルで決める
 		var level: int = _level.preview(exp)["level"]
 		drop_item(enemy.position, ItemGenerator.generate(_loot_rng, level))
@@ -765,6 +770,13 @@ func _defeat(enemy: StageEnemy) -> void:
 		# アイテムと重ならないよう、少しずらして落とす
 		coins.append(enemy.position + Vector2(14, 10))
 	_trigger("kill", enemy.position)
+
+
+## 敵を倒したときにアイテムが落ちる確率（0〜1）。敵のドロップ率 enemy_rate にステータスのドロップ率 bonus を足し、
+## このウェーブで落ちた数 dropped + 1 で割る（Brotato の箱と同じ。1つ落ちると半分、2つ落ちると3分の1）。
+## 敵が増える後半でも、落ちる数は撃破数の平方根くらいでしか増えない
+static func drop_chance(enemy_rate: float, bonus: float, dropped: int) -> float:
+	return clampf((enemy_rate + bonus) / 100.0 / (1 + dropped), 0.0, 1.0)
 
 
 ## アイテムを落とす。レアなほど大きな曲の区切り（REVEAL_BEATS）まで待って現れる

@@ -460,9 +460,10 @@ func test_敵を倒すとドロップ率の確率でアイテムが落ちる():
 	assert_ne(stage.drops[0].item.base_id, "")
 
 
-func test_ドロップ率が0ならアイテムは落ちない():
+func test_ドロップを止めるとアイテムは落ちない():
 	var stage := _stage([NO_CRIT])
-	stage._effects.append({"type": "override", "stat": "drop_rate", "value": 0})
+	stage.dropping = false
+	stage._effects.append({"type": "override", "stat": "drop_rate", "value": 100})
 	var enemy := _target(stage, Vector2(100, 0))
 	enemy.hp = 1.0
 
@@ -472,12 +473,44 @@ func test_ドロップ率が0ならアイテムは落ちない():
 	assert_eq(stage.drops.size(), 0)
 
 
-func test_ドロップ率は1から2割くらいで倒した数に応じて落ちる():
+func test_敵の種類ごとにドロップ率がある():
+	assert_eq(StageEnemy.new(Vector2.ZERO, "chaser").drop_rate, 10.0)
+	assert_eq(StageEnemy.new(Vector2.ZERO, "charger").drop_rate, 15.0)
+	assert_eq(StageEnemy.new(Vector2.ZERO, "shooter").drop_rate, 15.0)
+
+
+func test_落ちる確率は敵のドロップ率とステータスの和を落ちた数で割ったもの():
+	# Brotato の箱と同じく、1つ落ちると半分、2つ落ちると3分の1になる
+	assert_almost_eq(Stage.drop_chance(10.0, 0.0, 0), 0.1, 0.0001)
+	assert_almost_eq(Stage.drop_chance(10.0, 5.0, 0), 0.15, 0.0001)
+	assert_almost_eq(Stage.drop_chance(10.0, 5.0, 1), 0.075, 0.0001)
+	assert_almost_eq(Stage.drop_chance(15.0, 0.0, 2), 0.05, 0.0001)
+
+
+func test_落ちる確率は0から1に収める():
+	assert_eq(Stage.drop_chance(10.0, 200.0, 0), 1.0)
+	assert_eq(Stage.drop_chance(10.0, -50.0, 0), 0.0)
+
+
+func test_ウェーブで落ちた数が増えるほど落ちにくくなる():
 	var stage := _stage()
-	for i in 1000:
-		var enemy := stage.spawn_enemy(Vector2.ZERO)
-		stage._defeat(enemy)
-	assert_between(stage.drops.size(), 50, 200)
+	for i in 400:
+		stage._defeat(stage.spawn_enemy(Vector2.ZERO))
+
+	# 期待値はおよそ sqrt(2 × 0.1 × 400) ≈ 9。減らなければ 40 前後になる
+	assert_between(stage.items_dropped, 4, 16)
+	assert_eq(stage.items_dropped, stage.drops.size())
+
+
+func test_拾っても落ちた数は減らない():
+	var stage := _stage()
+	stage._effects.append({"type": "override", "stat": "drop_rate", "value": 100})
+	stage._defeat(stage.spawn_enemy(stage.player_position))
+	stage.drops[0].reveal_at = -INF
+	stage.step(0.01, Vector2.ZERO)
+
+	assert_eq(stage.drops.size(), 0)
+	assert_eq(stage.items_dropped, 1)
 
 
 func test_落ちたアイテムに近づくと拾う():
@@ -596,7 +629,7 @@ func _drops_at_level(level: int, exp_in_stage := 0) -> Dictionary:
 	stage._effects.append({"type": "override", "stat": "drop_rate", "value": 100})
 	stage.exp = exp_in_stage
 	var rarities := {}
-	for i in 60:
+	for i in 400:
 		stage._defeat(stage.spawn_enemy(Vector2.ZERO))
 		stage.exp = exp_in_stage
 	for drop in stage.drops:
@@ -611,19 +644,6 @@ func test_落ちるアイテムのレアリティはプレイヤーのレベル�
 
 func test_ウェーブの途中で上がったレベルも落ちるアイテムに効く():
 	assert_true(_drops_at_level(1, 1000).has("legendary"))
-
-
-func test_ドロップ率はステータスで決まり拾う前のレアリティの抽選とは別():
-	var counts := {}
-	for bonus in [0, 40]:
-		var stage := Stage.new([{"type": "flat", "stat": "drop_rate", "value": bonus}], 3)
-		stage.spawning = false
-		for i in 1000:
-			stage._defeat(stage.spawn_enemy(Vector2(50, 50)))
-		counts[bonus] = stage.drops.size() / 1000.0
-
-	assert_almost_eq(counts[0], Stats.BASE["drop_rate"] / 100.0, 0.04)
-	assert_almost_eq(counts[40], (Stats.BASE["drop_rate"] + 40) / 100.0, 0.05)
 
 
 func test_敵を倒すとときどきクレジットを落とす():
