@@ -167,6 +167,39 @@ func test_リードの小節を決めなければ鳴らない():
 	assert_eq(_peak(_render_bars(SynthSong.new(120.0, ["lead"]), 8)), 0.0)
 
 
+func test_静かなときは次の小節の頭からビートを刻まず戻すと小節の頭ですぐ刻む():
+	var song := SynthSong.new(120.0, SynthSong.BEAT_LAYERS)
+	song.render_step()
+	song.next_calm = true
+	assert_gt(_peak(_render_bars(song, 1)), 0.0, "小節の途中では変わらない")
+	_render_bars(song, 1)
+
+	assert_eq(_peak(_render_bars(song, 2)), 0.0, "ビートだけなら無音")
+
+	song.next_calm = false
+	# 1ステップ進んだところから始めたので、次の小節の頭まで残りを進める
+	for i in SynthSong.STEPS_PER_BAR - 1:
+		song.render_step()
+	assert_gt(_peak(song.render_step()), 0.3, "フェードなしで戻る")
+
+
+func test_静かなときのベースと和音は小節の頭で1回だけ鳴らして伸ばす():
+	for layer in ["bass", "chords"]:
+		for bar in 4:
+			for step in SynthSong.STEPS_PER_BAR:
+				var voices := SynthSong._voices(layer, bar, step, -1, true)
+				assert_eq(voices.is_empty(), step != 0, "%s %d 小節目 %d" % [layer, bar, step])
+
+
+func test_静かなときの和音はキックに合わせてうねらない():
+	var song := SynthSong.new(120.0, ["chords"])
+	song.next_calm = true
+	var samples := _render_bars(song, 1)
+	var beat := SynthSong.MIX_RATE / 2
+
+	assert_gt(_rms(samples, beat + 100, 2000), _rms(samples, beat + beat * 3 / 4, 2000), "伸ばした音が静かに消えていくだけ")
+
+
 func test_和音はキックの直後に小さくなりうねる():
 	var song := SynthSong.new(120.0, ["chords"])
 	var samples := _render_bars(song, 1)
@@ -186,4 +219,6 @@ func test_前もって少しずつ合成しておけば鳴らすときに合成�
 	var song := SynthSong.new(150.0, SynthSong.LAYERS)
 	song.lead_start_bar = 1
 	_render_bars(song, 6)
+	song.next_calm = true
+	_render_bars(song, 4)
 	assert_eq(SynthSong._notes.size(), prepared)

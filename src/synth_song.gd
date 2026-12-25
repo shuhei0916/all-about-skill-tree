@@ -11,6 +11,8 @@ const MIX_RATE := Sfx.MIX_RATE
 const STEPS_PER_BAR := 16
 ## すべてのパート。鳴らす順に重ねる
 const LAYERS: Array[String] = ["kick", "bass", "hat", "snare", "chords", "arp", "lead"]
+## ビートを刻むパート
+const BEAT_LAYERS: Array[String] = ["kick", "hat", "snare"]
 const BASE_LAYERS: Array[String] = ["kick", "bass"]
 ## パートが入りきる・消えきるまでの小節の数
 const RAMP_BARS := 2
@@ -53,6 +55,9 @@ var bpm: float
 ## 次の小節から使うテンポとパート
 var next_bpm: float
 var next_layers: Array
+## 次の小節から静かにするか（ショップの画面）。ビートを刻まず、ベースと和音は小節の頭の長い音だけにする
+var next_calm := false
+var _calm := false
 ## リードの決めのフレーズを始める小節（曲の始めから数える）。-1 なら鳴らさない
 var lead_start_bar := -1
 ## パートを鳴らし始めた小節（ENTRY_BARS を数える元）と、鳴らしている最中か
@@ -87,6 +92,7 @@ func render_step() -> PackedFloat32Array:
 	var step := _step_total % STEPS_PER_BAR
 	var bar := _step_total / STEPS_PER_BAR
 	if step == 0:
+		_calm = next_calm
 		if not is_equal_approx(next_bpm, bpm):
 			bpm = next_bpm
 			_steps = 0
@@ -112,13 +118,13 @@ func render_step() -> PackedFloat32Array:
 		var buffer: PackedFloat32Array = _tails[layer]
 		if buffer.size() < length:
 			buffer.resize(length)
-		for voice in _voices(layer, bar % 4, step, lead_bar):
+		for voice in _voices(layer, bar % 4, step, lead_bar, _calm):
 			var note := _note(voice)
 			if buffer.size() < note.size():
 				buffer.resize(note.size())
 			for i in note.size():
 				buffer[i] += note[i]
-		var pump: float = PUMP.get(layer, 0.0)
+		var pump: float = 0.0 if _calm else PUMP.get(layer, 0.0)
 		for i in length:
 			# 入る・消えるときは、耳に自然に聞こえるよう音量の2乗で変える
 			var g := lerpf(g0, g1, float(i) / length)
@@ -141,9 +147,14 @@ func _step_frame(n: int) -> int:
 
 
 ## layer のパートが、コード進行の bar 小節目（0〜3）の step 番目の16分音符で鳴らす音（Sfx の声の書き方。長さはテンポによらない）。
-## lead_bar はリードのフレーズの何小節目か（-1 なら鳴らさない）
-static func _voices(layer: String, bar: int, step: int, lead_bar := -1) -> Array:
+## lead_bar はリードのフレーズの何小節目か（-1 なら鳴らさない）。calm なら静かなときの音
+static func _voices(layer: String, bar: int, step: int, lead_bar := -1, calm := false) -> Array:
 	var chord: Array = CHORDS[bar % 4]
+	if calm:
+		if BEAT_LAYERS.has(layer):
+			return []
+		if layer == "bass" or layer == "chords":
+			return _calm_voices(layer, bar) if step == 0 else []
 	match layer:
 		"kick":
 			if step % 4 == 0:
@@ -185,6 +196,13 @@ static func _voices(layer: String, bar: int, step: int, lead_bar := -1) -> Array
 	return []
 
 
+## 静かなときの、bar 小節目のベースと和音。小節の頭で鳴らして、ゆっくり消えるまで伸ばす（テンポが速くても次の和音と濁らない長さ）
+static func _calm_voices(layer: String, bar: int) -> Array:
+	var notes: Array = [BASS_ROOTS[bar % 4] * 2.0] if layer == "bass" else CHORDS[bar % 4]
+	var amp := 0.18 if layer == "bass" else 0.08
+	return notes.map(func(f: float): return {"dur": 2.4, "f": [f, f], "wave": "tri", "amp": amp, "attack": 0.08, "decay": 0.9})
+
+
 ## 曲で使う音を、budget_usec マイクロ秒を使い切るまで前もって合成する。すべて合成し終えていれば true。
 ## 初めて鳴らす瞬間にまとめて合成すると止まるので、曲が鳴る前から毎フレーム少しずつ進める
 static func warm(budget_usec: int) -> bool:
@@ -196,6 +214,10 @@ static func warm(budget_usec: int) -> bool:
 					for lead_bar in range(-1, LEAD_RIFF.size()):
 						for voice in _voices(layer, bar, step, lead_bar):
 							keys[str(voice)] = voice
+		for layer in ["bass", "chords"]:
+			for bar in 4:
+				for voice in _calm_voices(layer, bar):
+					keys[str(voice)] = voice
 		_all_voices = keys.values()
 	if _notes.is_empty():
 		_warm_index = 0

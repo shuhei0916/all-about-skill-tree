@@ -1,6 +1,7 @@
 extends RefCounted
 ## 合成した曲の確認用。曲を流して時計とテンポの変わり目を出し、書き出しにかかる時間を測る（初めての合成と、使い回すとき）。
-## 環境変数 OUT（フォルダの絶対パス）を渡すと、スキルが増えるにつれてパートが加わる20小節を WAV に書き出す（聞く用）。
+## 環境変数 OUT（フォルダの絶対パス）を渡すと、スキルが増えるにつれてパートが加わる20小節（synth_demo.wav）と、
+## 戦闘4小節 → ショップ4小節 → 戦闘2小節（calm_demo.wav）を書き出す（聞く用）。
 
 
 func run(scene: Node) -> void:
@@ -28,6 +29,7 @@ func run(scene: Node) -> void:
 	var out := OS.get_environment("OUT")
 	if out != "":
 		_save_demo("%s/synth_demo.wav" % out)
+		_save_calm_demo("%s/calm_demo.wav" % out)
 
 
 ## スキルが増えるにつれてパートが加わる20小節（BPM 128）。0小節目: 射撃と叩きつけ / 4小節目: 烙印 / 8小節目: 薙ぎ払い（スキル列が埋まりリードが加わる）。
@@ -42,6 +44,21 @@ func _save_demo(path: String) -> void:
 			song.next_layers = Bgm.layers_for(plan[bar])
 		for i in SynthSong.STEPS_PER_BAR:
 			samples.append_array(song.render_step())
+	_save_wav(samples, path)
+
+
+## ショップの画面での音量とくぐもりは音楽のバスで掛けるので、ここには入らない
+func _save_calm_demo(path: String) -> void:
+	var song := SynthSong.new(120.0, SynthSong.LAYERS)
+	var samples := PackedFloat32Array()
+	for bar in 10:
+		song.next_calm = bar >= 4 and bar < 8
+		for i in SynthSong.STEPS_PER_BAR:
+			samples.append_array(song.render_step())
+	_save_wav(samples, path)
+
+
+func _save_wav(samples: PackedFloat32Array, path: String) -> void:
 	var data := PackedByteArray()
 	data.resize(samples.size() * 2)
 	for i in samples.size():

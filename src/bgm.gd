@@ -2,7 +2,7 @@ class_name Bgm
 extends Node
 ## BGM。コードで合成した曲（SynthMusic）を流し、曲の時計と拍の格子をウェーブに渡して、スキルを曲の拍で撃たせる。
 ## スキル列にツリーのスキルが1つ入ると曲がビートから順に鳴り始め（SynthSong.ENTRY_BARS）、スキルごとに系統の楽器が加わって豪華になる。
-## 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）。ショップ（ツリー）の画面では、小さく、水の中のようにくぐもらせる。
+## 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）。ショップ（ツリー）の画面では、小さく、水の中のようにくぐもらせ、ビートを刻まない。
 
 signal song_changed
 
@@ -89,6 +89,7 @@ func play() -> void:
 	_ensure_reverb()
 	synth_music.start(Stage.DEFAULT_BPM)
 	synth_music.set_layers(_layers)
+	synth_music.song.next_calm = _muffled
 	if is_inside_tree():
 		synth_music.play()
 	_on_synth_changed()
@@ -121,9 +122,11 @@ func _on_synth_changed() -> void:
 	song_changed.emit()
 
 
-## on なら曲を小さくくぐもらせ、off なら元に戻す。seconds 秒かけて移る
+## on なら曲を小さくくぐもらせてビートも止め（次の小節の頭から。SynthSong.next_calm）、off なら元に戻す。seconds 秒かけて移る
 func muffle(on: bool, seconds := MUFFLE_SECONDS) -> void:
 	_muffled = on
+	if synth_music.song != null:
+		synth_music.song.next_calm = on
 	var volume := MUFFLED_VOLUME_DB if on else 0.0
 	var cutoff := MUFFLED_CUTOFF_HZ if on else OPEN_CUTOFF_HZ
 	if _tween != null:

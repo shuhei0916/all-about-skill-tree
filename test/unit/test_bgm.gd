@@ -63,6 +63,17 @@ func test_くぐもらせると小さく高い音を削りもどすと元に戻�
 	assert_false(bgm.is_muffled())
 
 
+func test_くぐもらせている間はビートを刻まない():
+	bgm.muffle(true, 0.0)
+	bgm.play()
+	assert_true(bgm.synth_music.song.next_calm, "流す前にくぐもらせた分も効く")
+
+	bgm.muffle(false, 0.0)
+	assert_false(bgm.synth_music.song.next_calm)
+	bgm.muffle(true, 0.0)
+	assert_true(bgm.synth_music.song.next_calm)
+
+
 # --- スキルがそろうほど曲が豪華になる ---
 
 func test_ツリーのスキルが入るまでは曲を鳴らさない():
