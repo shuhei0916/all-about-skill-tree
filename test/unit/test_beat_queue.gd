@@ -43,6 +43,14 @@ func test_ちょうど線の上で起きたものはその線で出す():
 	assert_eq(queue.take_due(), ["hit"])
 
 
+func test_線を過ぎた直後のフレームで起きたものはその線で出す():
+	# 拍の線で撃つ攻撃は、線をまたいだあとのフレームで当たる
+	clock.advance(0.77)
+	queue.add("hit", 0.25)
+
+	assert_eq(queue.take_due(), ["hit"], "0.75 秒の線のもの")
+
+
 func test_時計がなければすぐに出す():
 	var immediate := BeatQueue.new(null, null)
 	immediate.add("hit", 0.25)

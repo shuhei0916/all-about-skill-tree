@@ -65,6 +65,9 @@ const BASES := [
 		"knockback": 0, "projectile_count": 1, "pierce": 0, "life_steal": 0}, "effects": [
 		{"type": "flat", "stat": "crit_chance", "value": [15, 19, 23, 29, 35]},
 		{"type": "flat", "stat": "crit_damage", "value": [50, 60, 75, 90, 110]}]},
+	{"id": "sword", "name": "剣", "slot": "weapon", "from_rarity": "common", "size": Vector2i(1, 3), "weapon": { "scaling": {"melee_damage": 50}, "skill": "thrust_sweep",
+		"damage": [5, 7, 10, 14, 20], "range": 170,
+		"knockback": 3, "projectile_count": 1, "pierce": 0, "life_steal": 0}},
 	{"id": "double_barrel", "name": "二連散弾銃", "slot": "weapon", "from_rarity": "uncommon", "size": Vector2i(2, 3), "weapon": {
 		"scaling": {"ranged_damage": [80, 85, 90, 100]}, "damage": [4, 6, 8, 9],
 		"range": 260, "knockback": 8, "projectile_count": [4, 4, 4, 6], "spread": 7,

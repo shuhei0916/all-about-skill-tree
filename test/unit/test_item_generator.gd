@@ -78,7 +78,7 @@ func _values(item: Item) -> Dictionary:
 
 func _dps(item: Item) -> float:
 	var s := Stats.calculate(item.effects, {}, item.weapon)
-	return Stats.weapon_damage(s, item.weapon) * s["projectile_count"] * item.weapon.get("burst", 1) * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
+	return Stats.weapon_damage(s, item.weapon) * s["projectile_count"] * Skills.rhythm(item.weapon).size() * (1.0 + s["crit_chance"] / 100.0 * (s["crit_damage"] / 100.0 - 1.0))
 
 
 func test_武器の威力はレアリティが1つ上がるごとに2割以上上がる():
@@ -219,7 +219,7 @@ func test_三連銃は1回の攻撃で3発続けて撃つ():
 
 
 func test_近距離の武器は近距離ダメージで伸びる():
-	for id in ["mist_dagger", "blood_sickle", "keen_needle"]:
+	for id in ["mist_dagger", "blood_sickle", "keen_needle", "sword"]:
 		assert_true(ItemGenerator.create(id, "common").weapon["scaling"].has("melee_damage"), id)
 
 
@@ -229,3 +229,10 @@ func test_クリティカルの得意な武器は装備するとプレイヤー�
 	assert_eq(needle.effects, [
 		{"type": "flat", "stat": "crit_chance", "value": 35},
 		{"type": "flat", "stat": "crit_damage", "value": 110}])
+
+
+func test_剣は2回で近距離ダメージの100パーセントになるよう半分ずつ伸びる():
+	var weapon := ItemGenerator.create("sword", "common").weapon
+
+	assert_eq([weapon["skill"], weapon["scaling"]], ["thrust_sweep", {"melee_damage": 50}])
+	assert_eq(Skills.rhythm(weapon), [0.0, 0.75] as Array[float], "付点8分音符＋16分音符")

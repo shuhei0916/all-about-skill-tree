@@ -26,7 +26,10 @@ static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd :
 		var targets := 1
 		match skill:
 			"shot":
-				targets = mini(int(stats["projectile_count"]), crowd) * int(weapon.get("burst", 1))
+				targets = mini(int(stats["projectile_count"]), crowd) * Skills.rhythm(weapon).size()
+			"thrust_sweep":
+				# 突きの1体と、薙ぎの届く敵すべて
+				targets = 1 + crowd
 			"slam":
 				targets = crowd
 			"brand":

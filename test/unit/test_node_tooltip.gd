@@ -456,6 +456,13 @@ func test_連射の武器はダメージの後ろに連射の数を書く():
 	assert_string_contains(tooltip.text, "ダメージ：%d × 3連射" % ItemGenerator.create("burst_rifle", "common").weapon["damage"])
 
 
+func test_剣はダメージの後ろに2連撃と書く():
+	var sword := ItemGenerator.create("sword", "common")
+	tooltip.show_item(sword, Equipment.new())
+
+	assert_string_contains(tooltip.text, "ダメージ：%d × 2連撃（" % sword.weapon["damage"])
+
+
 func test_貫くたびに弱まる武器は貫通の行に減り方を書く():
 	tooltip.show_item(ItemGenerator.create("double_barrel", "uncommon"), Equipment.new())
 

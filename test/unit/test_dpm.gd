@@ -91,3 +91,10 @@ func test_同じスキルが2つの枠にあれば足しポーションと休み
 
 	assert_almost_eq(two, one * 2.0, 0.001)
 	assert_eq(Dpm.of_skills([], weapon, ["potion", "", "", ""]).get("potion", 0.0), 0.0)
+
+
+func test_剣は突きの1体と薙ぎの届く敵すべてに当たる():
+	var weapon := WEAPON.merged({"skill": "thrust_sweep"})
+
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], weapon, ["thrust_sweep"])["thrust_sweep"], 20.0 * PER_MINUTE, 0.001)
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], weapon, ["thrust_sweep"], 5)["thrust_sweep"], 60.0 * PER_MINUTE, 0.001)

@@ -7,12 +7,16 @@ extends RefCounted
 ## 状態（スタン・烙印）はすぐに消える（Stage.STATUS_DURATION）ので、付けるスキルの直後に使うスキルを並べるのがよい。
 
 ## 武器の初期スキル -> 表示名と、短い説明、強化できる項目。射撃は弾を撃ち、ストライクは射程内の敵をすぐに打つ（弾は出ない）。
+## rhythm は1回撃つ間に攻撃を出す位置（拍。0.75 は付点8分音符のあと）。
 ## スキル列では WEAPON の枠に入り、装備中の武器の初期スキルになる
 const WEAPON_SKILLS := {
 	"shot": {"name": "射撃", "text": "いちばん近い敵に弾を撃つ", "mods": {"percent": "のダメージ"},
 		"detail": "いちばん近い敵に弾を撃ち {damage} のダメージ"},
 	"strike": {"name": "ストライク", "text": "いちばん近い敵を突く", "mods": {"percent": "のダメージ"},
 		"detail": "いちばん近い敵を突いて {damage} のダメージ"},
+	"thrust_sweep": {"name": "突き薙ぎ", "text": "近い敵を突き、続けて射程内の敵すべてを薙ぐ", "mods": {"percent": "のダメージ"},
+		"rhythm": [0.0, 0.75],
+		"detail": "いちばん近い敵を突き、続けて射程内の敵すべてを薙ぐ。どちらも {damage} のダメージ"},
 }
 
 ## 誰でも使える基本のスキル。ランの始めのスキル列に入っていて、ツリーのスキルと入れ替えて使う
@@ -141,6 +145,20 @@ static func label(skill: String) -> String:
 	return definition(skill)["name"]
 
 
+## weapon の初期スキルを1回撃つ間に、攻撃を出す位置（拍）。スキルに決まったリズムがなければ、1拍を連射の数で等分する
+## （2連射は8分音符、3連射は3連符、4連射は16分音符）。
+static func rhythm(weapon: Dictionary) -> Array[float]:
+	var result: Array[float] = []
+	var def: Dictionary = WEAPON_SKILLS[weapon.get("skill", "shot")]
+	if def.has("rhythm"):
+		result.assign(def["rhythm"])
+		return result
+	var burst := int(weapon.get("burst", 1))
+	for i in burst:
+		result.append(float(i) / burst)
+	return result
+
+
 ## スキルの強化の効果の説明。例:「叩きつけのダメージ +30%」
 static func describe_mod(effect: Dictionary) -> String:
 	var mod: Dictionary = MODS[effect["mod"]]
@@ -155,6 +173,11 @@ static func definition(skill: String) -> Dictionary:
 	if DEFS.has(skill):
 		return DEFS[skill]
 	return BASIC_SKILLS[skill] if BASIC_SKILLS.has(skill) else WEAPON_SKILLS[skill]
+
+
+## 武器の初期スキル skill が、弾を撃たずに武器で直接打つものか
+static func is_melee(skill: String) -> bool:
+	return skill != "shot"
 
 
 ## ダメージを与えるスキルか（ポーションは与えない）

@@ -172,9 +172,11 @@ var weapon_aims: Array[Vector2] = []
 var weapon_fired_at: Array[float] = []
 ## ストライクで最後に打った敵までの距離（武器を突き出す長さ）。表示用
 var weapon_reach: Array[float] = []
+## 武器ごとの、最後の攻撃が薙ぎ（周りを1周）だったか。表示用
+var weapon_sweeping: Array[bool] = []
 ## スキル列の、次に撃つスキルの位置と攻撃ゲージ
 var skill_index := 0
-## 連射の残り {index（武器の番号）, left（残りの弾の数）, next（次に撃つ時刻）}
+## 続けて出す攻撃の残り {index（武器の番号）, hit（次は何回目か。0 から）, times（それぞれを出す時刻）}
 var _volleys: Array[Dictionary] = []
 ## 拍を数える時計と拍の格子。曲を流すときは Main が合成した曲の時計と格子に差し替える
 var clock: SongClock = TimerClock.new(INF)
@@ -211,6 +213,7 @@ func _init(player_effects: Array, seed: int, p_number := 1, p_level: PlayerLevel
 		weapon_aims.append(Vector2.RIGHT)
 		weapon_fired_at.append(-1.0)
 		weapon_reach.append(0.0)
+		weapon_sweeping.append(false)
 	_level = p_level if p_level != null else PlayerLevel.new()
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_align_duration()
@@ -406,26 +409,25 @@ func _weapon_target(index: int) -> Vector2:
 	return weapon_position(index) + weapon_aims[index] * 100.0
 
 
-## 武器の初期スキルを撃つ。連射の武器なら、撃つ間隔（1拍）を弾の数で均等に割った刻みで残りの弾を撃つ
-## （3連射は3連符、4連射は16分音符、2連射は8分音符）。刻みは拍の線の時刻から曲の時計で数える。
+## 武器の初期スキルを撃つ。2回目からの攻撃は、武器のリズム（Skills.rhythm）の位置で出す。
+## 位置は拍の線の時刻から曲の時計で数える。
 func _fire_weapon(target: Vector2) -> void:
 	_fire(0, target)
-	var burst := int(weapons[0].get("burst", 1))
-	if burst > 1:
-		var gap := _cast_step() / burst
-		var line_time := beat_grid.offset + _beat_line(clock.time()) * _cast_step()
-		_volleys.append({"index": 0, "left": burst - 1, "next": line_time + gap, "gap": gap})
+	var line_time := beat_grid.offset + _beat_line(clock.time()) * _cast_step()
+	var times := Skills.rhythm(weapons[0]).map(func(beat: float): return line_time + beat * _cast_step())
+	if times.size() > 1:
+		_volleys.append({"index": 0, "hit": 1, "times": times})
 
 
-## 連射の残りの弾を、刻みごとに撃つ。撃つたびに届く所でいちばん近い敵を狙い直し、いなければ今向いている方向に撃つ。
+## 残りの攻撃（連射の弾・剣の薙ぎ）を、決まった時刻に出す。撃つたびに届く所でいちばん近い敵を狙い直し、いなければ今向いている方向に撃つ。
 func _fire_volleys() -> void:
 	for volley in _volleys.duplicate():
-		while volley["left"] > 0 and clock.time() >= volley["next"] - 0.0001:
+		var times: Array = volley["times"]
+		while volley["hit"] < times.size() and clock.time() >= times[volley["hit"]] - 0.0001:
 			var index: int = volley["index"]
-			_fire(index, _weapon_target(index))
-			volley["left"] -= 1
-			volley["next"] += volley["gap"]
-		if volley["left"] <= 0:
+			_fire(index, _weapon_target(index), volley["hit"])
+			volley["hit"] += 1
+		if volley["hit"] >= times.size():
 			_volleys.erase(volley)
 
 
@@ -591,15 +593,19 @@ func weapon_position(index: int) -> Vector2:
 
 
 ## index 番目の武器の初期スキルで target を攻撃する。射撃なら投射物の数だけ扇状に弾を撃ち、ストライクならすぐに打つ。
-func _fire(index: int, target: Vector2) -> void:
+func _fire(index: int, target: Vector2, hit := 0) -> void:
 	var stats := _stats(null, weapons[index])
 	var muzzle := weapon_position(index)
 	var direction := muzzle.direction_to(target)
 	weapon_aims[index] = direction
 	weapon_fired_at[index] = time
+	weapon_sweeping[index] = false
 	var skill: String = weapons[index].get("skill", "shot")
 	var spec := Skills.damage_spec(skill, "damage", _effects, weapons[index])
-	if skill == "strike":
+	if skill == "thrust_sweep" and hit > 0:
+		_sweep_weapon(index, stats["range"], spec)
+		return
+	if Skills.is_melee(skill):
 		_events.append("strike")
 		var enemy := _nearest_enemy_within(stats["range"])
 		if enemy != null:
@@ -617,6 +623,16 @@ func _fire(index: int, target: Vector2) -> void:
 		projectile.weapon = weapons[index]
 		projectile.spec = spec.duplicate()
 		projectiles.append(projectile)
+
+
+## 剣の薙ぎ。プレイヤーから reach 以内の敵すべてを打つ
+func _sweep_weapon(index: int, reach: float, spec: Dictionary) -> void:
+	_events.append("strike")
+	weapon_sweeping[index] = true
+	_casts.append({"skill": "thrust_sweep", "position": player_position, "radius": reach,
+		"targets": [] as Array[Vector2], "bursts": [] as Array[Vector2]})
+	for enemy in _nearest_enemies(reach, enemies.size()):
+		_strike(enemy, weapons[index], spec, player_position.direction_to(enemy.position))
 
 
 func _move_projectiles(delta: float) -> void:

@@ -29,7 +29,7 @@ const COLOR_EXP := Color.WHITE
 const COLOR_BAR_BACK := Color(0.12, 0.12, 0.14, 0.9)
 ## スキルごとの枠の色
 const COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb"),
-	"shot": Color("9fd3ff"), "strike": Color("d9dce6"), "potion": Color("e04a5a")}
+	"shot": Color("9fd3ff"), "strike": Color("d9dce6"), "thrust_sweep": Color("d9dce6"), "potion": Color("e04a5a")}
 
 ## 並べる枠。{skill（"" は空き枠）, weapon（武器の初期スキルか）, charge（次に撃つまでの溜まり具合 0〜1）, active（溜めている最中か）}
 var entries: Array = []:

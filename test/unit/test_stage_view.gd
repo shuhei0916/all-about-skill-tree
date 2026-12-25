@@ -244,6 +244,23 @@ func test_ストライクの武器は打った敵まで突き出してから戻�
 	assert_almost_eq(back.x, rest.x, 0.01, "戻る")
 
 
+func test_剣は薙ぐときに武器を1周させて元の向きに戻す():
+	var armed := Stage.new([], 1, 1, null, [ItemGenerator.create("sword", "common").weapon])
+	armed.spawning = false
+	view.start(armed)
+	var rest: float = view.weapon_transform(0).get_rotation()
+	armed.weapon_fired_at[0] = armed.time
+	armed.weapon_sweeping[0] = true
+
+	armed.time += StageView.SWEEP_TIME / 2.0
+	var half: float = view.weapon_transform(0).get_rotation()
+	armed.time += StageView.SWEEP_TIME
+	var back: float = view.weapon_transform(0).get_rotation()
+
+	assert_almost_eq(absf(angle_difference(rest, half)), PI, 0.01)
+	assert_almost_eq(angle_difference(rest, back), 0.0, 0.01)
+
+
 func test_自分の周りに出すスキルの輪は動いても今のプレイヤーの位置に描く():
 	view._skill_effects = [{"cast": {"skill": "slam", "position": Vector2(100, 100), "targets": [], "bursts": []}, "age": 0.0}]
 	stage.player_position = Vector2(300, 200)
