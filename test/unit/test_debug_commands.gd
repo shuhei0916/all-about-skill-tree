@@ -87,6 +87,34 @@ func test_知らないコマンドは使えるコマンドを返す():
 		assert_string_contains(result, command)
 
 
+func test_skillで指定した枠にスキルを入れる():
+	var result := DebugCommands.run(main, "skill thorn_wall 2")
+
+	assert_eq(main._skills[1], "thorn_wall")
+	assert_string_contains(result, "とげの壁")
+	assert_eq(main._skill_bar.entries[1]["skill"], "thorn_wall", "スキルバーの表示も替わる")
+
+
+func test_skillで枠を省くと2番目の枠に入れる():
+	DebugCommands.run(main, "skill blast")
+
+	assert_eq(main._skills[1], "blast")
+
+
+func test_skillで知らないスキルや枠の外はエラーを返し何も変えない():
+	var before: Array[String] = main._skills.duplicate()
+
+	assert_string_contains(DebugCommands.run(main, "skill fireball"), "知らないスキル")
+	assert_string_contains(DebugCommands.run(main, "skill blast 5"), "枠")
+	assert_eq(main._skills, before)
+
+
+func test_skillの補完はスキル名を補う():
+	assert_eq(DebugCommands.complete("sk"), "skill ")
+	assert_eq(DebugCommands.complete("skill th"), "skill thorn_wall ")
+	assert_true(DebugCommands.candidates("skill ").has("potion"))
+
+
 func test_Tabの補完はコマンド名とアイテムの種類とレアリティを補う():
 	assert_eq(DebugCommands.complete("gi"), "give ")
 	assert_eq(DebugCommands.complete("give burst"), "give burst_rifle ")

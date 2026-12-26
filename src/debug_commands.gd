@@ -7,6 +7,7 @@ extends RefCounted
 const COMMANDS := {
 	"give": "give <種類> [レアリティ]　アイテムをインベントリに入れる",
 	"wave": "wave <番号>　次に遊ぶウェーブを変える",
+	"skill": "skill <スキル> [枠]　スキル列の枠（1〜4。省くと2）にスキルを入れる。ツリーで取っていなくてもよい",
 	"points": "points <数>　スキルポイントを足す",
 	"credits": "credits <数>　クレジットを足す",
 	"god": "god　無敵を切り替える（次のウェーブから）",
@@ -23,6 +24,8 @@ static func run(main: Node, line: String) -> String:
 	match words[0]:
 		"give":
 			result = _give(main, words)
+		"skill":
+			result = _skill(main, words)
 		"wave":
 			main._stage_number = clampi(_number(words), 1, StageRoute.LENGTH)
 			result = "次のウェーブを %d にした" % main._stage_number
@@ -68,7 +71,25 @@ static func _give(main: Node, words: PackedStringArray) -> String:
 	return "%s（%s）をインベントリに入れた" % [item.base_name, Item.RARITY_LABELS[rarity]]
 
 
-## line の最後の語の候補。1語目はコマンド、give の2語目はアイテムの種類、3語目はその種類のレアリティ。
+## スキル列の枠に、ツリーで取っていないスキルも入れる（試すため）。枠の番号は1から
+static func _skill(main: Node, words: PackedStringArray) -> String:
+	var skill := words[1] if words.size() > 1 else ""
+	if not _skill_names().has(skill):
+		return "知らないスキル: %s（%s）" % [skill, " ".join(_skill_names())]
+	var slot := int(words[2]) if words.size() > 2 else 2
+	if slot < 1 or slot > main._skills.size():
+		return "枠は 1〜%d" % main._skills.size()
+	main._skills[slot - 1] = skill
+	main._refresh_skills()
+	return "%d番目の枠を %s にした" % [slot, Skills.label(main._resolve_skill(skill))]
+
+
+## skill コマンドで入れられるもの: ツリーのスキル・ポーション・武器の初期スキルの枠
+static func _skill_names() -> Array:
+	return Skills.DEFS.keys() + Skills.BASIC_SKILLS.keys() + [Skills.WEAPON]
+
+
+## line の最後の語の候補。1語目はコマンド、give の2語目はアイテムの種類、3語目はその種類のレアリティ、skill の2語目はスキル。
 static func candidates(line: String) -> Array:
 	var words := line.split(" ")
 	var last := words[-1]
@@ -79,6 +100,8 @@ static func candidates(line: String) -> Array:
 		2:
 			if words[0] == "give":
 				options = ItemGenerator.BASES.map(func(b: Dictionary): return b["id"])
+			elif words[0] == "skill":
+				options = _skill_names()
 		3:
 			var base := ItemGenerator.find_base(words[1])
 			if words[0] == "give" and not base.is_empty():
