@@ -389,3 +389,9 @@ func test_ダメージは最後に四捨五入し攻撃力を掛けたあとで�
 
 	assert_eq(Stats.skill_damage(weak, spec), 1.0, "10 × 1% = 0.1 でも1")
 	assert_eq(Stats.skill_damage(Stats.calculate([]), {"base": 7, "scaling": {}, "multiplier": 1.3}), 9.0, "7 × 1.3 = 9.1")
+
+
+func test_工学を持ち基礎値は0で戦士の枝が伸ばす():
+	assert_eq(Stats.calculate([])["engineering"], 0.0)
+	assert_eq(Stats.describe([{"type": "flat", "stat": "engineering", "value": 2}]), "工学 +2")
+	assert_true(Archetype.STAT_WEIGHTS["warrior"].has("engineering"))

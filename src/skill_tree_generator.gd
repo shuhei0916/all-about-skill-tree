@@ -41,6 +41,7 @@ const FLAT_RANGE := {
 	"melee_damage": [1, 2],
 	"ranged_damage": [1, 2],
 	"elemental_damage": [1, 2],
+	"engineering": [1, 2],
 }
 ## 名前のないノータブルの flat の値の範囲。小ノードの範囲の上限以上にする
 const NOTABLE_FLAT_RANGE := {
@@ -62,6 +63,7 @@ const NOTABLE_FLAT_RANGE := {
 	"melee_damage": [2, 4],
 	"ranged_damage": [2, 4],
 	"elemental_damage": [2, 4],
+	"engineering": [2, 4],
 }
 
 ## キーストーンの候補。大きな利得と、それに見合う代償を持つ。
@@ -112,6 +114,9 @@ const KEYSTONES := [
 		{"type": "flat", "stat": "knockback", "value": 12},
 		{"type": "per", "from": "knockback", "unit": 1, "stat": "crit_damage", "value": 3},
 		{"type": "flat", "stat": "move_speed", "value": -20}]},
+	{"name": "要塞", "archetype": "warrior", "gene": "engineering", "effects": [
+		{"type": "flat", "stat": "engineering", "value": 9},
+		{"type": "flat", "stat": "move_speed", "value": -30}]},
 	{"name": "血の契り", "archetype": "assassin", "gene": "life_steal", "effects": [
 		{"type": "flat", "stat": "life_steal", "value": 15},
 		{"type": "flat", "stat": "hp", "value": -30}]},

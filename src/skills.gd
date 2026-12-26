@@ -47,10 +47,10 @@ const DEFS := {
 		"mods": {"percent": "のダメージ", "count": "で打つ数"},
 		"damage": {"base": 10, "scaling": {"ranged_damage": 100}},
 		"detail": "近い敵{count}体に {damage} のダメージ。烙印の敵には {branded}"},
-	"thorn_wall": {"name": "とげの壁", "text": "自分を囲むとげの壁を置く。押されて当たった敵は激突する", "archetype": "warrior",
-		"mods": {"percent": "の激突のダメージ", "radius": "の範囲", "duration": "の時間"},
+	"thorn_wall": {"name": "とげの壁", "text": "内側にとげの付いた壁を、輪に並べて1枚ずつ足す。押されて内側から当たった敵は激突する", "archetype": "warrior",
+		"mods": {"percent": "の激突のダメージ", "radius": "の輪の大きさ"},
 		"damage": {"base": 30, "scaling": {"melee_damage": 250}},
-		"detail": "自分を囲むとげの壁を{duration}秒置く。敵は越えられず、押されて当たると激突して {damage} のダメージ"},
+		"detail": "最初に置いた所を囲む輪に、とげの壁を{count}枚足す（最大8枚）。敵は壁を越えられず、押されて内側から当たると激突して {damage} のダメージ"},
 	"blast": {"name": "吹き飛ばし", "text": "周りの敵すべてを大きく押しのける", "archetype": "warrior",
 		"mods": {"percent": "のダメージ", "radius": "の範囲", "push": "の押す距離"},
 		"damage": {"base": 4, "scaling": {"melee_damage": 50}},
@@ -63,10 +63,10 @@ const KEYWORDS := {
 	"烙印": "薙ぎ払いで3倍のダメージを受ける",
 	"盲目": "プレイヤーを見失ってうろつく。触れても50%で外れる",
 	"毒": "毎秒、受けた攻撃の30%のダメージを受け、動きが鈍る",
-	"激突": "押されている敵がとげの壁に当たると止まり、とげの壁のダメージを受ける",
+	"激突": "押されている敵がとげの壁の内側に当たると止まり、とげの壁のダメージを受ける",
 }
 ## スキルの強化（効果の type "skill_mod"）の項目 -> 単位、ツリーで出る値の範囲、値に掛ける倍率。
-## percent はダメージの倍率（%）に、radius は範囲に、count は数に足す。duration は付けた状態（とげの壁なら壁）の残り時間に 0.1 秒単位で足す。
+## percent はダメージの倍率（%）に、radius は範囲（とげの壁なら輪の半径）に、count は数に足す。duration は付けた状態の残り時間に 0.1 秒単位で足す。
 ## push は吹き飛ばしの押す距離に足す
 const MODS := {
 	"percent": {"unit": "%", "range": [20, 40], "scale": 1.0},
@@ -94,11 +94,17 @@ const SHATTER_BURST_RADIUS := 90.0
 const SWEEP_RANGE := 260.0
 const SWEEP_COUNT := 5
 const BRAND_MULTIPLIER := 3.0
-## とげの壁: 自分を中心にこの半径の輪を置き、この秒数で消える。置けるのは1つで、撃ち直すと今の位置に置き直す。
-## 敵は輪を越えられない（プレイヤーは通れる。敵の弾も通る）
+## とげの壁: 内側にとげの付いた板（長さ・厚さ）。そのウェーブで最初に撃った位置を原点にし、原点からこの半径の輪の上の
+## THORN_WALL_SLOTS か所に、撃つたびに THORN_WALL_ORDER の順で1枚ずつ足す（向かい合う側から埋める）。壁はウェーブの終わりまで残る。
+## 敵は板を越えられないが、板と板の隙間は通れる（プレイヤーと敵の弾は板も通る）
 const THORN_WALL_RADIUS := 140.0
-const THORN_WALL_DURATION := 4.0
-## 激突: 残りのノックバックがこの距離以上ある敵が輪に当たると激突する（歩いて当たる・軽く押されただけでは激突しない）
+const THORN_WALL_SLOTS := 8
+const THORN_WALL_ORDER: Array[int] = [0, 4, 2, 6, 1, 5, 3, 7]
+const THORN_WALL_LENGTH := 64.0
+const THORN_WALL_THICKNESS := 12.0
+## 工学がこの値ごとに、とげの壁を一度に置く枚数が1枚増える
+const ENGINEERING_PER_WALL := 3
+## 激突: 残りのノックバックがこの距離以上ある敵が、板の内側に当たると激突する（歩いて当たる・軽く押されただけでは激突しない）
 const CRASH_MIN_PUSH := 30.0
 ## 吹き飛ばし: 自分を中心にこの半径の敵を、この距離だけ押す（武器のノックバックの上限 Stage.KNOCKBACK_LIMIT を超えて押せる）
 const BLAST_RADIUS := 130.0
@@ -116,8 +122,6 @@ static func reach(skill: String, radius_bonus := 0.0) -> float:
 			return SHATTER_RANGE
 		"sweep":
 			return SWEEP_RANGE
-		"thorn_wall":
-			return THORN_WALL_RADIUS + radius_bonus
 		"blast":
 			return BLAST_RADIUS + radius_bonus
 	return 0.0
@@ -152,11 +156,15 @@ static func skill_values(skill: String, effects: Array, weapon: Dictionary) -> D
 			values["branded"] = damage_spec(skill, "branded", effects, weapon)
 			values["count"] = SWEEP_COUNT + count
 		"thorn_wall":
-			var seconds := snappedf(THORN_WALL_DURATION + mod_total(effects, skill, "duration"), 0.1)
-			values["duration"] = str(int(seconds)) if is_equal_approx(seconds, roundf(seconds)) else str(seconds)
+			values["count"] = walls_per_cast(Stats.calculate(effects)["engineering"])
 		"blast":
 			values["push"] = int(BLAST_PUSH + mod_total(effects, skill, "push"))
 	return values
+
+
+## 工学が engineering のときに、とげの壁を一度に置く枚数
+static func walls_per_cast(engineering: float) -> int:
+	return 1 + maxi(floori(engineering / ENGINEERING_PER_WALL), 0)
 
 
 ## effects のうち、skill の強化 mod の合計（MODS の倍率を掛けたもの）

@@ -48,6 +48,8 @@ static func meaning(stat: String, value: float) -> Array[String]:
 			return ["武器の弾の数に加わる"]
 		"pierce":
 			return ["武器の貫通に加わる"]
+		"engineering":
+			return ["とげの壁を一度に %d 枚置く" % Skills.walls_per_cast(value)]
 	return []
 
 

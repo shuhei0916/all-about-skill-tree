@@ -118,8 +118,13 @@ var enemies: Array[StageEnemy] = []
 var projectiles: Array[StageProjectile] = []
 ## 敵が撃った弾
 var enemy_projectiles: Array[StageProjectile] = []
-## 置いてあるとげの壁（自分を囲む輪）: {center, radius, time_left（残り秒数）}。敵は輪を越えられない
+## 置いてあるとげの壁の板: {position（板の真ん中）, normal（輪の外向き）, length}。ウェーブの終わりまで残る。
+## 敵は板を越えられない（Stage._keep_off_walls）
 var walls: Array[Dictionary] = []
+## とげの壁を並べる輪の原点（そのウェーブで最初に置いた位置）と半径
+var wall_origin := Vector2.ZERO
+var _has_wall_origin := false
+var _wall_radius := Skills.THORN_WALL_RADIUS
 ## このウェーブで湧いた敵の数
 var spawned := 0
 ## それまでに湧いた敵の最大HPの合計（ウェーブの総HPを測る）
@@ -305,7 +310,6 @@ func step(delta: float, move: Vector2) -> void:
 	_pick_up()
 	_regenerate(delta)
 	_player_attack(delta)
-	_age_walls(delta)
 	_move_projectiles(delta)
 	_enemies_act(delta)
 	if state == State.FAILED:
@@ -541,10 +545,7 @@ func _cast(skill: String) -> void:
 				for enemy in _enemies_within(center, Skills.SHATTER_BURST_RADIUS + radius):
 					_skill_hit(enemy, Skills.damage_spec(skill, "burst", _effects, weapons[0]))
 		"thorn_wall":
-			# 置けるのは1つ。撃ち直すと今の位置に置き直す
-			cast["radius"] = Skills.THORN_WALL_RADIUS + radius
-			walls.assign([{"center": player_position, "radius": Skills.THORN_WALL_RADIUS + radius,
-				"time_left": Skills.THORN_WALL_DURATION + duration}])
+			add_walls(Skills.walls_per_cast(_stats()["engineering"]))
 		"blast":
 			cast["radius"] = Skills.BLAST_RADIUS + radius
 			var distance := Skills.BLAST_PUSH + _skill_mod(skill, "push")
@@ -962,15 +963,23 @@ func _enemies_act(delta: float) -> void:
 	_keep_off_walls(before)
 
 
-## とげの壁の残り時間を減らし、時間が来たものを消す
-func _age_walls(delta: float) -> void:
-	for wall in walls:
-		wall["time_left"] -= delta
-	walls = walls.filter(func(w: Dictionary): return w["time_left"] > 0.0001)
+## とげの壁を count 枚、輪の空いている場所に THORN_WALL_ORDER の順で足す。最初に置くときの位置を原点にし、
+## 輪の半径もそのときに決める。輪が埋まっていたら足さない。
+func add_walls(count: int) -> void:
+	if not _has_wall_origin:
+		_has_wall_origin = true
+		wall_origin = player_position
+		_wall_radius = Skills.THORN_WALL_RADIUS + _skill_mod("thorn_wall", "radius")
+	for i in count:
+		if walls.size() >= Skills.THORN_WALL_SLOTS:
+			return
+		var normal := Vector2.RIGHT.rotated(TAU * Skills.THORN_WALL_ORDER[walls.size()] / Skills.THORN_WALL_SLOTS)
+		walls.append({"position": wall_origin + normal * _wall_radius, "normal": normal, "length": Skills.THORN_WALL_LENGTH})
 
 
-## とげの壁を越えた敵を、動く前にいた側（輪の内か外）へ戻す。before は敵 -> [動く前の位置, 動く前の残りのノックバック]。
-## 押されている勢い（Skills.CRASH_MIN_PUSH 以上）で当たった敵は激突し、勢いが止まってとげの壁のダメージを受ける。
+## とげの壁の板を越えた・板に重なった敵を、動く前にいた側へ戻す。before は敵 -> [動く前の位置, 動く前の残りのノックバック]。
+## 板の端は丸く押し返すので、板と板の隙間は通れる。押されている勢い（Skills.CRASH_MIN_PUSH 以上）で
+## 板の内側（とげのある面）に当たった敵は激突し、勢いが止まってとげの壁のダメージを受ける。
 func _keep_off_walls(before: Dictionary) -> void:
 	if walls.is_empty():
 		return
@@ -979,18 +988,29 @@ func _keep_off_walls(before: Dictionary) -> void:
 			continue
 		var from: Vector2 = before[enemy][0]
 		for wall: Dictionary in walls:
-			var center: Vector2 = wall["center"]
-			var offset: Vector2 = enemy.position - center
-			var distance: float = offset.length()
-			var inside: bool = from.distance_to(center) < wall["radius"]
-			var limit: float = wall["radius"] - enemy.radius if inside else wall["radius"] + enemy.radius
-			if (inside and distance <= limit) or (not inside and distance >= limit):
-				continue
-			var direction: Vector2 = offset / distance if distance > 0.001 else center.direction_to(from)
-			if direction == Vector2.ZERO:
-				direction = Vector2.RIGHT
-			enemy.position = _clamp_to_arena(center + direction * limit, enemy.radius)
-			if before[enemy][1] >= Skills.CRASH_MIN_PUSH:
+			var center: Vector2 = wall["position"]
+			var normal: Vector2 = wall["normal"]
+			var tangent := normal.orthogonal()
+			var half: float = wall["length"] / 2.0
+			var reach: float = Skills.THORN_WALL_THICKNESS / 2.0 + enemy.radius
+			# 板を基準にした座標（x は板に沿う向き、y は外向き）
+			var local := Vector2((enemy.position - center).dot(tangent), (enemy.position - center).dot(normal))
+			var side := 1.0 if (from - center).dot(normal) >= 0.0 else -1.0
+			var on_face := false
+			if absf(local.x) <= half:
+				if absf(local.y) >= reach and signf(local.y) == side:
+					continue
+				# 面に重なったか、1ステップで反対側へ抜けた
+				local.y = side * reach
+				on_face = true
+			else:
+				var end := Vector2(signf(local.x) * half, 0.0)
+				var offset := local - end
+				if offset.length() >= reach:
+					continue
+				local = end + (offset.normalized() if offset.length() > 0.001 else Vector2(signf(local.x), 0.0)) * reach
+			enemy.position = _clamp_to_arena(center + tangent * local.x + normal * local.y, enemy.radius)
+			if on_face and side < 0.0 and before[enemy][1] >= Skills.CRASH_MIN_PUSH:
 				_crash(enemy)
 				break
 

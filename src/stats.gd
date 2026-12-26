@@ -5,7 +5,7 @@ extends RefCounted
 const NAMES: Array[String] = [
 	"hp", "attack", "defense", "speed", "crit_chance", "crit_damage", "move_speed", "range",
 	"dodge", "hp_regen", "life_steal", "knockback", "exp_gain", "drop_rate", "projectile_count", "pierce",
-	"melee_damage", "ranged_damage", "elemental_damage",
+	"melee_damage", "ranged_damage", "elemental_damage", "engineering",
 ]
 
 const LABELS := {
@@ -28,6 +28,7 @@ const LABELS := {
 	"melee_damage": "近距離ダメージ",
 	"ranged_damage": "遠距離ダメージ",
 	"elemental_damage": "属性ダメージ",
+	"engineering": "工学",
 }
 
 const BASE := {
@@ -64,6 +65,8 @@ const BASE := {
 	"melee_damage": 0,
 	"ranged_damage": 0,
 	"elemental_damage": 0,
+	## 設置物を強くする（Brotato のエンジニアリングに倣う）。とげの壁を一度に置く枚数が Skills.ENGINEERING_PER_WALL ごとに1枚増える
+	"engineering": 0,
 }
 
 ## 武器の基礎ダメージに足すステータス。武器は scaling（ステータス -> %）で、どれでどれだけ伸びるかを持つ
@@ -83,7 +86,7 @@ const CAPS := {"dodge": 60.0, "drop_rate": 100.0}
 const MINIMUMS := {
 	"hp": 1.0, "attack": 10.0, "speed": 10.0, "move_speed": 50.0, "range": 50.0, "projectile_count": 1.0,
 	"crit_chance": 0.0, "dodge": 0.0, "hp_regen": 0.0, "life_steal": 0.0, "pierce": 0.0,
-	"knockback": 0.0, "drop_rate": 0.0,
+	"knockback": 0.0, "drop_rate": 0.0, "engineering": 0.0,
 }
 
 ## 武器が自分の値を持つステータス（Brotato に倣う）。ツリーや装備で伸ばした分は、どの武器の値にも足される。
@@ -95,7 +98,7 @@ const WEAPON_STATS: Array[String] = [
 ## ステータスの一覧での分類。ノックバック・投射物の数・貫通は武器ごとのものなので、一覧には出さず武器の説明に出す
 const GROUPS := [
 	{"label": "生存", "stats": ["hp", "defense", "hp_regen", "life_steal"]},
-	{"label": "火力", "stats": ["attack", "melee_damage", "ranged_damage", "elemental_damage", "speed", "crit_chance", "crit_damage", "range"]},
+	{"label": "火力", "stats": ["attack", "melee_damage", "ranged_damage", "elemental_damage", "speed", "crit_chance", "crit_damage", "range", "engineering"]},
 	{"label": "機動", "stats": ["move_speed", "dodge"]},
 	{"label": "成長", "stats": ["exp_gain", "drop_rate"]},
 ]

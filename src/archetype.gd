@@ -11,7 +11,7 @@ const LABELS := {
 }
 ## 系統のノードが伸ばすステータスと、選ばれやすさの重み。EXP獲得量とドロップ率はどの系統にも入れず、まれに混ざるだけにする。
 const STAT_WEIGHTS := {
-	"warrior": {"attack": 3, "melee_damage": 3, "hp": 3, "defense": 3, "hp_regen": 2, "knockback": 2},
+	"warrior": {"attack": 3, "melee_damage": 3, "hp": 3, "defense": 3, "hp_regen": 2, "knockback": 2, "engineering": 2},
 	"ranger": {"ranged_damage": 3, "range": 3, "move_speed": 3, "dodge": 3, "pierce": 1},
 	"assassin": {"elemental_damage": 3, "crit_chance": 3, "crit_damage": 3, "speed": 3, "life_steal": 2},
 }

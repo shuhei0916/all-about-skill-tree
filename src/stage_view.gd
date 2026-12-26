@@ -76,12 +76,12 @@ const SKILL_COLORS := SkillBar.COLORS
 ## 画面の下の端とスキルバーの隙間
 const SKILL_BAR_MARGIN := 12.0
 const COLOR_BREAK := Color("ffcf5a")
-## とげの壁の輪の色ととげ（間隔と長さはアリーナの座標）。消える前のこの秒数で薄くなる
-const COLOR_WALL := Color("6b8a3a")
-const COLOR_WALL_SPIKE := Color("9be07a")
-const WALL_SPIKE_GAP := 22.0
-const WALL_SPIKE_LENGTH := 10.0
-const WALL_FADE_TIME := 0.5
+## とげの壁の板の色と、内側に並べるとげの数・幅・長さ（アリーナの座標）
+const COLOR_WALL := Color("8a6a44")
+const COLOR_WALL_SPIKE := Color("d9dce6")
+const WALL_SPIKES := 4
+const WALL_SPIKE_WIDTH := 10.0
+const WALL_SPIKE_LENGTH := 12.0
 const COLOR_BRAND := Color("ff5a6e")
 ## 戦闘中に浮かべる武器の絵の、長いほうの辺の長さ（アリーナの座標）と、撃った直後に手前へ引く距離・時間
 const WEAPON_LENGTH := 46.0
@@ -642,29 +642,25 @@ func _draw_range(center: Vector2, radius: float, arena: Rect2) -> void:
 		draw_colored_polygon(polygon, COLOR_RANGE)
 
 
-## とげの壁の輪。暗い縁の上に緑の輪を描き、内と外に向けてとげを並べる。消える直前は薄くなる
+## とげの壁の板。暗い縁の付いた木の板を描き、輪の内側の面にだけとげを並べる
 func _draw_walls(view_scale: float) -> void:
 	for wall in stage.walls:
-		var center := to_screen(wall["center"])
-		var radius: float = wall["radius"] * view_scale
-		var alpha := wall_alpha(wall)
-		draw_arc(center, radius, 0.0, TAU, 96, Color(COLOR_OUTLINE, alpha), 9.0 * view_scale, true)
-		draw_arc(center, radius, 0.0, TAU, 96, Color(COLOR_WALL, alpha), 5.0 * view_scale, true)
-		var spikes := maxi(int(TAU * wall["radius"] / WALL_SPIKE_GAP), 8)
-		for i in spikes:
-			var direction := Vector2.from_angle(TAU * i / spikes)
-			var side := direction.orthogonal() * 4.0 * view_scale
-			# 外向きと内向きを交互に
-			var tip := direction * (WALL_SPIKE_LENGTH if i % 2 == 0 else -WALL_SPIKE_LENGTH) * view_scale
-			var base := center + direction * radius
-			var spike := PackedVector2Array([base - side, base + tip, base + side])
-			draw_colored_polygon(spike, Color(COLOR_WALL_SPIKE, alpha))
-			draw_polyline(spike, Color(COLOR_OUTLINE, alpha), 1.5, true)
-
-
-## とげの壁の濃さ。残り WALL_FADE_TIME 秒から薄くなり、消えるときに 0
-static func wall_alpha(wall: Dictionary) -> float:
-	return clampf(wall["time_left"] / WALL_FADE_TIME, 0.0, 1.0)
+		var normal: Vector2 = wall["normal"]
+		var along: Vector2 = normal.orthogonal() * wall["length"] / 2.0
+		var across := normal * Skills.THORN_WALL_THICKNESS / 2.0
+		var center: Vector2 = wall["position"]
+		var board := PackedVector2Array([to_screen(center - along - across), to_screen(center + along - across),
+			to_screen(center + along + across), to_screen(center - along + across)])
+		for i in WALL_SPIKES:
+			# 内側の面から、原点に向けてとげを出す
+			var base := center - across + along * lerpf(-0.8, 0.8, (i + 0.5) / WALL_SPIKES)
+			var side := normal.orthogonal() * WALL_SPIKE_WIDTH / 2.0
+			var spike := PackedVector2Array([to_screen(base - side), to_screen(base - normal * WALL_SPIKE_LENGTH), to_screen(base + side)])
+			draw_colored_polygon(spike, COLOR_WALL_SPIKE)
+			draw_polyline(spike, COLOR_OUTLINE, 1.5, true)
+		draw_colored_polygon(board, COLOR_WALL)
+		board.append(board[0])
+		draw_polyline(board, COLOR_OUTLINE, 2.5 * view_scale, true)
 
 
 func _draw_player(center: Vector2, view_scale: float) -> void:

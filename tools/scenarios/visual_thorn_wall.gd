@@ -1,13 +1,13 @@
 extends RefCounted
-## 見た目確認用。スキル列をとげの壁・吹き飛ばしにしてウェーブを始め、輪の中と外に敵を置く。
-## 輪の中の敵が吹き飛ばされて輪に激突し、外の敵が輪の外で止まるところを見る。
+## 見た目確認用。工学9（一度に4枚）でスキル列をとげの壁・吹き飛ばしにしてウェーブを始め、輪の中と外に敵を置く。
+## 輪の中の敵が吹き飛ばされて板に激突し（隙間に飛んだ敵は抜ける）、外の敵が板の外で止まり隙間から入ってくるところを見る。
 ## 撮る瞬間は引数で選ぶ: 環境変数 THORN_WAIT（フレーム数。既定 50）
 
 
 func run(scene: Node) -> void:
 	scene._start_stage()
 	var view: StageView = scene._stage_view
-	var stage := Stage.new([], 1, 1)
+	var stage := Stage.new([{"type": "flat", "stat": "engineering", "value": 9}], 1, 1)
 	stage.spawning = false
 	stage.skills.assign(["thorn_wall", "blast", "", ""])
 	stage.beat_grid = BeatGrid.new(Stage.DEFAULT_BPM, Stage.SKILL_INTERVAL)
