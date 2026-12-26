@@ -76,6 +76,12 @@ const SKILL_COLORS := SkillBar.COLORS
 ## 画面の下の端とスキルバーの隙間
 const SKILL_BAR_MARGIN := 12.0
 const COLOR_BREAK := Color("ffcf5a")
+## とげの壁の輪の色ととげ（間隔と長さはアリーナの座標）。消える前のこの秒数で薄くなる
+const COLOR_WALL := Color("6b8a3a")
+const COLOR_WALL_SPIKE := Color("9be07a")
+const WALL_SPIKE_GAP := 22.0
+const WALL_SPIKE_LENGTH := 10.0
+const WALL_FADE_TIME := 0.5
 const COLOR_BRAND := Color("ff5a6e")
 ## 戦闘中に浮かべる武器の絵の、長いほうの辺の長さ（アリーナの座標）と、撃った直後に手前へ引く距離・時間
 const WEAPON_LENGTH := 46.0
@@ -576,6 +582,7 @@ func _draw() -> void:
 		_draw_disc(coin_center, 4.5 * view_scale, COLOR_COIN)
 	for drop in stage.drops:
 		_draw_drop(drop, view_scale)
+	_draw_walls(view_scale)
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
@@ -633,6 +640,31 @@ func _draw_range(center: Vector2, radius: float, arena: Rect2) -> void:
 	var rect := PackedVector2Array([arena.position, Vector2(arena.end.x, arena.position.y), arena.end, Vector2(arena.position.x, arena.end.y)])
 	for polygon in Geometry2D.intersect_polygons(circle, rect):
 		draw_colored_polygon(polygon, COLOR_RANGE)
+
+
+## とげの壁の輪。暗い縁の上に緑の輪を描き、内と外に向けてとげを並べる。消える直前は薄くなる
+func _draw_walls(view_scale: float) -> void:
+	for wall in stage.walls:
+		var center := to_screen(wall["center"])
+		var radius: float = wall["radius"] * view_scale
+		var alpha := wall_alpha(wall)
+		draw_arc(center, radius, 0.0, TAU, 96, Color(COLOR_OUTLINE, alpha), 9.0 * view_scale, true)
+		draw_arc(center, radius, 0.0, TAU, 96, Color(COLOR_WALL, alpha), 5.0 * view_scale, true)
+		var spikes := maxi(int(TAU * wall["radius"] / WALL_SPIKE_GAP), 8)
+		for i in spikes:
+			var direction := Vector2.from_angle(TAU * i / spikes)
+			var side := direction.orthogonal() * 4.0 * view_scale
+			# 外向きと内向きを交互に
+			var tip := direction * (WALL_SPIKE_LENGTH if i % 2 == 0 else -WALL_SPIKE_LENGTH) * view_scale
+			var base := center + direction * radius
+			var spike := PackedVector2Array([base - side, base + tip, base + side])
+			draw_colored_polygon(spike, Color(COLOR_WALL_SPIKE, alpha))
+			draw_polyline(spike, Color(COLOR_OUTLINE, alpha), 1.5, true)
+
+
+## とげの壁の濃さ。残り WALL_FADE_TIME 秒から薄くなり、消えるときに 0
+static func wall_alpha(wall: Dictionary) -> float:
+	return clampf(wall["time_left"] / WALL_FADE_TIME, 0.0, 1.0)
 
 
 func _draw_player(center: Vector2, view_scale: float) -> void:

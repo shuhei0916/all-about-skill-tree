@@ -412,3 +412,9 @@ func test_ドロップの柱は現れてから伸びきる():
 func test_戦闘中のスキルバーはカーソルを合わせられるが操作はできない():
 	assert_ne(view.skill_bar.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_false(view.skill_bar.interactive)
+
+
+func test_とげの壁は消える直前に薄くなっていく():
+	assert_eq(StageView.wall_alpha({"time_left": 3.0}), 1.0)
+	assert_almost_eq(StageView.wall_alpha({"time_left": StageView.WALL_FADE_TIME / 2.0}), 0.5, 0.01)
+	assert_eq(StageView.wall_alpha({"time_left": 0.0}), 0.0)

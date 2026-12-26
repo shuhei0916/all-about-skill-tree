@@ -34,6 +34,8 @@ const POISON_DAMAGE_RATIO := 0.3
 const LIFE_STEAL_LIMIT := 0.1
 ## 衝撃波が届く半径
 const BURST_RADIUS := 90.0
+## とげの壁に激突したときの演出の輪の半径（ダメージは激突した敵だけ）
+const CRASH_RING_RADIUS := 36.0
 ## 状態異常の持続時間（秒）。重ねがけすると持続時間が戻る。
 ## スタン（叩きつけ）と烙印（烙印のスキル）は、別のスキルが使って消す（骨砕き・薙ぎ払い）。間を空けると消えるよう、スキルの間隔の2倍より短くする
 const STATUS_DURATION := {"blind": 3.0, "poison": 4.0, "stun": SKILL_INTERVAL * 1.5, "mark": SKILL_INTERVAL * 1.5}
@@ -116,6 +118,8 @@ var enemies: Array[StageEnemy] = []
 var projectiles: Array[StageProjectile] = []
 ## 敵が撃った弾
 var enemy_projectiles: Array[StageProjectile] = []
+## 置いてあるとげの壁（自分を囲む輪）: {center, radius, time_left（残り秒数）}。敵は輪を越えられない
+var walls: Array[Dictionary] = []
 ## このウェーブで湧いた敵の数
 var spawned := 0
 ## それまでに湧いた敵の最大HPの合計（ウェーブの総HPを測る）
@@ -301,6 +305,7 @@ func step(delta: float, move: Vector2) -> void:
 	_pick_up()
 	_regenerate(delta)
 	_player_attack(delta)
+	_age_walls(delta)
 	_move_projectiles(delta)
 	_enemies_act(delta)
 	if state == State.FAILED:
@@ -535,6 +540,19 @@ func _cast(skill: String) -> void:
 				cast["burst_radius"] = Skills.SHATTER_BURST_RADIUS + radius
 				for enemy in _enemies_within(center, Skills.SHATTER_BURST_RADIUS + radius):
 					_skill_hit(enemy, Skills.damage_spec(skill, "burst", _effects, weapons[0]))
+		"thorn_wall":
+			# 置けるのは1つ。撃ち直すと今の位置に置き直す
+			cast["radius"] = Skills.THORN_WALL_RADIUS + radius
+			walls.assign([{"center": player_position, "radius": Skills.THORN_WALL_RADIUS + radius,
+				"time_left": Skills.THORN_WALL_DURATION + duration}])
+		"blast":
+			cast["radius"] = Skills.BLAST_RADIUS + radius
+			var distance := Skills.BLAST_PUSH + _skill_mod(skill, "push")
+			for enemy in _enemies_within(player_position, Skills.BLAST_RADIUS + radius):
+				var away := player_position.direction_to(enemy.position)
+				_skill_hit(enemy, damage)
+				# 武器のノックバックの上限を超えて押す
+				enemy.push += away * distance * (1.0 - enemy.knockback_resistance)
 		"sweep":
 			for enemy in _nearest_enemies(Skills.SWEEP_RANGE, Skills.SWEEP_COUNT + count):
 				cast["targets"].append(enemy.position)
@@ -840,6 +858,7 @@ func _clear_field() -> void:
 	enemies.clear()
 	projectiles.clear()
 	enemy_projectiles.clear()
+	walls.clear()
 	collected.assign(coins)
 	for drop in drops:
 		collected.append(drop.position)
@@ -911,6 +930,10 @@ func _nearest_enemy_within(reach: float) -> StageEnemy:
 
 
 func _enemies_act(delta: float) -> void:
+	# 動く前の位置と残りのノックバック（とげの壁のどちら側にいたかと、激突するか）
+	var before := {}
+	for enemy in enemies:
+		before[enemy] = [enemy.position, enemy.push.length()]
 	# 倒した敵はリストから消えるので、複製を回す
 	for enemy in enemies.duplicate():
 		# この途中で衝撃波に倒された敵は、もう動かない
@@ -936,6 +959,49 @@ func _enemies_act(delta: float) -> void:
 			if state == State.FAILED:
 				return
 	_separate_enemies(delta)
+	_keep_off_walls(before)
+
+
+## とげの壁の残り時間を減らし、時間が来たものを消す
+func _age_walls(delta: float) -> void:
+	for wall in walls:
+		wall["time_left"] -= delta
+	walls = walls.filter(func(w: Dictionary): return w["time_left"] > 0.0001)
+
+
+## とげの壁を越えた敵を、動く前にいた側（輪の内か外）へ戻す。before は敵 -> [動く前の位置, 動く前の残りのノックバック]。
+## 押されている勢い（Skills.CRASH_MIN_PUSH 以上）で当たった敵は激突し、勢いが止まってとげの壁のダメージを受ける。
+func _keep_off_walls(before: Dictionary) -> void:
+	if walls.is_empty():
+		return
+	for enemy in enemies.duplicate():
+		if not before.has(enemy) or not enemies.has(enemy):
+			continue
+		var from: Vector2 = before[enemy][0]
+		for wall: Dictionary in walls:
+			var center: Vector2 = wall["center"]
+			var offset: Vector2 = enemy.position - center
+			var distance: float = offset.length()
+			var inside: bool = from.distance_to(center) < wall["radius"]
+			var limit: float = wall["radius"] - enemy.radius if inside else wall["radius"] + enemy.radius
+			if (inside and distance <= limit) or (not inside and distance >= limit):
+				continue
+			var direction: Vector2 = offset / distance if distance > 0.001 else center.direction_to(from)
+			if direction == Vector2.ZERO:
+				direction = Vector2.RIGHT
+			enemy.position = _clamp_to_arena(center + direction * limit, enemy.radius)
+			if before[enemy][1] >= Skills.CRASH_MIN_PUSH:
+				_crash(enemy)
+				break
+
+
+## 押された敵がとげの壁に激突する。勢いはそこで止まる。演出のために、激突した位置を小さな衝撃の輪として記録する
+func _crash(enemy: StageEnemy) -> void:
+	enemy.push = Vector2.ZERO
+	_events.append("combo")
+	_casts.append({"skill": "thorn_wall", "position": enemy.position, "targets": [] as Array[Vector2],
+		"bursts": [enemy.position] as Array[Vector2], "burst_radius": CRASH_RING_RADIUS})
+	_strike(enemy, weapons[0], Skills.damage_spec("thorn_wall", "damage", _effects, weapons[0]), Vector2.ZERO)
 
 
 ## ノックバックで押してから、種類と状態異常に応じて敵を動かす。
@@ -1068,7 +1134,7 @@ func _separate_enemies(delta: float) -> void:
 			var b: StageEnemy = sorted[j]
 			var offset := b.position - a.position
 			var reach := a.radius + b.radius
-			var distance := offset.length()
+			var distance: float = offset.length()
 			if distance >= reach:
 				continue
 			# まったく同じ位置なら、組み合わせごとに決まった向きに離す

@@ -33,3 +33,14 @@ func test_スキルのダメージは基礎値とステータスと攻撃力か�
 
 	# (12 + 4 × 150%) × 150% = 27
 	assert_eq(Stats.skill_damage(stats, Skills.damage_spec("slam", "damage", [], {})), 27.0)
+
+
+func test_とげの壁の説明には壁の秒数を入れる():
+	assert_eq(str(Skills.skill_values("thorn_wall", [], {})["duration"]), "4")
+	var longer := [{"type": "skill_mod", "skill": "thorn_wall", "mod": "duration", "value": 5}]
+	assert_eq(str(Skills.skill_values("thorn_wall", longer, {})["duration"]), "4.5")
+
+
+func test_吹き飛ばしの説明には押す距離を入れる():
+	var farther := [{"type": "skill_mod", "skill": "blast", "mod": "push", "value": 40}]
+	assert_eq(str(Skills.skill_values("blast", farther, {})["push"]), "300")

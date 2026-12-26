@@ -47,6 +47,14 @@ const DEFS := {
 		"mods": {"percent": "のダメージ", "count": "で打つ数"},
 		"damage": {"base": 10, "scaling": {"ranged_damage": 100}},
 		"detail": "近い敵{count}体に {damage} のダメージ。烙印の敵には {branded}"},
+	"thorn_wall": {"name": "とげの壁", "text": "自分を囲むとげの壁を置く。押されて当たった敵は激突する", "archetype": "warrior",
+		"mods": {"percent": "の激突のダメージ", "radius": "の範囲", "duration": "の時間"},
+		"damage": {"base": 30, "scaling": {"melee_damage": 250}},
+		"detail": "自分を囲むとげの壁を{duration}秒置く。敵は越えられず、押されて当たると激突して {damage} のダメージ"},
+	"blast": {"name": "吹き飛ばし", "text": "周りの敵すべてを大きく押しのける", "archetype": "warrior",
+		"mods": {"percent": "のダメージ", "radius": "の範囲", "push": "の押す距離"},
+		"damage": {"base": 4, "scaling": {"melee_damage": 50}},
+		"detail": "周りの敵すべてに {damage} のダメージを与え、{push} 押しのける"},
 }
 ## 状態の言葉 -> 意味。説明の中の言葉には下線を引き、意味は Alt を押している間だけ出す（NodeTooltip）。
 ## スタン・盲目・毒は状態異常（それだけで効く）、烙印は印（PoE2 の Mark に倣い、それだけでは効かず、別のスキルが使って消す）
@@ -55,14 +63,17 @@ const KEYWORDS := {
 	"烙印": "薙ぎ払いで3倍のダメージを受ける",
 	"盲目": "プレイヤーを見失ってうろつく。触れても50%で外れる",
 	"毒": "毎秒、受けた攻撃の30%のダメージを受け、動きが鈍る",
+	"激突": "押されている敵がとげの壁に当たると止まり、とげの壁のダメージを受ける",
 }
 ## スキルの強化（効果の type "skill_mod"）の項目 -> 単位、ツリーで出る値の範囲、値に掛ける倍率。
-## percent はダメージの倍率（%）に、radius は範囲に、count は数に足す。duration は付けた状態の残り時間に 0.1 秒単位で足す
+## percent はダメージの倍率（%）に、radius は範囲に、count は数に足す。duration は付けた状態（とげの壁なら壁）の残り時間に 0.1 秒単位で足す。
+## push は吹き飛ばしの押す距離に足す
 const MODS := {
 	"percent": {"unit": "%", "range": [20, 40], "scale": 1.0},
 	"radius": {"unit": "", "range": [20, 40], "scale": 1.0},
 	"count": {"unit": "", "range": [1, 1], "scale": 1.0},
 	"duration": {"unit": " 秒", "range": [3, 6], "scale": 0.1},
+	"push": {"unit": "", "range": [30, 60], "scale": 1.0},
 }
 ## スキル列の枠の数。1小節の拍の数と同じで、小節の何拍目かでどの枠を撃つかが決まる（空いた枠 "" は休み）
 const SLOT_COUNT := 4
@@ -83,6 +94,15 @@ const SHATTER_BURST_RADIUS := 90.0
 const SWEEP_RANGE := 260.0
 const SWEEP_COUNT := 5
 const BRAND_MULTIPLIER := 3.0
+## とげの壁: 自分を中心にこの半径の輪を置き、この秒数で消える。置けるのは1つで、撃ち直すと今の位置に置き直す。
+## 敵は輪を越えられない（プレイヤーは通れる。敵の弾も通る）
+const THORN_WALL_RADIUS := 140.0
+const THORN_WALL_DURATION := 4.0
+## 激突: 残りのノックバックがこの距離以上ある敵が輪に当たると激突する（歩いて当たる・軽く押されただけでは激突しない）
+const CRASH_MIN_PUSH := 30.0
+## 吹き飛ばし: 自分を中心にこの半径の敵を、この距離だけ押す（武器のノックバックの上限 Stage.KNOCKBACK_LIMIT を超えて押せる）
+const BLAST_RADIUS := 130.0
+const BLAST_PUSH := 260.0
 
 
 ## skill が届く距離。この距離に敵がいなければ撃たずに待つ。radius_bonus は範囲の強化（叩きつけの届く距離が延びる）
@@ -96,6 +116,10 @@ static func reach(skill: String, radius_bonus := 0.0) -> float:
 			return SHATTER_RANGE
 		"sweep":
 			return SWEEP_RANGE
+		"thorn_wall":
+			return THORN_WALL_RADIUS + radius_bonus
+		"blast":
+			return BLAST_RADIUS + radius_bonus
 	return 0.0
 
 
@@ -127,6 +151,11 @@ static func skill_values(skill: String, effects: Array, weapon: Dictionary) -> D
 		"sweep":
 			values["branded"] = damage_spec(skill, "branded", effects, weapon)
 			values["count"] = SWEEP_COUNT + count
+		"thorn_wall":
+			var seconds := snappedf(THORN_WALL_DURATION + mod_total(effects, skill, "duration"), 0.1)
+			values["duration"] = str(int(seconds)) if is_equal_approx(seconds, roundf(seconds)) else str(seconds)
+		"blast":
+			values["push"] = int(BLAST_PUSH + mod_total(effects, skill, "push"))
 	return values
 
 

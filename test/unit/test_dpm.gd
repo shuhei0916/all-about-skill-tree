@@ -98,3 +98,14 @@ func test_剣は突きの1体と薙ぎの届く敵すべてに当たる():
 
 	assert_almost_eq(Dpm.of_skills([NO_CRIT], weapon, ["thrust_sweep"])["thrust_sweep"], 20.0 * PER_MINUTE, 0.001)
 	assert_almost_eq(Dpm.of_skills([NO_CRIT], weapon, ["thrust_sweep"], 5)["thrust_sweep"], 60.0 * PER_MINUTE, 0.001)
+
+
+func test_とげの壁の激突は見積もりに入れない():
+	# 激突は吹き飛ばしなどで押したときだけ起きる上乗せなので、骨砕きの衝撃波と同じく下限の見積もりには入れない
+	assert_eq(Dpm.of_skills([NO_CRIT], WEAPON, ["thorn_wall"], 5).get("thorn_wall", 0.0), 0.0)
+
+
+func test_吹き飛ばしは届く敵すべてに当たる():
+	var one: float = Dpm.of_skills([NO_CRIT], WEAPON, ["blast"])["blast"]
+
+	assert_almost_eq(Dpm.of_skills([NO_CRIT], WEAPON, ["blast"], 5)["blast"], one * 5, 0.001)
