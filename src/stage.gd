@@ -403,11 +403,9 @@ func _edge_point(d: float) -> Vector2:
 	return Vector2(0, h - (d - w))
 
 
-## 武器を届く範囲でいちばん近い敵に向け、スキル列を順に撃つ。
+## スキル列を順に撃つ。武器は撃つときにだけ狙う敵に向け（_fire）、次に撃つまで向きを変えない
+## （武器の絵は攻撃したときだけ出すので、出ている間は弓を飛んでいく矢と垂直に保つ）。
 func _player_attack(delta: float) -> void:
-	var nearest := _nearest_enemy_within(_stats(null, weapons[0])["range"])
-	if nearest != null:
-		weapon_aims[0] = weapon_position(0).direction_to(nearest.position)
 	_fire_volleys()
 	_cast_skills(delta)
 

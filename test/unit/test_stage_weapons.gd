@@ -161,6 +161,20 @@ func test_重い敵ほどノックバックに強い():
 	assert_gt(StageEnemy.new(Vector2.ZERO, "charger").knockback_resistance, 0.5)
 
 
+func test_武器の向きは撃った向きのまま変えない():
+	var stage := _stage([{"damage": 10, "range": 400}])
+	var enemy := _target(stage, 0)
+	enemy.position = stage.player_position + Vector2(0, -300)
+	_run(stage, BEAT + 0.05)
+	var shot: Vector2 = stage.projectiles[0].velocity.normalized()
+
+	# 敵が動いても、次に撃つまでは弓を矢の向き（弓と垂直）から動かさない
+	enemy.position = stage.player_position + Vector2(300, 0)
+	_run(stage, 0.1)
+
+	assert_almost_eq(stage.weapon_aims[0], shot, Vector2.ONE * 0.001)
+
+
 func test_武器が1つなら自分の右にある():
 	var stage := _stage([{"damage": 10}])
 
