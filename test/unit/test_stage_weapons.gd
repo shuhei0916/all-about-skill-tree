@@ -175,7 +175,21 @@ func test_武器の向きは撃った向きのまま変えない():
 	assert_almost_eq(stage.weapon_aims[0], shot, Vector2.ONE * 0.001)
 
 
-func test_武器が1つなら自分の右にある():
+func test_撃つときは自分と武器と敵が一直線に並ぶ():
+	var stage := _stage([{"damage": 10, "range": 400}])
+	var enemy := _target(stage, 0)
+	enemy.position = stage.player_position + Vector2(-120, -200)
+
+	_run(stage, BEAT + 0.05)
+
+	var to_enemy := stage.player_position.direction_to(enemy.position)
+	var to_weapon := stage.player_position.direction_to(stage.weapon_position(0))
+	assert_almost_eq(to_weapon, to_enemy, Vector2.ONE * 0.01, "武器は自分から敵の方へ離れた所にある")
+	assert_almost_eq(stage.player_position.distance_to(stage.weapon_position(0)), Stage.WEAPON_DISTANCE, 0.01)
+	assert_almost_eq(stage.projectiles[0].velocity.normalized(), to_enemy, Vector2.ONE * 0.01, "矢も同じ線の上を飛ぶ")
+
+
+func test_撃つ前の武器は自分の右にある():
 	var stage := _stage([{"damage": 10}])
 
 	assert_gt(stage.weapon_position(0).x, stage.player_position.x)

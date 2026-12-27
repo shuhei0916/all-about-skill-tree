@@ -763,7 +763,7 @@ func weapon_alpha(index: int) -> float:
 	return clampf((shown - since) / fade, 0.0, 1.0)
 
 
-## 攻撃した武器を、プレイヤーの横に狙う敵の方へ向けて出す。
+## 攻撃した武器を、自分と狙う敵を結ぶ線の上に、敵の方へ向けて出す。
 func _draw_weapons() -> void:
 	for i in stage.weapons.size():
 		var id: String = stage.weapons[i].get("base_id", "")

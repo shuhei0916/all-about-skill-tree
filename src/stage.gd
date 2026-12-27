@@ -416,7 +416,7 @@ func _weapon_target(index: int) -> Vector2:
 	var nearest := _nearest_enemy_within(_stats(null, weapons[index])["range"])
 	if nearest != null:
 		return nearest.position
-	return weapon_position(index) + weapon_aims[index].rotated(IDLE_AIM_TURN) * 100.0
+	return player_position + weapon_aims[index].rotated(IDLE_AIM_TURN) * 100.0
 
 
 ## 武器の初期スキルを撃つ。2回目からの攻撃は、武器のリズム（Skills.rhythm）の位置で出す。
@@ -605,19 +605,21 @@ func _nearest_enemies(reach: float, count: int) -> Array[StageEnemy]:
 	return result
 
 
-## index 番目の武器が浮かんでいる位置。1つなら右、2つなら左と右に並べる
+## index 番目の武器がある位置。自分から狙う向き（weapon_aims）へ WEAPON_DISTANCE 離れた所なので、
+## 撃つときは自分と武器と敵が一直線に並ぶ。撃つ前は右を向いている
 func weapon_position(index: int) -> Vector2:
-	if weapons.size() == 1:
-		return player_position + Vector2.RIGHT * WEAPON_DISTANCE
-	return player_position + Vector2.LEFT.rotated(TAU * index / weapons.size()) * WEAPON_DISTANCE
+	return player_position + weapon_aims[index] * WEAPON_DISTANCE
 
 
 ## index 番目の武器の初期スキルで target を攻撃する。射撃なら投射物の数だけ扇状に弾を撃ち、ストライクならすぐに打つ。
 func _fire(index: int, target: Vector2, hit := 0) -> void:
 	var stats := _stats(null, weapons[index])
-	var muzzle := weapon_position(index)
-	var direction := muzzle.direction_to(target)
+	# 向きは自分から測り、武器をその線の上に置いてから撃つ
+	var direction := player_position.direction_to(target)
+	if direction == Vector2.ZERO:
+		direction = weapon_aims[index]
 	weapon_aims[index] = direction
+	var muzzle := weapon_position(index)
 	weapon_fired_at[index] = time
 	weapon_sweeping[index] = false
 	var skill: String = weapons[index].get("skill", "shot")
