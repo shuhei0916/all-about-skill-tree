@@ -494,6 +494,36 @@ func test_選択肢にカーソルを合わせるとそのスキルの説明が�
 	assert_false(main._tooltip.visible)
 
 
+func test_ツリーの画面ではスキル列を拍に合わせて光らせ撃ったときの音を小さく鳴らす():
+	main._reset()
+	main._show_tree_screen()
+	main._skills.assign([Skills.WEAPON, "slam", "", "potion"])
+	main._refresh_skills()
+	var beat: float = main._preview.grid.seconds_per_beat()
+	main._update_preview(0.0)
+
+	var sounds := []
+	var lit := []
+	for i in 4:
+		main._update_preview(beat)
+		sounds.append(main._preview_sound)
+		lit.append(main._skill_bar.entries.map(func(e): return e.get("pulse", 0.0) > 0.0).find(true))
+		main._preview_sound = ""
+
+	assert_eq(lit, [1, 2, 3, 0], "拍ごとに次の枠が光る")
+	assert_eq(sounds, ["skill", "", "potion", "shoot"], "空いた枠は休み")
+
+
+func test_戦闘中はツリーの画面の試しの音を鳴らさない():
+	main._reset()
+	main._start_stage()
+	var beat: float = main._preview.grid.seconds_per_beat()
+	main._update_preview(0.0)
+	main._update_preview(beat)
+
+	assert_eq(main._preview_sound, "")
+
+
 func test_状態を付けるスキルの直後に使うスキルを並べると枠に組み合わせの印が付く():
 	main._reset()
 	main._skills.assign([Skills.WEAPON, "slam", "shatter", "potion"])
