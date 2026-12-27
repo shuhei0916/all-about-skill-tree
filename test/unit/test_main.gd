@@ -432,25 +432,80 @@ func test_アクティブスキルのノードを取得するとスキル列の�
 	main._show_tree_screen()
 
 
-func test_スキル列の枠をクリックすると武器のスキルとポーションと取得したスキルの間で替わり空きにはならない():
+func test_スキル列の枠をクリックすると持っているスキルの選択肢を枠の上に出す():
 	main._reset()
 	var first := _unlock_skill(0)
 	var second := _unlock_skill(1)
 	assert_eq(main._skills, [Skills.WEAPON, first, second, "potion"])
 
-	var seen := []
-	for i in 4:
-		main._skill_bar.slot_pressed.emit(_slot(2))
-		seen.append(main._skills[3])
-	for skill in [Skills.WEAPON, "potion", first, second]:
-		assert_has(seen, skill)
-	assert_does_not_have(seen, "")
+	main._skill_bar.slot_pressed.emit(3)
+
+	var picker: SkillPicker = main._skill_picker
+	assert_true(picker.visible)
+	assert_eq(picker.slot, 3)
+	assert_eq(picker.options.map(func(o): return o["option"]), [Skills.WEAPON, "potion", first, second])
+	assert_eq(picker.options.map(func(o): return o["slot"]), [0, 3, 1, 2], "入っている枠の番号")
+	assert_eq(picker.options[0]["skill"], "shot", "武器の枠は武器の初期スキルのアイコン")
+
+
+func test_コマンドで枠に入れたスキルも選択肢に出す():
+	main._reset()
+	DebugCommands.run(main, "skill blast 2")
+
+	main._skill_bar.slot_pressed.emit(3)
+
+	assert_has(main._skill_picker.options.map(func(o): return o["option"]), "blast")
+
+
+func test_選択肢から選ぶと枠に入りほかの枠のスキルなら入れ替えて保存する():
+	main._reset()
+	var first := _unlock_skill(0)
+	var second := _unlock_skill(1)
+	main._skill_bar.slot_pressed.emit(3)
+
+	main._skill_picker.chosen.emit(3, first)
+
+	assert_eq(main._skills, [Skills.WEAPON, "potion", second, first])
+	assert_eq(main._skill_bar.entries[3]["skill"], first)
+	assert_eq(RunSave.load_run()["skills"], main._skills)
+
+
+func test_同じ枠をもう一度クリックすると選択肢を閉じる():
+	main._reset()
+	main._skill_bar.slot_pressed.emit(1)
+	main._skill_bar.slot_pressed.emit(1)
+	assert_false(main._skill_picker.visible)
+
+	main._skill_bar.slot_pressed.emit(1)
+	main._skill_bar.slot_pressed.emit(2)
+	assert_true(main._skill_picker.visible, "別の枠ならその枠で開き直す")
+	assert_eq(main._skill_picker.slot, 2)
+
+
+func test_選択肢にカーソルを合わせるとそのスキルの説明が出る():
+	main._reset()
+	main._skill_bar.slot_pressed.emit(1)
+
+	main._skill_picker.option_hovered.emit("potion")
+	assert_true(main._tooltip.visible)
+	assert_string_contains(main._tooltip.text, Skills.label("potion"))
+
+	main._skill_picker.option_hovered.emit("")
+	assert_false(main._tooltip.visible)
+
+
+func test_状態を付けるスキルの直後に使うスキルを並べると枠に組み合わせの印が付く():
+	main._reset()
+	main._skills.assign([Skills.WEAPON, "slam", "shatter", "potion"])
+	main._refresh_skills()
+
+	assert_eq(main._skill_bar.entries.map(func(e): return e["link"]), [false, true, false, false])
 
 
 func test_スキル列は保存して続きから元どおりになる():
 	main._reset()
 	_unlock_skill()
-	main._skill_bar.slot_pressed.emit(_slot(1))
+	main._skill_picker.chosen.emit(_slot(1), Skills.WEAPON)
 	var skills: Array[String] = main._skills.duplicate()
 
 	var again := _launch()
@@ -465,7 +520,7 @@ func test_スキル列の武器の枠には装備している武器の初期ス�
 	assert_eq(main._skill_bar.entries.size(), Skills.SLOT_COUNT)
 	assert_eq(main._skill_bar.entries[0]["skill"], main._equipment.weapons()[0].get("skill", "shot"))
 	assert_true(main._skill_bar.entries[0]["weapon"])
-	main._skill_bar.slot_pressed.emit(0)
+	main._skill_picker.chosen.emit(0, "potion")
 	assert_eq(main._skills, ["potion", "potion", Skills.WEAPON, "potion"], "武器のスキルの枠も替えられる")
 
 

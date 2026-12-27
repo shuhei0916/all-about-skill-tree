@@ -232,8 +232,34 @@ static func deals_damage(skill: String) -> bool:
 	return DEFS.has(skill) or WEAPON_SKILLS.has(skill)
 
 
-## 枠をクリックしたときに、skill の次に入るもの。options（使えるスキル）を順に一巡する（空きにはしない）。
-static func next(skill: String, options: Array) -> String:
-	if options.is_empty():
-		return skill
-	return options[(options.find(skill) + 1) % options.size()]
+## 状態を付けるスキル -> 付ける状態と、状態を使うスキル -> 使う状態。付けるスキルの直後の枠に使うスキルを並べると組み合わせになる
+## （状態は次の拍までしかもたない。Stage.STATUS_DURATION）
+const APPLIES := {"slam": "スタン", "brand": "烙印"}
+const USES := {"shatter": "スタン", "sweep": "烙印"}
+
+
+## skills の index 番目の枠に option を入れた列（元の列は変えない）。option がほかの枠にあれば、その枠と入れ替える。
+## 武器とポーションはいくつ並べてもよいので入れ替えない
+static func choose(skills: Array[String], index: int, option: String) -> Array[String]:
+	var result := skills.duplicate()
+	var other := result.find(option)
+	if option not in [WEAPON, POTION] and other >= 0 and other != index:
+		result[other] = result[index]
+	result[index] = option
+	return result
+
+
+## before の直後に after を撃つと組み合わせになるときの状態の名前。ならなければ ""
+static func link_status(before: String, after: String) -> String:
+	var status: String = APPLIES.get(before, "")
+	return status if status != "" and USES.get(after, "") == status else ""
+
+
+## 枠ごとに、その枠と次の枠（最後の枠は最初の枠に回る）が組み合わせになるか
+static func links(skills: Array) -> Array[bool]:
+	var result: Array[bool] = []
+	for i in skills.size():
+		result.append(link_status(skills[i], skills[(i + 1) % skills.size()]) != "")
+	return result
+
+

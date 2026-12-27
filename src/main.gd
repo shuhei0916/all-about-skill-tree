@@ -48,6 +48,8 @@ var _shop_view: ShopView
 var _skills: Array[String] = _empty_skills()
 ## ツリーの下の中央のスキルバー。先頭に装備している武器の初期スキル（押しても替わらない）、続けてスキル列の枠
 var _skill_bar: SkillBar
+## スキル列の枠をクリックしたときに枠の上に出す選択肢
+var _skill_picker: SkillPicker
 ## 開発用のコマンド欄（開発中の実行でだけ作る）と、無敵か（コマンドの god）
 var _debug_console: DebugConsole
 var _god := false
@@ -234,6 +236,10 @@ func _build_ui() -> void:
 		_tree_screen.add_child(compare)
 		compare.top_level = true
 		_compare_tooltips.append(compare)
+	_skill_picker = SkillPicker.new()
+	_tree_screen.add_child(_skill_picker)
+	_skill_picker.chosen.connect(_on_skill_chosen)
+	_skill_picker.option_hovered.connect(_on_skill_option_hovered)
 	_floating_message = FloatingMessage.new()
 	_tree_screen.add_child(_floating_message)
 	_floating_message.top_level = true
@@ -285,7 +291,8 @@ func _make_status_column() -> Control:
 	return column
 
 
-## ツリーの下のスキルバー。スキル列の枠をクリックするとスキルが替わり、カーソルを合わせると説明が出る。
+## ツリーの下のスキルバー。スキル列の枠をクリックすると持っているスキルの選択肢が出て、ドラッグすると枠どうしが入れ替わり、
+## カーソルを合わせると説明が出る。
 func _make_skill_bar() -> Control:
 	_skill_bar = SkillBar.new()
 	_skill_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -300,8 +307,39 @@ func _resolve_skill(skill: String) -> String:
 	return _first_weapon().get("skill", "shot") if skill == Skills.WEAPON else skill
 
 
+## 枠をクリックすると、その枠の上に持っているスキル（武器・ポーション・ツリーで取ったスキル）の選択肢を出す。
+## 開いている枠をもう一度クリックすると閉じる
 func _on_skill_slot_pressed(index: int) -> void:
-	_cycle_skill(index)
+	if _skill_picker.visible and _skill_picker.slot == index:
+		_skill_picker.close()
+		return
+	var owned := [Skills.WEAPON, Skills.POTION] + _learned_skills()
+	# 開発用のコマンド（skill）で枠に入れたスキルも選べるようにする
+	for skill in _skills:
+		if skill != "" and not owned.has(skill):
+			owned.append(skill)
+	var options := []
+	for option in owned:
+		var at := index if _skills[index] == option else _skills.find(option)
+		options.append({"option": option, "skill": _resolve_skill(option), "slot": at})
+	var rect := _skill_bar.slot_rects()[index]
+	_hide_tooltip()
+	_skill_picker.open(index, options, Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
+
+
+## 選択肢から選んだスキルを枠に入れる。ほかの枠にあればその枠と入れ替える（Skills.choose）
+func _on_skill_chosen(index: int, option: String) -> void:
+	_skills = Skills.choose(_skills, index, option)
+	_hide_tooltip()
+	_refresh_skills()
+	_autosave()
+
+
+func _on_skill_option_hovered(option: String) -> void:
+	if option == "":
+		_hide_tooltip()
+		return
+	_show_skill_tooltip(_resolve_skill(option), _first_weapon(), _skill_picker.get_global_rect())
 
 
 ## スキル列の枠どうしをドラッグすると入れ替える。武器の枠も動かせる。
@@ -340,13 +378,6 @@ func _learned_skills() -> Array:
 	return learned
 
 
-## 枠をクリックすると、武器のスキル・ポーション・取ったスキルを順に入れ替える（空きにはしない）。
-func _cycle_skill(index: int) -> void:
-	_skills[index] = Skills.next(_skills[index], [Skills.WEAPON, Skills.POTION] + _learned_skills())
-	_refresh_skills()
-	_autosave()
-
-
 ## 取ったスキルがまだ列になければ、ランの始めに置いてあった枠（空き・ポーション・2つ目からの武器の枠）を左から置き換える。
 func _slot_new_skills() -> void:
 	for skill in _learned_skills():
@@ -362,8 +393,11 @@ func _slot_new_skills() -> void:
 
 func _refresh_skills() -> void:
 	var entries := []
-	for skill in _skills:
-		entries.append({"skill": _resolve_skill(skill), "weapon": skill == Skills.WEAPON, "charge": 1.0, "active": true})
+	var links := Skills.links(_skills.map(_resolve_skill))
+	for i in _skills.size():
+		var skill := _skills[i]
+		entries.append({"skill": _resolve_skill(skill), "weapon": skill == Skills.WEAPON, "charge": 1.0, "active": true,
+			"link": links[i]})
 	_skill_bar.entries = entries
 
 
@@ -602,6 +636,7 @@ func _seed_from_text(text: String) -> int:
 
 
 func _start_stage() -> void:
+	_skill_picker.close()
 	_tree_screen.hide()
 	_hide_tooltip()
 	_stage_view.show()
