@@ -42,10 +42,6 @@ var _seed_edit: LineEdit
 var _battle_tooltip: NodeTooltip
 ## ツリー画面の中央の上の見出し（「ウェーブ 3 クリア！」など）と、その下の一言
 var _title_label: Label
-var _level_label: Label
-var _points_label: Label
-var _credits_label: Label
-var _exp_button: Button
 var _shop_view: ShopView
 ## スキル列（試作）: 並べたスキルと、その枠のボタン
 ## スキル列。ツリーでスキルのノードを取ると空いた枠に入る。空いた枠は ""
@@ -267,24 +263,12 @@ func _make_frame() -> PanelContainer:
 	return frame
 
 
-## 左の列: レベル・スキルポイント・クレジット・ステータスの表。
+## 左の列: ステータスの表だけ（取れるノードはツリーで光り、クレジットはショップの見出しに出る）。
 func _make_status_column() -> Control:
 	var frame := _make_frame()
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 6)
 	frame.add_child(lines)
-	_level_label = _make_label("")
-	lines.add_child(_level_label)
-	var wallet := HBoxContainer.new()
-	lines.add_child(wallet)
-	_points_label = _make_label("")
-	_points_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wallet.add_child(_points_label)
-	_credits_label = _make_label("")
-	wallet.add_child(_credits_label)
-	_exp_button = _make_button("EXP +%d（%d クレジット）" % [Shop.EXP_AMOUNT, Shop.EXP_PRICE], _buy_exp)
-	lines.add_child(_exp_button)
-	lines.add_child(HSeparator.new())
 	_stat_panel = StatPanel.new()
 	_stat_panel.stat_hovered.connect(_on_stat_hovered)
 	for group in Stats.GROUPS:
@@ -675,7 +659,7 @@ func _on_stage_finished(stage: Stage) -> void:
 		_randomize_seed()
 		_autosave()
 		_title_label.text = "ウェーブ %d で力尽きた" % reached
-		_message_label.text = "新しいツリーでウェーブ1から"
+		_message_label.text = ""
 
 
 ## 拾ったアイテムを、レアリティの高いものから順にインベントリに入れる。入りきらないものは売り、結果の文に書き足す。
@@ -694,12 +678,6 @@ func _store_loot(loot: Array[Item]) -> void:
 
 
 func _refresh_status() -> void:
-	_level_label.text = "レベル %d　（EXP %d / %d）" % [_level.level, _level.exp, _level.exp_to_next()]
-	_points_label.text = "スキルポイント %d" % _allocation.points
-	# 振れるポイントが残っていれば目立たせる
-	_points_label.add_theme_color_override("font_color", Color("f2c14e") if _allocation.points > 0 else Color("b8bcc8"))
-	_credits_label.text = "クレジット %d" % _shop.credits
-	_exp_button.disabled = not _shop.can_buy_exp()
 	_reroll_button.text = "リロール\n%d" % _shop.reroll_price()
 	_reroll_button.disabled = not _shop.can_reroll()
 	_shop_view.queue_redraw()
@@ -840,15 +818,6 @@ func _on_sell_requested(item: Item) -> void:
 	_shop.sell(item, _inventory, _equipment)
 	_sound.play("coin")
 	_apply_equipment()
-
-
-func _buy_exp() -> void:
-	var gained := _shop.buy_exp(_level)
-	_allocation.points += gained
-	if gained > 0:
-		_sound.play("unlock")
-	_refresh_status()
-	_autosave()
 
 
 func _on_shop_item_hovered(item: Item) -> void:

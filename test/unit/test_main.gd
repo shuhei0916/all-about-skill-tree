@@ -283,20 +283,23 @@ func _clear(configure: Callable) -> void:
 	main._on_stage_finished(stage)
 
 
-func test_ウェーブで拾ったクレジットでEXPを買える():
-	assert_true(main._exp_button.disabled)
+func test_左の欄はステータスの表だけにする():
+	var texts: Array[String] = []
+	for node in main._stat_panel.get_parent().find_children("*", "Control", true, false):
+		if node is Label or node is Button:
+			texts.append(node.text)
+	var joined := " ".join(texts)
+	for word in ["レベル", "スキルポイント", "クレジット", "EXP +"]:
+		assert_false(joined.contains(word), word)
+	assert_eq(main._stat_panel.get_parent().get_child(0), main._stat_panel)
 
-	_clear(func(stage: Stage): stage.credits = Shop.EXP_PRICE * 2)
 
-	assert_eq(main._credits_label.text, "クレジット %d" % (Shop.EXP_PRICE * 2))
-	assert_false(main._exp_button.disabled)
-	var points: int = main._allocation.points
-	main._buy_exp()
-	main._buy_exp()
-	assert_eq(main._level.level, 2)
-	assert_eq(main._allocation.points, points + 1)
-	assert_true(main._exp_button.disabled)
-	assert_eq(RunSave.load_run()["level"].level, 2, "買ったことも保存する")
+func test_力尽きたら見出しだけを出す():
+	var stage := Stage.new([], 1, 2)
+	stage.state = Stage.State.FAILED
+	main._on_stage_finished(stage)
+	assert_eq(main._title_label.text, "ウェーブ %d で力尽きた" % stage.number)
+	assert_eq(main._message_label.text, "")
 
 
 func test_アイテムを売るとステータスとクレジットに反映される():
@@ -305,7 +308,7 @@ func test_アイテムを売るとステータスとクレジットに反映さ�
 	main._inventory_view.sell_requested.emit(armor)
 
 	assert_null(main._equipment.get_item("armor"))
-	assert_eq(main._credits_label.text, "クレジット 1")
+	assert_eq(main._shop_view.credits_text(), "クレジット 1")
 	assert_eq(main._stat_panel._value_labels["defense"].text, "0")
 	assert_eq(RunSave.load_run()["shop"].credits, 1)
 
@@ -326,12 +329,7 @@ func test_やり直すとクレジットは0に戻る():
 
 	main._reset()
 
-	assert_eq(main._credits_label.text, "クレジット 0")
-
-
-func test_EXPを買うボタンは左の欄に収まる():
-	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(main._exp_button.get_global_rect()))
-	assert_lte(main._exp_button.get_global_rect().end.y, main._stat_panel.get_global_rect().position.y)
+	assert_eq(main._shop_view.credits_text(), "クレジット 0")
 
 
 func test_ウェーブをクリアすると店に品が並び買うとインベントリに入る():
@@ -342,7 +340,7 @@ func test_ウェーブをクリアすると店に品が並び買うとインベ�
 	main._shop_view.buy_requested.emit(0)
 
 	assert_true(main._inventory.items.has(item))
-	assert_eq(main._credits_label.text, "クレジット %d" % (50 - Shop.buy_price(item)))
+	assert_eq(main._shop_view.credits_text(), "クレジット %d" % (50 - Shop.buy_price(item)))
 	assert_null(RunSave.load_run()["shop"].offers[0], "買ったことも保存する")
 
 
