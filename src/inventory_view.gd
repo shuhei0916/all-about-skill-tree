@@ -256,8 +256,6 @@ func _draw() -> void:
 		return
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, HEADER - 10), "装備", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
-	draw_string(font, Vector2(0, HEADER - 10), "Shift で装備中と比較",
-		HORIZONTAL_ALIGNMENT_RIGHT, custom_minimum_size.x, 11, COLOR_TEXT)
 	draw_string(font, _grid_origin() + Vector2(0, -10), "インベントリ",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
 	draw_string(font, _grid_origin() + Vector2(0, -10), "クリックで装備・右クリックで合成",

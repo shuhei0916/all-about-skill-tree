@@ -13,6 +13,10 @@ const CURSOR_OFFSET := Vector2(16, 16)
 const BORDER_COLOR := Color("5b6070")
 ## 名前のあるノードの、種類の表示名
 const KIND_LABELS := {"notable": "ノータブル", "keystone": "キーストーン", "skill": "アクティブスキル"}
+## アイテムの説明の外に出す操作の案内と、その文字の大きさ
+const ITEM_HINT := "Shift で比較　Alt で詳細"
+const HINT_FONT_SIZE := 11
+
 ## 比較の説明どうしの隙間
 const GAP := 6.0
 
@@ -44,6 +48,12 @@ var detailed := false:
 			return
 		detailed = value
 		_compose()
+
+## 説明の枠の外の右下に小さく出す、操作の案内（アイテムだけ。本文は効果だけにする）
+var hint := "":
+	set(value):
+		hint = value
+		queue_redraw()
 
 ## 見出しの左の絵
 var picture := TooltipPicture.new()
@@ -101,6 +111,7 @@ func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false
 		hide()
 		return
 	_style.border_color = BORDER_COLOR
+	hint = ""
 	picture.hide()
 	# 名前のないノードは、見出しを出さずに効果から始める
 	_header.visible = node.name != ""
@@ -113,6 +124,7 @@ func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false
 func show_item(item: Item, equipment: Equipment, tree_effects := [], comparing := false) -> void:
 	var color: Color = Item.RARITY_COLORS[item.rarity]
 	_style.border_color = color
+	hint = "" if comparing else ITEM_HINT
 	picture.show_item(item.base_id)
 	_header.show()
 	var kind := "%s　%s" % [Item.RARITY_LABELS[item.rarity], Item.SLOT_LABELS[item.slot]]
@@ -132,6 +144,7 @@ func show_stat(stat: String, allocation: SkillAllocation, rarity_odds := []) -> 
 		hide()
 		return
 	_style.border_color = BORDER_COLOR
+	hint = ""
 	var value: float = allocation.stats()[stat]
 	picture.show_icon(load(Stats.icon_path(stat)))
 	_header.show()
@@ -161,6 +174,7 @@ func show_stat(stat: String, allocation: SkillAllocation, rarity_odds := []) -> 
 ## 後ろの括弧に武器のダメージに掛ける倍率と、効いているステータスのアイコンを出す（Brotato・TFT に倣う）。
 func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	_style.border_color = BORDER_COLOR
+	hint = ""
 	picture.hide()
 	_header.show()
 	var kind: String = KIND_LABELS["skill"]
@@ -189,6 +203,14 @@ func _skill_damage_text(stats: Dictionary, spec: Dictionary) -> String:
 static func _format(value: float) -> String:
 	var snapped := snappedf(value, 0.1)
 	return str(int(snapped)) if is_equal_approx(snapped, roundf(snapped)) else str(snapped)
+
+
+func _draw() -> void:
+	if hint == "":
+		return
+	var font := ThemeDB.fallback_font
+	draw_string(font, Vector2(0, size.y + HINT_FONT_SIZE + 3), hint,
+		HORIZONTAL_ALIGNMENT_RIGHT, size.x, HINT_FONT_SIZE, COLOR_NOTE)
 
 
 func _set_header(title: String, title_color: Color, subtitle: String, subtitle_color: Color) -> void:

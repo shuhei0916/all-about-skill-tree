@@ -330,6 +330,20 @@ func test_比較で横に出す説明にだけ装備中と書く():
 	assert_string_contains(tooltip.text, "コモン　指輪　装備中")
 
 
+func test_アイテムの説明の外の右下にだけ操作の案内を出す():
+	var ring := ItemGenerator.create("iron_ring", "common")
+
+	tooltip.show_item(ring, Equipment.new())
+	assert_eq(tooltip.hint, "Shift で比較　Alt で詳細")
+	assert_false(tooltip.text.contains("Shift"), "案内は本文に入れない")
+
+	tooltip.show_item(ring, Equipment.new(), [], true)
+	assert_eq(tooltip.hint, "", "比較で横に出す説明には出さない")
+
+	tooltip.show_node(a, allocation)
+	assert_eq(tooltip.hint, "", "ノードの説明には出さない")
+
+
 func test_武器に付いた体への効果は性能に続けて書く():
 	tooltip.show_item(ItemGenerator.create("shield_bow", "common"), Equipment.new())
 	assert_true(tooltip.text.ends_with("防御力 +1"), tooltip.text)
