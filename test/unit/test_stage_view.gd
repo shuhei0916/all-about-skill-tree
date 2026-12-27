@@ -413,3 +413,14 @@ func test_戦闘中のスキルバーはカーソルを合わせられるが操�
 	assert_ne(view.skill_bar.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_false(view.skill_bar.interactive)
 
+
+func test_剣の軌跡は刃先を追って伸び刃先が1周したあと尾が追いついて消える():
+	assert_eq(StageView.slash_trail(0.0).y - StageView.slash_trail(0.0).x, 0.0, "振り始めは長さがない")
+	var mid := StageView.slash_trail(StageView.SWEEP_TIME / 2.0)
+	assert_almost_eq(mid.y, PI, 0.01, "先は刃先の角度")
+	assert_almost_eq(mid.y - mid.x, StageView.SWEEP_TIME / 2.0 / StageView.SWEEP_TIME * TAU, 0.01, "振り始めから伸びる")
+	var late := StageView.slash_trail(StageView.SWEEP_TIME)
+	assert_almost_eq(late.y, TAU, 0.01)
+	assert_almost_eq(late.y - late.x, StageView.SLASH_TRAIL_LAG / StageView.SWEEP_TIME * TAU, 0.01, "尾は刃先から遅れて追う")
+	var gone := StageView.slash_trail(StageView.SWEEP_TIME + StageView.SLASH_TRAIL_LAG)
+	assert_almost_eq(gone.y - gone.x, 0.0, 0.01, "尾が追いつくと消える")

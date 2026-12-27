@@ -93,6 +93,11 @@ const WEAPON_KICK_TIME := 0.12
 const THRUST_TIME := 0.16
 ## 薙ぐ武器がプレイヤーの周りを1周する秒数
 const SWEEP_TIME := 0.16
+## 回転斬りの三日月の軌跡: 尾が刃先から遅れる秒数（軌跡の長さ）、刃先の側の太さ（アリーナの座標）、色
+const SLASH_TRAIL_LAG := 0.08
+const SLASH_TRAIL_WIDTH := 80.0
+const COLOR_SLASH := Color(1.0, 1.0, 1.0, 0.7)
+const COLOR_SLASH_EDGE := Color("ffe6a0")
 ## 武器の絵の、前（狙う向き）にあたる向き。弓は弧の側（左）、ほかは上
 const WEAPON_FORWARD := {"short_bow": Vector2.LEFT, "long_bow": Vector2.LEFT, "far_bow": Vector2.LEFT}
 ## 手触りの演出（Brotato のプレイ動画に倣う）
@@ -313,7 +318,8 @@ func _draw_skill_effects(view_scale: float) -> void:
 		var t: float = effect["age"] / SKILL_EFFECT_LIFETIME
 		var color: Color = SKILL_COLORS[cast["skill"]]
 		var origin := to_screen(_effect_origin(cast))
-		if cast.has("radius"):
+		# 回転斬りは輪ではなく三日月の軌跡で見せる（_draw_slash_trails）
+		if cast.has("radius") and cast["skill"] != "spin_slash":
 			var radius: float = cast["radius"] * view_scale * lerpf(0.5, 1.0, sqrt(t))
 			draw_circle(origin, radius, Color(color, 0.25 * (1.0 - t)))
 			draw_arc(origin, radius, 0.0, TAU, 48, Color(color, 1.0 - t), 4.0, true)
@@ -590,6 +596,7 @@ func _draw() -> void:
 	_draw_particles(view_scale)
 	_draw_burst_rings(view_scale)
 	_draw_skill_effects(view_scale)
+	_draw_slash_trails(view_scale)
 	_draw_player(player, view_scale)
 	_draw_weapons()
 	_draw_hurt(player, view_scale)
@@ -696,6 +703,45 @@ func weapon_transform(index: int) -> Transform2D:
 	var origin := to_screen(center + aim * offset)
 	var forward: Vector2 = WEAPON_FORWARD.get(id, Vector2.UP)
 	return Transform2D(aim.angle() - forward.angle(), Vector2.ONE * shrink, 0.0, origin)
+
+
+## 回転斬りの軌跡が、振り始めから since 秒のときにかかる角度の範囲（狙った向きから測る）。x が尾、y が刃先。
+## 刃先は SWEEP_TIME で1周し、尾は SLASH_TRAIL_LAG 遅れて追う。x == y なら何も描かない
+static func slash_trail(since: float) -> Vector2:
+	var head := TAU * clampf(since / SWEEP_TIME, 0.0, 1.0)
+	var tail := TAU * clampf((since - SLASH_TRAIL_LAG) / SWEEP_TIME, 0.0, 1.0)
+	return Vector2(tail, head)
+
+
+## 回転斬りの三日月の軌跡。外側は届く範囲（射程）の弧で、刃先の側が太く、尾に向かって細くなる。
+## 尾が追いつくにつれて薄くなる
+func _draw_slash_trails(view_scale: float) -> void:
+	for i in stage.weapons.size():
+		if not stage.weapon_sweeping[i] or stage.weapon_fired_at[i] < 0.0:
+			continue
+		var trail := slash_trail(stage.time - stage.weapon_fired_at[i])
+		if trail.y - trail.x < 0.01:
+			continue
+		var start: float = stage.weapon_aims[i].angle()
+		var center := to_screen(stage.player_position)
+		var outer: float = stage.weapons[i]["range"] * view_scale
+		var width := minf(SLASH_TRAIL_WIDTH * view_scale, outer * 0.5)
+		var fade := 1.0 - trail.x / TAU
+		var steps := maxi(int((trail.y - trail.x) / 0.08), 4)
+		var edge := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for step in steps + 1:
+			var u := float(step) / steps
+			var angle := start + lerpf(trail.x, trail.y, u)
+			var direction := Vector2.from_angle(angle)
+			edge.append(center + direction * outer)
+			# 刃先（u = 1）で太く、尾（u = 0）で細い
+			inner.append(center + direction * (outer - width * u * u))
+		var crescent := edge.duplicate()
+		inner.reverse()
+		crescent.append_array(inner)
+		draw_colored_polygon(crescent, Color(COLOR_SLASH, COLOR_SLASH.a * fade))
+		draw_polyline(edge, Color(COLOR_SLASH_EDGE, fade), 3.0 * view_scale, true)
 
 
 ## Brotato のように、武器をプレイヤーの横に浮かべ、狙う敵の方へ向ける。

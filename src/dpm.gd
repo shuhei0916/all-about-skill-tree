@@ -27,10 +27,7 @@ static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd :
 		match skill:
 			"shot":
 				targets = mini(int(stats["projectile_count"]), crowd) * Skills.rhythm(weapon).size()
-			"thrust_sweep":
-				# 突きの1体と、薙ぎの届く敵すべて
-				targets = 1 + crowd
-			"slam", "blast":
+			"spin_slash", "slam", "blast":
 				targets = crowd
 			"thorn_wall":
 				# 激突は押したときだけ起きる上乗せなので入れない

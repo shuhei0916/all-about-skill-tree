@@ -231,8 +231,8 @@ func test_クリティカルの得意な武器は装備するとプレイヤー�
 		{"type": "flat", "stat": "crit_damage", "value": 110}])
 
 
-func test_剣は2回で近距離ダメージの100パーセントになるよう半分ずつ伸びる():
+func test_剣は拍ごとに1回回転斬りで薙ぐ():
 	var weapon := ItemGenerator.create("sword", "common").weapon
 
-	assert_eq([weapon["skill"], weapon["scaling"]], ["thrust_sweep", {"melee_damage": 50}])
-	assert_eq(Skills.rhythm(weapon), [0.0, 0.75] as Array[float], "付点8分音符＋16分音符")
+	assert_eq([weapon["skill"], weapon["scaling"]], ["spin_slash", {"melee_damage": 75}])
+	assert_eq(Skills.rhythm(weapon), [0.0] as Array[float], "拍の頭だけ")

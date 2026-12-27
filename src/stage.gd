@@ -621,7 +621,7 @@ func _fire(index: int, target: Vector2, hit := 0) -> void:
 	weapon_sweeping[index] = false
 	var skill: String = weapons[index].get("skill", "shot")
 	var spec := Skills.damage_spec(skill, "damage", _effects, weapons[index])
-	if skill == "thrust_sweep" and hit > 0:
+	if skill == "spin_slash":
 		_sweep_weapon(index, stats["range"], spec)
 		return
 	if Skills.is_melee(skill):
@@ -644,11 +644,11 @@ func _fire(index: int, target: Vector2, hit := 0) -> void:
 		projectiles.append(projectile)
 
 
-## 剣の薙ぎ。プレイヤーから reach 以内の敵すべてを打つ
+## 剣の回転斬り。プレイヤーから reach 以内の敵すべてを打つ
 func _sweep_weapon(index: int, reach: float, spec: Dictionary) -> void:
 	_events.append("strike")
 	weapon_sweeping[index] = true
-	_casts.append({"skill": "thrust_sweep", "position": player_position, "radius": reach,
+	_casts.append({"skill": "spin_slash", "position": player_position, "radius": reach,
 		"targets": [] as Array[Vector2], "bursts": [] as Array[Vector2]})
 	for enemy in _nearest_enemies(reach, enemies.size()):
 		_strike(enemy, weapons[index], spec, player_position.direction_to(enemy.position))
