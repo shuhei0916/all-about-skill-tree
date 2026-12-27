@@ -57,15 +57,18 @@ func test_武器のスキルもほかのスキルと順番に撃つ():
 	assert_eq(stage.take_casts().map(func(c): return c["skill"]), ["shot", "slam"])
 
 
-func test_射程の中に敵がいなくても武器のスキルを今向いている方向に撃つ():
+func test_射程の中に敵がいなければ撃つたびに向きを変えて撃つ():
 	var stage := _stage([{"range": 200}])
 	stage.weapon_aims[0] = Vector2.UP
 
 	_run(stage, BEAT + 0.05)
+	assert_eq(stage.take_events().count("shoot"), 1, "敵がいなくても撃つ")
+	var first: Vector2 = stage.projectiles[0].velocity.normalized()
+	assert_almost_eq(first, Vector2.UP.rotated(Stage.IDLE_AIM_TURN), Vector2.ONE * 0.001, "向いていた方向から回す")
 
-	assert_eq(stage.take_events().count("shoot"), 1)
-	assert_eq(stage.projectiles.size(), 1)
-	assert_almost_eq(stage.projectiles[0].velocity.normalized(), Vector2.UP, Vector2.ONE * 0.001)
+	_run(stage, BEAT)
+	var second: Vector2 = stage.projectiles.back().velocity.normalized()
+	assert_almost_eq(second, first.rotated(Stage.IDLE_AIM_TURN), Vector2.ONE * 0.001, "同じ所を続けて撃たない")
 
 
 func test_連射の武器は敵がいなくても続けて撃つ():

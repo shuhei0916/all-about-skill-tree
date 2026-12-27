@@ -97,6 +97,8 @@ const ANNOUNCED_RARITIES: Array[String] = ["rare", "epic", "legendary"]
 const COIN_CHAIN_TIME := 0.6
 ## ウェーブは小節の頭で終える。1小節の拍の数
 const BEATS_PER_BAR := 4.0
+## 射程に敵がいないときに、撃つたびに向きを回す角度。黄金角なので、何度撃っても同じ向きに戻らず散らばる
+const IDLE_AIM_TURN := TAU * (1.0 - 0.6180339887)
 ## 敵を倒したときに、1クレジットを落とす確率
 const CREDIT_RATE := 0.2
 
@@ -410,12 +412,13 @@ func _player_attack(delta: float) -> void:
 	_cast_skills(delta)
 
 
-## 武器 index が狙う位置。射程の中でいちばん近い敵、いなければ今向いている方向。
+## 武器 index が狙う位置。射程の中でいちばん近い敵。いなければ、今向いている方向から IDLE_AIM_TURN 回した方向
+## （空振りで同じ所を続けて撃たない）。
 func _weapon_target(index: int) -> Vector2:
 	var nearest := _nearest_enemy_within(_stats(null, weapons[index])["range"])
 	if nearest != null:
 		return nearest.position
-	return weapon_position(index) + weapon_aims[index] * 100.0
+	return weapon_position(index) + weapon_aims[index].rotated(IDLE_AIM_TURN) * 100.0
 
 
 ## 武器の初期スキルを撃つ。2回目からの攻撃は、武器のリズム（Skills.rhythm）の位置で出す。
