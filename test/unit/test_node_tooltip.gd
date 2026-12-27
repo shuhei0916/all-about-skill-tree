@@ -435,7 +435,8 @@ func test_数を強化するスキルは強化した数を出す():
 	tooltip.show_skill("sweep", [{"type": "skill_mod", "skill": "sweep", "mod": "count", "value": 1}], SKILL_WEAPON)
 
 	assert_string_contains(tooltip.text, "近い敵%d体" % (Skills.SWEEP_COUNT + 1))
-	assert_string_contains(tooltip.text, "敵に烙印があるとき：\n30（30 + 3×", "10 × 3倍")
+	assert_string_contains(tooltip.text, "敵に烙印があるとき：", "条件")
+	assert_string_contains(tooltip.text, "30（30 + 3×", "10 × 3倍")
 
 
 func test_武器の初期スキルの説明はその武器のダメージで計算する():
@@ -456,17 +457,20 @@ func test_場合分けのあるスキルは条件と効果を1行ずつ書く():
 	var tooltip: NodeTooltip = autofree(NodeTooltip.new())
 	tooltip.show_skill("potion", [], {})
 
-	var lines := tooltip.text.split("\n")
-	assert_eq(Array(lines.slice(2)), ["HPが満タンでないとき：", "HPを %d 回復する" % Skills.POTION_HEAL,
+	var lines := Array(tooltip.text.split("\n").slice(2)).map(func(l: String): return l.strip_edges())
+	assert_eq(lines, ["HPが満タンでないとき：", "HPを %d 回復する" % Skills.POTION_HEAL,
 		"HPが満タンのとき：", "何もしない"])
 	assert_string_contains(tooltip.bbcode, _colored("HPが満タンでないとき：", NodeTooltip.COLOR_LABEL), "条件は項目名の色")
+	assert_string_contains(tooltip.bbcode, "[indent]HPを %d 回復する[/indent]" % Skills.POTION_HEAL, "効果は条件の下に字下げする")
+	assert_string_contains(tooltip.bbcode, "[indent]何もしない[/indent]")
 
 
 func test_場合分けの前に共通の説明があれば先に書く():
 	tooltip.show_skill("sweep", [], SKILL_WEAPON)
 
-	var lines := tooltip.text.split("\n")
+	var lines := Array(tooltip.text.split("\n")).map(func(l: String): return l.strip_edges())
 	assert_eq(lines[2], "近い敵%d体を打つ" % Skills.SWEEP_COUNT)
+	assert_false(tooltip.bbcode.contains("[indent]近い敵"), "共通の説明は字下げしない")
 	assert_eq(lines[3], "敵に烙印がないとき：")
 	assert_eq(lines[5], "敵に烙印があるとき：")
 

@@ -194,10 +194,10 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	var lines: Array[String] = []
 	if def.has("detail"):
 		lines.append(fill.call(def["detail"]))
-	# 場合分けは、条件と効果を1行ずつ書く
+	# 場合分けは、条件と効果を1行ずつ書き、効果は条件の下に字下げする
 	for case: Dictionary in Skills.cases(skill):
 		lines.append(_paint(case["when"] + "：", COLOR_LABEL))
-		lines.append(fill.call(case["detail"]))
+		lines.append("[indent]%s[/indent]" % fill.call(case["detail"]))
 	_show_body(lines)
 
 

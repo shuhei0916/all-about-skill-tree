@@ -145,3 +145,19 @@ func test_スラッシュでコマンド欄が開きEnterで実行してEscで�
 	assert_string_contains(console.log_text(), "points 2")
 	console.close()
 	assert_false(console.visible)
+
+
+func test_Enterで実行したあともコマンド欄で続けて打てる():
+	var console: DebugConsole = main._debug_console
+	console.open()
+	console._line.text = "points 1"
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+
+	console.get_viewport().push_input(enter)
+	await wait_process_frames(2)
+
+	assert_string_contains(console.log_text(), "points 1", "実行した")
+	assert_true(console._line.has_focus(), "フォーカスを残す")
+	assert_true(console._line.is_editing(), "クリックし直さなくても打てる")
