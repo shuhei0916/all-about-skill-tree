@@ -283,15 +283,14 @@ func _clear(configure: Callable) -> void:
 	main._on_stage_finished(stage)
 
 
-func test_左の欄はステータスの表だけにする():
+func test_左の欄にはレベルとスキルポイントを書かない():
 	var texts: Array[String] = []
 	for node in main._stat_panel.get_parent().find_children("*", "Control", true, false):
 		if node is Label or node is Button:
 			texts.append(node.text)
 	var joined := " ".join(texts)
-	for word in ["レベル", "スキルポイント", "クレジット", "EXP +"]:
+	for word in ["レベル", "スキルポイント"]:
 		assert_false(joined.contains(word), word)
-	assert_eq(main._stat_panel.get_parent().get_child(0), main._stat_panel)
 
 
 func test_力尽きたら見出しだけを出す():
@@ -300,6 +299,27 @@ func test_力尽きたら見出しだけを出す():
 	main._on_stage_finished(stage)
 	assert_eq(main._title_label.text, "ウェーブ %d で力尽きた" % stage.number)
 	assert_eq(main._message_label.text, "")
+
+
+func test_ウェーブで拾ったクレジットでEXPを買える():
+	assert_true(main._exp_button.disabled)
+
+	_clear(func(stage: Stage): stage.credits = Shop.EXP_PRICE * 2)
+
+	assert_eq(main._shop_view.credits_text(), "クレジット %d" % (Shop.EXP_PRICE * 2))
+	assert_false(main._exp_button.disabled)
+	var points: int = main._allocation.points
+	main._buy_exp()
+	main._buy_exp()
+	assert_eq(main._level.level, 2)
+	assert_eq(main._allocation.points, points + 1)
+	assert_true(main._exp_button.disabled)
+	assert_eq(RunSave.load_run()["level"].level, 2, "買ったことも保存する")
+
+
+func test_EXPを買うボタンは左の欄のステータスの表の上に収まる():
+	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(main._exp_button.get_global_rect()))
+	assert_lte(main._exp_button.get_global_rect().end.y, main._stat_panel.get_global_rect().position.y)
 
 
 func test_アイテムを売るとステータスとクレジットに反映される():

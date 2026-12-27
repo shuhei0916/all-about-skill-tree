@@ -54,6 +54,7 @@ var _god := false
 var _reroll_button: Button
 var _stat_panel: StatPanel
 ## 見出しの下に出す一言（結果の詳細や、保存・読み込みの結果）
+var _exp_button: Button
 var _message_label: Label
 var _tooltip: NodeTooltip
 ## Shift を押している間、カーソルを合わせたアイテムの横に出す装備中のアイテムの説明（指輪は2つまで）
@@ -263,12 +264,15 @@ func _make_frame() -> PanelContainer:
 	return frame
 
 
-## 左の列: ステータスの表だけ（取れるノードはツリーで光り、クレジットはショップの見出しに出る）。
+## 左の列: EXP を買うボタンとステータスの表（取れるノードはツリーで光り、クレジットはショップの見出しに出る）。
 func _make_status_column() -> Control:
 	var frame := _make_frame()
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 6)
 	frame.add_child(lines)
+	_exp_button = _make_button("EXP +%d（%d クレジット）" % [Shop.EXP_AMOUNT, Shop.EXP_PRICE], _buy_exp)
+	lines.add_child(_exp_button)
+	lines.add_child(HSeparator.new())
 	_stat_panel = StatPanel.new()
 	_stat_panel.stat_hovered.connect(_on_stat_hovered)
 	for group in Stats.GROUPS:
@@ -678,6 +682,7 @@ func _store_loot(loot: Array[Item]) -> void:
 
 
 func _refresh_status() -> void:
+	_exp_button.disabled = not _shop.can_buy_exp()
 	_reroll_button.text = "リロール\n%d" % _shop.reroll_price()
 	_reroll_button.disabled = not _shop.can_reroll()
 	_shop_view.queue_redraw()
@@ -818,6 +823,15 @@ func _on_sell_requested(item: Item) -> void:
 	_shop.sell(item, _inventory, _equipment)
 	_sound.play("coin")
 	_apply_equipment()
+
+
+func _buy_exp() -> void:
+	var gained := _shop.buy_exp(_level)
+	_allocation.points += gained
+	if gained > 0:
+		_sound.play("unlock")
+	_refresh_status()
+	_autosave()
 
 
 func _on_shop_item_hovered(item: Item) -> void:

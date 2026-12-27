@@ -93,6 +93,10 @@ const WEAPON_KICK_TIME := 0.12
 const THRUST_TIME := 0.16
 ## 薙ぐ武器がプレイヤーの周りを1周する秒数
 const SWEEP_TIME := 0.16
+## 武器の絵は攻撃したときだけ出す（このゲームはスキルで戦うので、Brotato のように常には浮かべない）。
+## 射撃の武器を撃ってから消えるまでの秒数と、終わりぎわに薄くなっていく秒数
+const WEAPON_SHOW_TIME := 0.3
+const WEAPON_FADE_TIME := 0.1
 ## 回転斬りの三日月の軌跡: 尾が刃先から遅れる秒数（軌跡の長さ）、刃先の側の太さ（アリーナの座標）、色
 const SLASH_TRAIL_LAG := 0.08
 const SLASH_TRAIL_WIDTH := 80.0
@@ -744,15 +748,31 @@ func _draw_slash_trails(view_scale: float) -> void:
 		draw_polyline(edge, Color(COLOR_SLASH_EDGE, fade), 3.0 * view_scale, true)
 
 
-## Brotato のように、武器をプレイヤーの横に浮かべ、狙う敵の方へ向ける。
+## index 番目の武器の絵の濃さ。攻撃したときだけ出し、射撃は WEAPON_SHOW_TIME、突きと薙ぎは動きの間だけ出して、
+## 終わりぎわに薄くする。まだ攻撃していなければ 0
+func weapon_alpha(index: int) -> float:
+	if stage.weapon_fired_at[index] < 0.0:
+		return 0.0
+	var since: float = stage.time - stage.weapon_fired_at[index]
+	var shown := WEAPON_SHOW_TIME
+	if stage.weapon_sweeping[index]:
+		shown = SWEEP_TIME
+	elif Skills.is_melee(stage.weapons[index].get("skill", "shot")):
+		shown = THRUST_TIME
+	var fade := minf(WEAPON_FADE_TIME, shown * 0.5)
+	return clampf((shown - since) / fade, 0.0, 1.0)
+
+
+## 攻撃した武器を、プレイヤーの横に狙う敵の方へ向けて出す。
 func _draw_weapons() -> void:
 	for i in stage.weapons.size():
 		var id: String = stage.weapons[i].get("base_id", "")
-		if id == "":
+		var alpha := weapon_alpha(i)
+		if id == "" or alpha <= 0.0:
 			continue
 		var cells := Vector2(ItemGenerator.find_base(id)["size"]) * WEAPON_CELL
 		draw_set_transform_matrix(weapon_transform(i))
-		ItemGlyph.draw(self, id, Rect2(-cells / 2.0, cells))
+		ItemGlyph.draw(self, id, Rect2(-cells / 2.0, cells), alpha)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

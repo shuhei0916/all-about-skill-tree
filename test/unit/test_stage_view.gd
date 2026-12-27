@@ -185,6 +185,40 @@ func test_武器の絵は狙う向きに回り撃った直後は手前に引く(
 	assert_lt(kicked.origin.y, still.origin.y, "撃った直後は狙う向きの反対へ引く")
 
 
+func test_武器の絵は攻撃したときだけ出してすぐ消す():
+	var bow := ItemGenerator.create("short_bow", "common").weapon
+	var armed := Stage.new([], 1, 1, null, [bow])
+	armed.spawning = false
+	view.start(armed)
+	assert_eq(view.weapon_alpha(0), 0.0, "まだ撃っていなければ出さない")
+
+	armed.weapon_fired_at[0] = armed.time
+	assert_eq(view.weapon_alpha(0), 1.0, "撃った直後は出す")
+	armed.time += StageView.WEAPON_SHOW_TIME - StageView.WEAPON_FADE_TIME / 2.0
+	assert_almost_eq(view.weapon_alpha(0), 0.5, 0.01, "終わりぎわに薄くなる")
+	armed.time += StageView.WEAPON_FADE_TIME
+	assert_eq(view.weapon_alpha(0), 0.0, "しばらくすると消える")
+
+
+func test_近接の武器は振っている間だけ出す():
+	var dagger := Stage.new([], 1, 1, null, [ItemGenerator.create("mist_dagger", "common").weapon])
+	view.start(dagger)
+	dagger.weapon_fired_at[0] = dagger.time
+	dagger.time += StageView.THRUST_TIME * 0.3
+	assert_eq(view.weapon_alpha(0), 1.0)
+	dagger.time += StageView.THRUST_TIME
+	assert_eq(view.weapon_alpha(0), 0.0)
+
+	var sword := Stage.new([], 1, 1, null, [ItemGenerator.create("sword", "common").weapon])
+	view.start(sword)
+	sword.weapon_fired_at[0] = sword.time
+	sword.weapon_sweeping[0] = true
+	sword.time += StageView.SWEEP_TIME * 0.3
+	assert_eq(view.weapon_alpha(0), 1.0)
+	sword.time += StageView.SWEEP_TIME
+	assert_eq(view.weapon_alpha(0), 0.0)
+
+
 func test_攻撃が当たった直後の敵は白く光りすぐに戻る():
 	var enemy := stage.spawn_enemy(Vector2(100, 100))
 	assert_eq(view.hit_flash(enemy), 0.0)
