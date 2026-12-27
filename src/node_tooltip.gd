@@ -186,11 +186,18 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	var def := Skills.definition(skill)
 	var stats := Stats.calculate(effects, {}, weapon)
 	var values := Skills.skill_values(skill, effects, weapon)
-	var detail: String = def["detail"]
-	for key in values:
-		var shown := _skill_damage_text(stats, values[key]) if values[key] is Dictionary else str(values[key])
-		detail = detail.replace("{%s}" % key, shown)
-	var lines: Array[String] = [detail]
+	var fill := func(template: String) -> String:
+		for key in values:
+			var shown := _skill_damage_text(stats, values[key]) if values[key] is Dictionary else str(values[key])
+			template = template.replace("{%s}" % key, shown)
+		return template
+	var lines: Array[String] = []
+	if def.has("detail"):
+		lines.append(fill.call(def["detail"]))
+	# 場合分けは、条件と効果を1行ずつ書く
+	for case: Dictionary in Skills.cases(skill):
+		lines.append(_paint(case["when"] + "：", COLOR_LABEL))
+		lines.append(fill.call(case["detail"]))
 	_show_body(lines)
 
 

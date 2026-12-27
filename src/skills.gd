@@ -21,13 +21,16 @@ const WEAPON_SKILLS := {
 ## 誰でも使える基本のスキル。ランの始めのスキル列に入っていて、ツリーのスキルと入れ替えて使う
 const BASIC_SKILLS := {
 	"potion": {"name": "HPポーション", "text": "HPを回復する。満タンなら何もしない", "mods": {},
-		"detail": "HPを {heal} 回復する。満タンなら何もしない"},
+		"cases": [{"when": "HPが満タンでないとき", "detail": "HPを {heal} 回復する"},
+			{"when": "HPが満タンのとき", "detail": "何もしない"}]},
 }
 const POTION := "potion"
 const POTION_HEAL := 3
 
 ## スキル列のスキル名 -> 表示名、短い説明、ツリーで置かれやすい系統、強化できる項目（MODS の名前 -> 説明での呼び方）、
 ## 計算した値を入れる説明の型（{damage} などは skill_values のキー。カーソルを合わせたときに出す）。
+## 条件で効果が変わるスキルは、説明を cases に場合分けして書く（条件 when と、そのときの効果 detail）。
+## detail があれば、場合分けの前に共通の説明として書く。
 ## スキルはツリーのスキルのノード（kind "skill"）を取ると使えるようになり、その先のノードで強化する（Diablo 4 に倣う）。
 const DEFS := {
 	"slam": {"name": "叩きつけ", "text": "周りの敵すべてにダメージを与え、スタンさせる", "archetype": "warrior",
@@ -41,11 +44,14 @@ const DEFS := {
 	"shatter": {"name": "骨砕き", "text": "近い敵を打つ。スタンしていれば衝撃波が出る", "archetype": "warrior",
 		"mods": {"percent": "のダメージ", "radius": "の衝撃波の範囲"},
 		"damage": {"base": 20, "scaling": {"melee_damage": 200}}, "burst": {"base": 30, "scaling": {"melee_damage": 300}},
-		"detail": "近い敵に {damage} のダメージ。スタンした敵なら周りに {burst} の衝撃波"},
+		"cases": [{"when": "敵がスタンしていないとき", "detail": "近い敵に {damage} のダメージ"},
+			{"when": "敵がスタンしているとき", "detail": "近い敵に {damage} のダメージを与え、周りに {burst} の衝撃波"}]},
 	"sweep": {"name": "薙ぎ払い", "text": "近い敵5体を打つ。烙印の敵には3倍", "archetype": "ranger",
 		"mods": {"percent": "のダメージ", "count": "で打つ数"},
 		"damage": {"base": 10, "scaling": {"ranged_damage": 100}},
-		"detail": "近い敵{count}体に {damage} のダメージ。烙印の敵には {branded}"},
+		"detail": "近い敵{count}体を打つ",
+		"cases": [{"when": "敵に烙印がないとき", "detail": "{damage} のダメージ"},
+			{"when": "敵に烙印があるとき", "detail": "{branded} のダメージ"}]},
 	"thorn_wall": {"name": "とげの壁", "text": "内側にとげの付いた壁を、輪に並べて1枚ずつ足す。押されて内側から当たった敵は激突する", "archetype": "warrior",
 		"mods": {"percent": "の激突のダメージ", "radius": "の輪の大きさ"},
 		"damage": {"base": 30, "scaling": {"melee_damage": 250}},
@@ -209,6 +215,11 @@ static func definition(skill: String) -> Dictionary:
 	if DEFS.has(skill):
 		return DEFS[skill]
 	return BASIC_SKILLS[skill] if BASIC_SKILLS.has(skill) else WEAPON_SKILLS[skill]
+
+
+## skill の説明の場合分け（[{"when": 条件, "detail": 効果}…]）。場合分けのないスキルは []
+static func cases(skill: String) -> Array:
+	return definition(skill).get("cases", [])
 
 
 ## 武器の初期スキル skill が、弾を撃たずに武器で直接打つものか
