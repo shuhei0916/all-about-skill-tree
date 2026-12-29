@@ -55,9 +55,8 @@ func advance(delta: float) -> void:
 	_now += delta
 
 
-## name の効果音を鳴らす。volume_db はいつもの大きさからの差（ツリーの画面で試しに鳴らすときは小さくする）。
-## 鳴らせなかったら（知らない音・間隔が短い・再生器がふさがっている）false。
-func play(name: String, volume_db := 0.0) -> bool:
+## name の効果音を鳴らす。鳴らせなかったら（知らない音・間隔が短い・再生器がふさがっている）false。
+func play(name: String) -> bool:
 	if not Sfx.has(name):
 		return false
 	if _last_played.has(name) and _now - _last_played[name] < MIN_INTERVAL - 0.0001:
@@ -70,7 +69,6 @@ func play(name: String, volume_db := 0.0) -> bool:
 	var stream: AudioStreamWAV = _streams[name]
 	var voice := _voices[index]
 	voice.stream = stream
-	voice.volume_db = VOLUME_DB + volume_db
 	voice.pitch_scale = 1.0 if Sfx.is_tuned(name) else 1.0 + _rng.randf_range(-PITCH_VARIATION, PITCH_VARIATION)
 	voice.play()
 	_busy_until[index] = _now + stream.get_length() / voice.pitch_scale

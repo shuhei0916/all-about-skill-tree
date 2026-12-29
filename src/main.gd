@@ -50,9 +50,6 @@ var _skills: Array[String] = _empty_skills()
 var _skill_bar: SkillBar
 ## スキル列の枠をクリックしたときに枠の上に出す選択肢
 var _skill_picker: SkillPicker
-## ツリーの画面で、スキル列を曲の拍に合わせて試しに鳴らす。_preview_sound は最後に鳴らした音（確認用）
-var _preview := SkillPreview.new()
-var _preview_sound := ""
 ## 開発用のコマンド欄（開発中の実行でだけ作る）と、無敵か（コマンドの god）
 var _debug_console: DebugConsole
 var _god := false
@@ -826,8 +823,7 @@ func _place_compare() -> void:
 
 ## Alt を押している間だけ、出ている説明に状態の言葉の意味を足す。
 ## Alt+Tab で離したことが届かなくても戻るよう、押しているかを毎フレーム見る。
-func _process(delta: float) -> void:
-	_update_preview(delta)
+func _process(_delta: float) -> void:
 	var detailed := Input.is_physical_key_pressed(KEY_ALT)
 	if _tooltip.detailed == detailed:
 		return
@@ -836,25 +832,6 @@ func _process(delta: float) -> void:
 	for tooltip: NodeTooltip in [_tooltip, _battle_tooltip]:
 		if tooltip.visible:
 			_move_tooltip(tooltip)
-
-
-## ツリーの画面で、拍の線をまたぐたびにスキル列の次の枠を光らせ、撃ったときと同じ音を小さく鳴らす（空いた枠は休み）。
-## 曲が流れていれば曲の拍に合わせる。戦闘中と一時停止中は鳴らさない
-func _update_preview(delta: float) -> void:
-	if not _tree_screen.visible or get_tree().paused:
-		return
-	if _bgm.has_music() and (_preview.clock != _bgm.clock or _preview.grid != _bgm.grid):
-		_preview.use(_bgm.clock, _bgm.grid)
-	_preview.advance(delta)
-	var slot := _preview.step(_skills.size())
-	if slot >= 0:
-		var sound := SkillPreview.sound(_resolve_skill(_skills[slot]))
-		if sound != "":
-			_sound.play(sound, SkillPreview.VOLUME_DB)
-			_preview_sound = sound
-	for i in _skill_bar.entries.size():
-		_skill_bar.entries[i]["pulse"] = _preview.pulse(i)
-	_skill_bar.queue_redraw()
 
 
 ## Shift の押し下げと離しは、どの画面部品がフォーカスを持っていても受け取る。

@@ -74,12 +74,3 @@ func test_効果音は効果音のバスで鳴らす():
 
 	for voice in player._voices:
 		assert_eq(voice.bus, Settings.SFX_BUS)
-
-
-func test_小さく鳴らす音は音量を下げそのあとの音は元の大きさに戻す():
-	var player := _player()
-
-	player.play("hit", -10.0)
-	assert_almost_eq(player._voices[0].volume_db, SoundPlayer.VOLUME_DB - 10.0, 0.01)
-	player.play("kill")
-	assert_almost_eq(player._voices[1].volume_db, SoundPlayer.VOLUME_DB, 0.01)

@@ -353,7 +353,7 @@ func test_スキルバーは撃った枠の脈も持つ():
 class RecordingSound extends SoundPlayer:
 	var played: Array[String] = []
 
-	func play(name: String, _volume_db := 0.0) -> bool:
+	func play(name: String) -> bool:
 		played.append(name)
 		return true
 
