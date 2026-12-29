@@ -11,7 +11,7 @@ func before_each():
 func after_each():
 	SoundPlayer.samples_dir = SoundSamples.DIR
 	SoundSamples.clear_cache()
-	DirAccess.remove_absolute(SoundSamples.path("hit", SAMPLES))
+	DirAccess.remove_absolute(SoundSamples.path("crit", SAMPLES))
 
 
 func _player() -> SoundPlayer:
@@ -90,14 +90,14 @@ func test_効果音は効果音のバスで鳴らす():
 
 
 func test_素材の置き場に音のファイルがあれば合成した音の代わりにそれを鳴らす():
-	var path := SoundSamples.path("hit", SAMPLES)
+	var path := SoundSamples.path("crit", SAMPLES)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	# 合成した hit と見分けられるよう、長さの違う音を置く
+	# 合成した crit と見分けられるよう、長さの違う音を置く
 	Sfx.make("fail").save_to_wav(path)
 	SoundPlayer.samples_dir = SAMPLES
 	var player := _player()
 
-	assert_true(player.play("hit"))
+	assert_true(player.play("crit"))
 
 	var playing := player.playing_streams()
 	assert_eq(playing.size(), 1)
@@ -109,9 +109,9 @@ func test_素材の置き場にファイルがなければ合成した音を鳴�
 	SoundPlayer.samples_dir = SAMPLES
 	var player := _player()
 
-	assert_true(player.play("hit"))
+	assert_true(player.play("crit"))
 
-	assert_eq(player.playing_streams()[0].data, Sfx.make("hit").data)
+	assert_eq(player.playing_streams()[0].data, Sfx.make("crit").data)
 
 
 func test_素材を割り当てるのは合成した音にもある名前で曲の調に合わせた音は合成のままにする():
