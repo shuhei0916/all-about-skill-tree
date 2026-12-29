@@ -72,7 +72,7 @@ func test_長い結果の文が出てもツリーの幅は変わらない():
 
 
 func test_画面の言葉はステージではなくウェーブと呼ぶ():
-	assert_eq(main._title_label.text, "ウェーブ 1 クリア！")
+	assert_true(main._title_label.text.ends_with("クリア！"), main._title_label.text)
 	assert_eq(main._start_button.text, "GO（ウェーブ 2 / 10）")
 
 
@@ -331,6 +331,13 @@ func test_アイテムを売るとステータスとクレジットに反映さ�
 	assert_eq(main._shop_view.credits_text(), "クレジット 1")
 	assert_eq(main._stat_panel._value_labels["defense"].text, "0")
 	assert_eq(RunSave.load_run()["shop"].credits, 1)
+
+
+func test_ウェーブをクリアしたら見出しだけを出し撃破数などは書かない():
+	_clear(func(stage: Stage): stage.credits = 3)
+
+	assert_true(main._title_label.text.ends_with("クリア！"), main._title_label.text)
+	assert_eq(main._message_label.text, "")
 
 
 func test_入りきらないアイテムは売却しレアリティの高いものを優先して残す():

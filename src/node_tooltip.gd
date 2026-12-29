@@ -25,6 +25,8 @@ const COLOR_GOOD := Color("4ce64c")
 const COLOR_BAD := Color("ff5252")
 const COLOR_LABEL := Color("eae2a6")
 const COLOR_NOTE := Color("8a90a0")
+## スキルの説明の場合分けの条件の色（種類名の黄色と分ける）
+const COLOR_CONDITION := Color("8ec5ff")
 
 ## 表示している文章（見出しと本文。アイコンを除く）
 var text: String:
@@ -196,7 +198,7 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 		lines.append(fill.call(def["detail"]))
 	# 場合分けは、条件と効果を1行ずつ書き、効果は条件の下に字下げする
 	for case: Dictionary in Skills.cases(skill):
-		lines.append(_paint(case["when"] + "：", COLOR_LABEL))
+		lines.append(_paint(case["when"] + "：", COLOR_CONDITION))
 		lines.append("[indent]%s[/indent]" % fill.call(case["detail"]))
 	_show_body(lines)
 

@@ -460,7 +460,8 @@ func test_場合分けのあるスキルは条件と効果を1行ずつ書く():
 	var lines := Array(tooltip.text.split("\n").slice(2)).map(func(l: String): return l.strip_edges())
 	assert_eq(lines, ["HPが満タンでないとき：", "HPを %d 回復する" % Skills.POTION_HEAL,
 		"HPが満タンのとき：", "何もしない"])
-	assert_string_contains(tooltip.bbcode, _colored("HPが満タンでないとき：", NodeTooltip.COLOR_LABEL), "条件は項目名の色")
+	assert_string_contains(tooltip.bbcode, _colored("HPが満タンでないとき：", NodeTooltip.COLOR_CONDITION), "条件は条件の色")
+	assert_ne(NodeTooltip.COLOR_CONDITION, NodeTooltip.COLOR_LABEL, "種類（基本のスキルなど）とは別の色にする")
 	assert_string_contains(tooltip.bbcode, "[indent]HPを %d 回復する[/indent]" % Skills.POTION_HEAL, "効果は条件の下に字下げする")
 	assert_string_contains(tooltip.bbcode, "[indent]何もしない[/indent]")
 
@@ -473,6 +474,13 @@ func test_場合分けの前に共通の説明があれば先に書く():
 	assert_false(tooltip.bbcode.contains("[indent]近い敵"), "共通の説明は字下げしない")
 	assert_eq(lines[3], "敵に烙印がないとき：")
 	assert_eq(lines[5], "敵に烙印があるとき：")
+
+
+func test_射撃の説明はダメージと矢を放つことだけを書く():
+	tooltip.show_skill("shot", [], {"damage": 10.0, "interval": 1.0, "skill": "shot", "scaling": {"ranged_damage": 100}})
+
+	assert_string_contains(tooltip.text, "10（10 + ")
+	assert_string_contains(tooltip.text, "のダメージを与える矢を放つ")
 
 
 func test_場合分けのないスキルはそのまま1行で書く():

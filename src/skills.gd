@@ -11,7 +11,7 @@ extends RefCounted
 ## スキル列では WEAPON の枠に入り、装備中の武器の初期スキルになる
 const WEAPON_SKILLS := {
 	"shot": {"name": "射撃", "text": "いちばん近い敵に弾を撃つ", "mods": {"percent": "のダメージ"},
-		"detail": "いちばん近い敵に弾を撃ち {damage} のダメージ"},
+		"detail": "{damage} のダメージを与える矢を放つ"},
 	"strike": {"name": "ストライク", "text": "いちばん近い敵を突く", "mods": {"percent": "のダメージ"},
 		"detail": "いちばん近い敵を突いて {damage} のダメージ"},
 	"spin_slash": {"name": "回転斬り", "text": "射程内の敵すべてを薙ぐ", "mods": {"percent": "のダメージ"},

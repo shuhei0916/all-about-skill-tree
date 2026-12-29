@@ -689,8 +689,8 @@ func _on_stage_finished(stage: Stage) -> void:
 		_stage_number += 1
 		_title_label.text = "ウェーブ %d クリア！" % stage.number
 		_shop.credits += stage.credits
-		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　クレジット +%d　アイテム +%d" \
-			% [stage.kills, stage.exp, gained, stage.credits, stage.loot.size()]
+		# 見出しだけにする（撃破数・EXP・クレジットなどは書かない）。入りきらずに売ったときだけ _store_loot が書く
+		_message_label.text = ""
 		_store_loot(stage.loot)
 		_shop.restock(_shop_rng, _level)
 		_refresh_status()
