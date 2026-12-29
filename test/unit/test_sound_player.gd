@@ -1,5 +1,18 @@
 extends GutTest
 
+## テストで素材を置く場所（ユーザーの手元の素材は使わない）
+const SAMPLES := "user://test_sound_samples"
+
+
+func before_each():
+	SoundPlayer.samples_dir = ""
+
+
+func after_each():
+	SoundPlayer.samples_dir = SoundSamples.DIR
+	SoundSamples.clear_cache()
+	DirAccess.remove_absolute(SoundSamples.path("hit", SAMPLES))
+
 
 func _player() -> SoundPlayer:
 	var player := SoundPlayer.new()
@@ -74,3 +87,34 @@ func test_効果音は効果音のバスで鳴らす():
 
 	for voice in player._voices:
 		assert_eq(voice.bus, Settings.SFX_BUS)
+
+
+func test_素材の置き場に音のファイルがあれば合成した音の代わりにそれを鳴らす():
+	var path := SoundSamples.path("hit", SAMPLES)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	# 合成した hit と見分けられるよう、長さの違う音を置く
+	Sfx.make("fail").save_to_wav(path)
+	SoundPlayer.samples_dir = SAMPLES
+	var player := _player()
+
+	assert_true(player.play("hit"))
+
+	var playing := player.playing_streams()
+	assert_eq(playing.size(), 1)
+	if playing.size() == 1:
+		assert_almost_eq(playing[0].get_length(), Sfx.make("fail").get_length(), 0.01)
+
+
+func test_素材の置き場にファイルがなければ合成した音を鳴らす():
+	SoundPlayer.samples_dir = SAMPLES
+	var player := _player()
+
+	assert_true(player.play("hit"))
+
+	assert_eq(player.playing_streams()[0].data, Sfx.make("hit").data)
+
+
+func test_素材を割り当てるのは合成した音にもある名前で曲の調に合わせた音は合成のままにする():
+	for name in SoundSamples.FILES:
+		assert_true(Sfx.has(name), name)
+		assert_false(Sfx.is_tuned(name), name)

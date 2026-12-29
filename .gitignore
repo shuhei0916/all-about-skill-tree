@@ -7,3 +7,6 @@ music/*.mp3
 music/*.mp3.import
 music/*.ogg
 music/*.ogg.import
+
+# 試しに使う効果音（市販のゲームの素材なのでコミットしない。置いてあれば SoundSamples が鳴らし、なければ合成した音を鳴らす）
+assets/nc_sounds/
