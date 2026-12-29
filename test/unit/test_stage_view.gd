@@ -458,3 +458,42 @@ func test_剣の軌跡は刃先を追って伸び刃先が1周したあと尾が
 	assert_almost_eq(late.y - late.x, StageView.SLASH_TRAIL_LAG / StageView.SWEEP_TIME * TAU, 0.01, "尾は刃先から遅れて追う")
 	var gone := StageView.slash_trail(StageView.SWEEP_TIME + StageView.SLASH_TRAIL_LAG)
 	assert_almost_eq(gone.y - gone.x, 0.0, 0.01, "尾が追いつくと消える")
+
+
+# --- 右上の戦績（Brotato に倣い、記号と数で出す。撃破数は出さない） ---
+
+func test_右上にクレジットを硬貨の記号と数で出す():
+	view.size = Vector2(1280, 720)
+	stage.credits = 12
+
+	var hud := view.hud_layout()
+
+	assert_eq(hud["credit_text"], "12")
+	assert_gt(hud["coin"].x, view.size.x / 2.0, "右側")
+	assert_lt(hud["coin"].y, 80.0, "上の端")
+	assert_false(hud.has("kills"), "撃破数は出さない")
+
+
+func test_拾ったアイテムはレアリティの色の記号を1つずつ右上に並べる():
+	view.size = Vector2(1280, 720)
+	stage.loot.assign([ItemGenerator.create("iron_ring", "common"), ItemGenerator.create("ruby_ring", "epic")])
+
+	var items: Array = view.hud_layout()["items"]
+
+	assert_eq(items.size(), 2)
+	assert_eq(items[1]["color"], Item.RARITY_COLORS["epic"])
+	for item: Dictionary in items:
+		assert_true(Rect2(Vector2.ZERO, view.size).has_point(item["center"]), "画面の中")
+		assert_gt(item["center"].x, view.size.x / 2.0)
+	assert_lt(items[0]["center"].x, items[1]["center"].x, "拾った順に左から")
+
+
+func test_拾ったアイテムが多いと記号は決まった数までにして残りは数で出す():
+	view.size = Vector2(1280, 720)
+	for i in StageView.HUD_ITEM_LIMIT + 3:
+		stage.loot.append(ItemGenerator.create("iron_ring", "common"))
+
+	var hud := view.hud_layout()
+
+	assert_eq(hud["items"].size(), StageView.HUD_ITEM_LIMIT)
+	assert_eq(hud["more_text"], "+3")

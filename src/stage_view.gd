@@ -940,14 +940,57 @@ func _draw_damage_numbers() -> void:
 		draw_string(font, position, number["text"], HORIZONTAL_ALIGNMENT_CENTER, 40, font_size, color)
 
 
-## 左上に撃破数などを出す。HP と EXP のバーは画面の下のスキルバーに出す。
+## 右上の戦績の、画面の端からの余白、行の高さ（中心）、アイテムの記号の間隔と大きさ、文字の大きさ。
+## アイテムの記号は HUD_ITEM_LIMIT 個まで並べ、残りは「+3」のように数で出す
+const HUD_MARGIN := 24.0
+const HUD_CREDIT_Y := 34.0
+const HUD_ITEM_Y := 72.0
+const HUD_ITEM_STEP := 24.0
+const HUD_ITEM_SIZE := 8.0
+const HUD_ITEM_LIMIT := 12
+const HUD_FONT_SIZE := 26
+
+
+## 右上の戦績の置き方（Brotato に倣い、記号と数で出す。撃破数は出さない）。
+## coin（硬貨の中心）と credit_text（数。右端にそろえる）、items（拾ったアイテム1つずつの center と、レアリティの color）、more_text（並べきれない数）
+func hud_layout() -> Dictionary:
+	var font := ThemeDB.fallback_font
+	var right := size.x - HUD_MARGIN
+	var credit_text := str(stage.credits)
+	var text_width := font.get_string_size(credit_text, HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT_SIZE).x
+	var shown := mini(stage.loot.size(), HUD_ITEM_LIMIT)
+	var more := stage.loot.size() - shown
+	var more_text := "+%d" % more if more > 0 else ""
+	var items_right := right - (font.get_string_size(more_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 8.0 if more > 0 else 0.0)
+	var items := []
+	for i in shown:
+		var x := items_right - HUD_ITEM_SIZE - (shown - 1 - i) * HUD_ITEM_STEP
+		items.append({"center": Vector2(x, HUD_ITEM_Y), "color": Item.RARITY_COLORS[stage.loot[i].rarity]})
+	return {"coin": Vector2(right - text_width - 18.0, HUD_CREDIT_Y), "credit_text": credit_text, "credit_right": right,
+		"items": items, "more_text": more_text}
+
+
 func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
-	var text_pos := Vector2(22, 84)
-	var text := "撃破 %d　アイテム %d　クレジット %d" % [stage.kills, stage.loot.size(), stage.credits]
-	draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, COLOR_OUTLINE)
-	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
-
+	var hud := hud_layout()
+	var coin: Vector2 = hud["coin"]
+	_draw_disc(coin, 12.0, COLOR_OUTLINE)
+	_draw_disc(coin, 9.5, COLOR_COIN)
+	_draw_disc(coin, 4.0, COLOR_COIN.darkened(0.25))
+	var text_pos := Vector2(coin.x + 18.0, HUD_CREDIT_Y + HUD_FONT_SIZE * 0.36)
+	draw_string_outline(font, text_pos, hud["credit_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT_SIZE, 5, COLOR_OUTLINE)
+	draw_string(font, text_pos, hud["credit_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT_SIZE, COLOR_TEXT)
+	for item: Dictionary in hud["items"]:
+		# 地面に落ちているアイテムと同じひし形
+		var c: Vector2 = item["center"]
+		var r := HUD_ITEM_SIZE
+		var diamond := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
+		draw_colored_polygon(diamond, item["color"])
+		draw_polyline(diamond + PackedVector2Array([diamond[0]]), COLOR_OUTLINE, 2.0)
+	if hud["more_text"] != "":
+		var pos := Vector2(hud["credit_right"] - font.get_string_size(hud["more_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, HUD_ITEM_Y + 7)
+		draw_string_outline(font, pos, hud["more_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 4, COLOR_OUTLINE)
+		draw_string(font, pos, hud["more_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
 
 
 ## 右上にデバッグ表示を出す。グラフは横軸がウェーブの時間で、上は敵の数、下は敵のHP。
@@ -955,7 +998,7 @@ func _draw_hud() -> void:
 ## 下: 予定の湧くHPの累計（灰）・湧いた敵のHPの累計（黄）・画面上の敵のHPの合計（赤）・プレイヤーの DPM で削れる量の累計（青。敵1体に当て続けた場合）
 func _draw_debug() -> void:
 	var font := ThemeDB.fallback_font
-	var panel := Rect2(Vector2(size.x - DEBUG_PANEL_SIZE.x - 16, 90), DEBUG_PANEL_SIZE)
+	var panel := Rect2(Vector2(size.x - DEBUG_PANEL_SIZE.x - 16, 100), DEBUG_PANEL_SIZE)
 	draw_rect(panel, COLOR_DEBUG_BACK)
 	var y := panel.position.y + 22
 	for line in debug_lines():
