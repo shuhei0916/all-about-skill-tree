@@ -3,30 +3,22 @@ extends RefCounted
 ## 効果音の素材（録音したワンショットの音）。置き場に名前の決まったファイルがあれば、合成した音（Sfx）の代わりに鳴らす。
 ## 素材は市販のゲームのものでコミットしない（.gitignore 済み）。ない環境では合成した音のまま鳴る。
 ## 曲の調に合わせた音（Sfx.TUNED）は合成のままにする。
-## 敵に当たる音・倒す音・ウェーブのクリアも合成のまま（素材はうるさく、合成の方が良いとユーザーが判断した。2026-12-29）
+## 素材を使うのは武器の音と被弾の音だけ。ほかは合成のまま（2026-12-29・30、聞いたユーザーが判断した。
+## 敵に当たる音・倒す音・クリアは素材がうるさく、ほかは合成でも問題なかった）
 
 ## 素材の置き場。.gdignore を置き、Godot に取り込ませずにファイルから直に読む
 const DIR := "res://assets/nc_sounds"
 
 ## 音の名前 -> 置き場からのパス
 const FILES := {
-	# ウェーブ
+	# 自分の攻撃
 	"shoot": "Weapons/Bolt/sndCrossbow.wav",
 	"strike": "Weapons/Melee/sndWrench.wav",
 	"skill": "Weapons/Melee/sndHammer.wav",
+	"combo": "Weapons/Melee/sndLightningHit.wav",
+	# 被弾
 	"crit": "Mutations/sndImpWristHit.wav",
 	"hurt": "Mutants/Fish/sndMutant1Hurt.wav",
-	"charge": "Enemies/Scrapyard/sndSalamanderCharge.wav",
-	"enemy_shoot": "Enemies/Desert/sndScorpionFire.wav",
-	"combo": "Weapons/Melee/sndLightningHit.wav",
-	"fail": "Unused/sndPlayerDeath.wav",
-	# ツリー・インベントリ
-	"coin": "Props/sndMoneyPileBreak.wav",
-	"unlock": "Mutations/sndMut.wav",
-	"deny": "UI/sndNoSelect.wav",
-	"equip": "Weapons/sndSwapSword.wav",
-	"merge": "Mutations/sndStrongSpiritGain.wav",
-	"click": "UI/sndClick.wav",
 }
 
 ## パス -> 読んだ音（ファイルがなければ null）。一度だけ読む
