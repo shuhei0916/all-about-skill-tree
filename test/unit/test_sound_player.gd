@@ -118,3 +118,29 @@ func test_素材を割り当てるのは合成した音にもある名前で曲�
 	for name in SoundSamples.FILES:
 		assert_true(Sfx.has(name), name)
 		assert_false(Sfx.is_tuned(name), name)
+
+
+func test_素材を鳴らすときはその素材の音量の補正を足して合成した音と大きさを揃える():
+	var path := SoundSamples.path("crit", SAMPLES)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	Sfx.make("fail").save_to_wav(path)
+	SoundPlayer.samples_dir = SAMPLES
+	var player := _player()
+
+	player.play("crit")
+
+	assert_ne(SoundSamples.volume_db("crit"), 0.0)
+	assert_almost_eq(player._voices[0].volume_db, SoundPlayer.VOLUME_DB + SoundSamples.volume_db("crit"), 0.001)
+
+
+func test_合成した音を鳴らすときは補正を足さない():
+	var player := _player()
+
+	player.play("crit")
+
+	assert_almost_eq(player._voices[0].volume_db, SoundPlayer.VOLUME_DB, 0.001)
+
+
+func test_素材を割り当てた音にはすべて音量の補正がある():
+	for name in SoundSamples.FILES:
+		assert_true(SoundSamples.VOLUME_DB.has(name), name)

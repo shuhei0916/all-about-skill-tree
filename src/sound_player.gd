@@ -69,9 +69,11 @@ func play(name: String) -> bool:
 	var index := _busy_until.find_custom(func(until: float): return until <= _now)
 	if index < 0:
 		return false
-	var stream := _stream(name)
+	var sample := SoundSamples.load_stream(name, samples_dir)
+	var stream: AudioStream = sample if sample != null else _synthesized(name)
 	var voice := _voices[index]
 	voice.stream = stream
+	voice.volume_db = VOLUME_DB + (SoundSamples.volume_db(name) if sample != null else 0.0)
 	voice.pitch_scale = 1.0 if Sfx.is_tuned(name) else 1.0 + _rng.randf_range(-PITCH_VARIATION, PITCH_VARIATION)
 	voice.play()
 	_busy_until[index] = _now + stream.get_length() / voice.pitch_scale
@@ -79,10 +81,7 @@ func play(name: String) -> bool:
 	return true
 
 
-func _stream(name: String) -> AudioStream:
-	var sample := SoundSamples.load_stream(name, samples_dir)
-	if sample != null:
-		return sample
+func _synthesized(name: String) -> AudioStream:
 	if not _streams.has(name):
 		_streams[name] = Sfx.make(name)
 	return _streams[name]

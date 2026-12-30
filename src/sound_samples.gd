@@ -21,6 +21,18 @@ const FILES := {
 	"hurt": "Mutants/Fish/sndMutant1Hurt.wav",
 }
 
+## 音の名前 -> 鳴らすときに足す音量（dB）。素材はどれもピークが 0dBFS に揃えてあり、そのままでは合成した音より大きい。
+## 50ms ごとの最大の音量が、合成した同じ名前の音と同じになる値（2026-12-30 に wav を解析して決めた）。
+## 上げる方向は 0 で止める（組み合わせは合成より 6.6dB 小さいが、上げるとピークが上限を超えて割れる）
+const VOLUME_DB := {
+	"shoot": -24.3,
+	"strike": -22.3,
+	"skill": -15.5,
+	"combo": 0.0,
+	"crit": -7.3,
+	"hurt": -7.3,
+}
+
 ## パス -> 読んだ音（ファイルがなければ null）。一度だけ読む
 static var _cache := {}
 
@@ -40,6 +52,11 @@ static func load_stream(name: String, dir: String) -> AudioStream:
 	if not _cache.has(file):
 		_cache[file] = _read(file)
 	return _cache[file]
+
+
+## name の素材を鳴らすときに足す音量（dB）。
+static func volume_db(name: String) -> float:
+	return VOLUME_DB.get(name, 0.0)
 
 
 static func clear_cache() -> void:
