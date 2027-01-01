@@ -25,6 +25,8 @@ func _init() -> void:
 	box.add_child(_log)
 	_line.placeholder_text = "help でコマンドの一覧"
 	_line.text_submitted.connect(submit)
+	# Enter で実行したあとも打ち続けられるよう、入力の状態を保つ（既定では Enter で入力が終わり、クリックし直すまで打てない）
+	_line.keep_editing_on_text_submit = true
 	_line.gui_input.connect(_on_line_input)
 	box.add_child(_line)
 

@@ -48,6 +48,8 @@ static func meaning(stat: String, value: float) -> Array[String]:
 			return ["武器の弾の数に加わる"]
 		"pierce":
 			return ["武器の貫通に加わる"]
+		"engineering":
+			return ["とげの壁を一度に %d 枚置く" % Skills.walls_per_cast(value)]
 	return []
 
 
@@ -68,7 +70,7 @@ static func weapon_lines(weapon: Dictionary, effects: Array) -> Array:
 	var count := int(stats["projectile_count"])
 	var hits := Skills.rhythm(weapon).size()
 	var lines := [
-		{"label": "スキル", "text": Skills.label(weapon.get("skill", "shot")), "trend": 0},
+		{"label": "攻撃", "text": Skills.label(weapon.get("skill", "shot")), "trend": 0},
 		_weapon_line("ダメージ", "%d" % roundi(Stats.weapon_damage(stats, weapon)) + (" × %d" % count if count > 1 else "") \
 			+ (" × %d%s" % [hits, "連撃" if Skills.is_melee(weapon.get("skill", "shot")) else "連射"] if hits > 1 else "") + _scaling_text(weapon),
 			["attack", "projectile_count"] + weapon.get("scaling", {}).keys(), stats, own),

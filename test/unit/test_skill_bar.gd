@@ -146,3 +146,26 @@ func test_操作できないときはカーソルを合わせた知らせだけ�
 	assert_signal_not_emitted(bar, "slot_dragged")
 	assert_signal_not_emitted(bar, "slot_pressed")
 	assert_false(bar._dragging)
+
+
+func test_組み合わせになる枠の間に印を出す():
+	var entries := _entries()
+	entries[0]["link"] = true
+	bar.entries = entries
+	var rects := bar.slot_rects()
+
+	var marks := bar.link_marks()
+	assert_eq(marks.size(), 1)
+	assert_almost_eq(marks[0].get_center().x, (rects[0].end.x + rects[1].position.x) / 2.0, 0.5, "2つの枠の間")
+
+
+func test_最後の枠と最初の枠の組み合わせは両端に印を出す():
+	var entries := _entries()
+	entries[2]["link"] = true
+	bar.entries = entries
+	var rects := bar.slot_rects()
+
+	var marks := bar.link_marks()
+	assert_eq(marks.size(), 2, "列は回るので、右端と左端に半分ずつ")
+	assert_gt(marks[0].get_center().x, rects[2].end.x - 1.0)
+	assert_lt(marks[1].get_center().x, rects[0].position.x + 1.0)

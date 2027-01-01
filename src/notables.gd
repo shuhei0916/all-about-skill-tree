@@ -138,6 +138,13 @@ const ALL := [
 		{"type": "flat", "stat": "knockback", "value": 4},
 		{"type": "per", "from": "knockback", "unit": 1, "stat": "crit_damage", "value": 2}]},
 
+	{"gene": "engineering", "name": "段取り", "effects": [
+		{"type": "flat", "stat": "engineering", "value": 4},
+		{"type": "flat", "stat": "hp", "value": 10}]},
+	{"gene": "engineering", "name": "築城", "effects": [
+		{"type": "flat", "stat": "engineering", "value": 3},
+		{"type": "flat", "stat": "defense", "value": 1}]},
+
 	{"gene": "drop_rate", "name": "目ざとい", "effects": [
 		{"type": "flat", "stat": "drop_rate", "value": 5},
 		{"type": "flat", "stat": "move_speed", "value": 10}]},

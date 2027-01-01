@@ -2,7 +2,7 @@ class_name Dpm
 extends RefCounted
 ## DPM（1分あたりのダメージの期待値）。ウェーブで湧く敵の総HPと比べるのに使う。
 ## crowd は届く所にいる敵の数で、複数に当たる攻撃はその数まで掛ける。
-## スタン・烙印を使ったときの上乗せ（骨砕きの衝撃波・薙ぎ払いの3倍）と、貫通・命中時の効果は含めない（下限の見積もり）。
+## スタン・烙印を使ったときの上乗せ（骨砕きの衝撃波・薙ぎ払いの3倍）、とげの壁の激突と、貫通・命中時の効果は含めない（下限の見積もり）。
 
 
 ## ステータスが stats のときの、ダメージの元 spec（Skills.damage_spec）の攻撃1回の期待値（クリティカル込み）。
@@ -27,11 +27,11 @@ static func of_skills(effects: Array, weapon: Dictionary, skills: Array, crowd :
 		match skill:
 			"shot":
 				targets = mini(int(stats["projectile_count"]), crowd) * Skills.rhythm(weapon).size()
-			"thrust_sweep":
-				# 突きの1体と、薙ぎの届く敵すべて
-				targets = 1 + crowd
-			"slam":
+			"spin_slash", "slam", "blast":
 				targets = crowd
+			"thorn_wall":
+				# 激突は押したときだけ起きる上乗せなので入れない
+				targets = 0
 			"brand":
 				targets = mini(crowd, Skills.BRAND_COUNT + count)
 			"sweep":

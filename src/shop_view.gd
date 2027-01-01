@@ -73,11 +73,18 @@ func _notification(what: int) -> void:
 		_set_hovered(-1)
 
 
+## 見出しの横に出す、持っているクレジット
+func credits_text() -> String:
+	return "クレジット %d" % shop.credits
+
+
 func _draw() -> void:
 	if shop == null:
 		return
 	var font := ThemeDB.fallback_font
 	draw_string(font, Vector2(0, HEADER - 6), "ショップ", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COLOR_TEXT)
+	var title_width := font.get_string_size("ショップ", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	draw_string(font, Vector2(title_width + 12, HEADER - 6), credits_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COLOR_CREDIT)
 	draw_string(font, Vector2(0, HEADER - 6), "クリックで購入", HORIZONTAL_ALIGNMENT_RIGHT, size.x, 11, COLOR_TEXT)
 	for i in Shop.OFFER_COUNT:
 		var rect := card_rect(i)

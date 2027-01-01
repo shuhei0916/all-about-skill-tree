@@ -1,8 +1,8 @@
 class_name Bgm
 extends Node
 ## BGM。コードで合成した曲（SynthMusic）を流し、曲の時計と拍の格子をウェーブに渡して、スキルを曲の拍で撃たせる。
-## スキル列にスキルが2つそろうと曲がフェードインし、スキルごとに系統の楽器が加わって豪華になる。
-## 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）。ショップ（ツリー）の画面では、小さく、水の中のようにくぐもらせる。
+## スキル列にツリーのスキルが1つ入ると曲が始まり、そのあとはウェーブごとに楽器が1つずつ増えて豪華になる（BUILD_ORDER）。
+## 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）。ショップ（ツリー）の画面では、小さく、水の中のようにくぐもらせ、ビートを刻まない。
 
 signal song_changed
 
@@ -16,9 +16,8 @@ const MUFFLED_VOLUME_DB := -9.0
 const MUFFLED_CUTOFF_HZ := 600.0
 const OPEN_CUTOFF_HZ := 20000.0
 const MUFFLE_SECONDS := 0.4
-## スキルの系統ごとに加わる楽器。武器の初期スキルはハイハット
-const ARCHETYPE_LAYERS := {"warrior": "snare", "ranger": "chords", "assassin": "arp"}
-const WEAPON_LAYER := "hat"
+## 楽器を増やす順。曲が始まるとウェーブごとに1つずつ増える。リードはウェーブの山場でだけ鳴る（set_climax）
+const BUILD_ORDER: Array[String] = ["kick", "bass", "hat", "snare", "chords", "arp", "lead"]
 
 var synth_music := SynthMusic.new()
 ## 流している曲の時計と拍の格子。流す前は null
@@ -54,26 +53,22 @@ static func tempo(speed: float) -> float:
 	return clampf(Stage.DEFAULT_BPM * speed / 100.0, MIN_BPM, MAX_BPM)
 
 
-## スキル列 skills（空の枠は ""）で鳴らすパート。ツリーのスキルが1つ入るまでは鳴らさない（ランの始めの射撃とポーションだけなら無音）。
-## 入ったら、キックとベースに、スキルごとの楽器を足す。武器の枠のほかがすべてツリーのスキルで埋まったら、ウェーブの山場で鳴るリードも足す
-static func layers_for(skills: Array) -> Array:
-	var tree_skills := skills.filter(func(s: String): return Skills.DEFS.has(s))
-	if tree_skills.is_empty():
-		return []
-	var wanted := ["kick", "bass"]
-	if tree_skills.size() >= Skills.SLOT_COUNT - 1:
-		wanted.append("lead")
-	for skill: String in skills:
-		if Skills.WEAPON_SKILLS.has(skill):
-			wanted.append(WEAPON_LAYER)
-		else:
-			wanted.append(ARCHETYPE_LAYERS.get(Skills.DEFS.get(skill, {}).get("archetype", ""), ""))
-	return SynthSong.LAYERS.filter(func(layer: String): return wanted.has(layer))
+## ウェーブを始めるときの、曲の次の段階（鳴らす楽器の数）。スキル列 skills にツリーのスキルが入ると始まり、
+## そのあとはスキルによらずウェーブごとに1つ進む
+static func next_step(step: int, skills: Array) -> int:
+	if step == 0 and not skills.any(func(s: String): return Skills.DEFS.has(s)):
+		return 0
+	return mini(step + 1, BUILD_ORDER.size())
 
 
-## スキル列 skills でウェーブを始める。次の小節の頭から、鳴らすパートを合わせる
-func set_skills(skills: Array) -> void:
-	_layers = layers_for(skills)
+## step 段階目に鳴らすパート
+static func layers_for(step: int) -> Array:
+	return BUILD_ORDER.slice(0, step)
+
+
+## 次の小節の頭から、step 段階目のパートを鳴らす
+func set_step(step: int) -> void:
+	_layers = layers_for(step)
 	if synth_music.song != null:
 		synth_music.set_layers(_layers)
 
@@ -89,6 +84,7 @@ func play() -> void:
 	_ensure_reverb()
 	synth_music.start(Stage.DEFAULT_BPM)
 	synth_music.set_layers(_layers)
+	synth_music.song.next_calm = _muffled
 	if is_inside_tree():
 		synth_music.play()
 	_on_synth_changed()
@@ -121,9 +117,11 @@ func _on_synth_changed() -> void:
 	song_changed.emit()
 
 
-## on なら曲を小さくくぐもらせ、off なら元に戻す。seconds 秒かけて移る
+## on なら曲を小さくくぐもらせてビートも止め（次の小節の頭から。SynthSong.next_calm）、off なら元に戻す。seconds 秒かけて移る
 func muffle(on: bool, seconds := MUFFLE_SECONDS) -> void:
 	_muffled = on
+	if synth_music.song != null:
+		synth_music.song.next_calm = on
 	var volume := MUFFLED_VOLUME_DB if on else 0.0
 	var cutoff := MUFFLED_CUTOFF_HZ if on else OPEN_CUTOFF_HZ
 	if _tween != null:

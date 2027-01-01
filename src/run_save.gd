@@ -12,7 +12,7 @@ static var path := DEFAULT_PATH
 
 
 static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: int, inventory: Inventory, equipment: Equipment, shop: Shop,
-		skills: Array[String] = []) -> void:
+		skills: Array[String] = [], music_step := 0) -> void:
 	if path == "":
 		return
 	var items := inventory.items.map(func(item: Item):
@@ -33,6 +33,7 @@ static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: 
 		"offers": shop.offers.map(func(item): return null if item == null else _item_to_dict(item)),
 		"rerolls": shop.rerolls,
 		"skills": skills,
+		"music_step": music_step,
 		"stage_number": stage_number,
 		"inventory": items,
 		"equipment": slots,
@@ -49,7 +50,7 @@ static func save(allocation: SkillAllocation, level: PlayerLevel, stage_number: 
 		push_warning("自動保存できません: %s" % error_string(error))
 
 
-## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment", "shop", "skills"} を返す。なければ {}。
+## 保存があれば {"allocation", "level", "stage_number", "inventory", "equipment", "shop", "skills", "music_step"} を返す。なければ {}。
 ## 読めない保存は、調べられるよう名前に .broken を付けて残し、{} を返す。
 static func load_run() -> Dictionary:
 	if path == "" or not FileAccess.file_exists(path):
@@ -102,7 +103,8 @@ static func _restore(data: Dictionary) -> Dictionary:
 		if item != null and Equipment.slots_for(item).has(slot):
 			equipment.put(slot, item)
 	allocation.extra_sources = equipment.sources()
-	return {"shop": _restore_shop(data), "skills": _restore_skills(data), "allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
+	var music_step = data.get("music_step", 0.0)
+	return {"music_step": int(music_step) if music_step is float else 0, "shop": _restore_shop(data), "skills": _restore_skills(data), "allocation": allocation, "level": level, "inventory": inventory, "equipment": equipment,
 		"stage_number": clampi(int(data["stage_number"]), 1, StageRoute.LENGTH)}
 
 

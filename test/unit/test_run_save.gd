@@ -59,6 +59,18 @@ func test_保存して読み込むとすべて元どおりになる():
 	assert_eq(run["equipment"].get_item("weapon").base_id, "short_bow")
 
 
+func test_曲の段階を保存しなかった頃の保存では0になる():
+	RunSave.save(allocation, level, 5, inventory, equipment, shop, [] as Array[String], 3)
+	assert_eq(RunSave.load_run()["music_step"], 3)
+
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	data.erase("music_step")
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	assert_eq(RunSave.load_run()["music_step"], 0)
+
+
 func test_アイテムは種類とレアリティだけを保存し性能は今のゲームのものになる():
 	_save()
 

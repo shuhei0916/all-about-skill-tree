@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d5brhcghdej3"
-path="res://.godot/imported/thrust_sweep.svg-7d17b4fb98480157d55df3962d325930.ctex"
+uid="uid://bj0spkaakecnb"
+path="res://.godot/imported/spin_slash.svg-a4e0ea9cd8c0f4743ce46c45c81544a9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/skills/thrust_sweep.svg"
-dest_files=["res://.godot/imported/thrust_sweep.svg-7d17b4fb98480157d55df3962d325930.ctex"]
+source_file="res://assets/icons/skills/spin_slash.svg"
+dest_files=["res://.godot/imported/spin_slash.svg-a4e0ea9cd8c0f4743ce46c45c81544a9.ctex"]
 
 [params]
 

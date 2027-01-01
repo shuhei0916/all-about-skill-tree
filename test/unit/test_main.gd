@@ -72,7 +72,7 @@ func test_長い結果の文が出てもツリーの幅は変わらない():
 
 
 func test_画面の言葉はステージではなくウェーブと呼ぶ():
-	assert_eq(main._title_label.text, "ウェーブ 1 クリア！")
+	assert_true(main._title_label.text.ends_with("クリア！"), main._title_label.text)
 	assert_eq(main._start_button.text, "GO（ウェーブ 2 / 10）")
 
 
@@ -283,12 +283,30 @@ func _clear(configure: Callable) -> void:
 	main._on_stage_finished(stage)
 
 
+func test_左の欄にはレベルとスキルポイントを書かない():
+	var texts: Array[String] = []
+	for node in main._stat_panel.get_parent().find_children("*", "Control", true, false):
+		if node is Label or node is Button:
+			texts.append(node.text)
+	var joined := " ".join(texts)
+	for word in ["レベル", "スキルポイント"]:
+		assert_false(joined.contains(word), word)
+
+
+func test_力尽きたら見出しだけを出す():
+	var stage := Stage.new([], 1, 2)
+	stage.state = Stage.State.FAILED
+	main._on_stage_finished(stage)
+	assert_eq(main._title_label.text, "ウェーブ %d で力尽きた" % stage.number)
+	assert_eq(main._message_label.text, "")
+
+
 func test_ウェーブで拾ったクレジットでEXPを買える():
 	assert_true(main._exp_button.disabled)
 
 	_clear(func(stage: Stage): stage.credits = Shop.EXP_PRICE * 2)
 
-	assert_eq(main._credits_label.text, "クレジット %d" % (Shop.EXP_PRICE * 2))
+	assert_eq(main._shop_view.credits_text(), "クレジット %d" % (Shop.EXP_PRICE * 2))
 	assert_false(main._exp_button.disabled)
 	var points: int = main._allocation.points
 	main._buy_exp()
@@ -299,15 +317,27 @@ func test_ウェーブで拾ったクレジットでEXPを買える():
 	assert_eq(RunSave.load_run()["level"].level, 2, "買ったことも保存する")
 
 
+func test_EXPを買うボタンは左の欄のステータスの表の上に収まる():
+	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(main._exp_button.get_global_rect()))
+	assert_lte(main._exp_button.get_global_rect().end.y, main._stat_panel.get_global_rect().position.y)
+
+
 func test_アイテムを売るとステータスとクレジットに反映される():
 	var armor: Item = main._equipment.get_item("armor")
 
 	main._inventory_view.sell_requested.emit(armor)
 
 	assert_null(main._equipment.get_item("armor"))
-	assert_eq(main._credits_label.text, "クレジット 1")
+	assert_eq(main._shop_view.credits_text(), "クレジット 1")
 	assert_eq(main._stat_panel._value_labels["defense"].text, "0")
 	assert_eq(RunSave.load_run()["shop"].credits, 1)
+
+
+func test_ウェーブをクリアしたら見出しだけを出し撃破数などは書かない():
+	_clear(func(stage: Stage): stage.credits = 3)
+
+	assert_true(main._title_label.text.ends_with("クリア！"), main._title_label.text)
+	assert_eq(main._message_label.text, "")
 
 
 func test_入りきらないアイテムは売却しレアリティの高いものを優先して残す():
@@ -326,12 +356,7 @@ func test_やり直すとクレジットは0に戻る():
 
 	main._reset()
 
-	assert_eq(main._credits_label.text, "クレジット 0")
-
-
-func test_EXPを買うボタンは左の欄に収まる():
-	assert_true(Rect2(Vector2.ZERO, SCREEN).encloses(main._exp_button.get_global_rect()))
-	assert_lte(main._exp_button.get_global_rect().end.y, main._stat_panel.get_global_rect().position.y)
+	assert_eq(main._shop_view.credits_text(), "クレジット 0")
 
 
 func test_ウェーブをクリアすると店に品が並び買うとインベントリに入る():
@@ -342,7 +367,7 @@ func test_ウェーブをクリアすると店に品が並び買うとインベ�
 	main._shop_view.buy_requested.emit(0)
 
 	assert_true(main._inventory.items.has(item))
-	assert_eq(main._credits_label.text, "クレジット %d" % (50 - Shop.buy_price(item)))
+	assert_eq(main._shop_view.credits_text(), "クレジット %d" % (50 - Shop.buy_price(item)))
 	assert_null(RunSave.load_run()["shop"].offers[0], "買ったことも保存する")
 
 
@@ -414,25 +439,83 @@ func test_アクティブスキルのノードを取得するとスキル列の�
 	main._show_tree_screen()
 
 
-func test_スキル列の枠をクリックすると武器のスキルとポーションと取得したスキルの間で替わり空きにはならない():
+func test_スキル列の枠をクリックすると持っているスキルの選択肢を枠の上に出す():
 	main._reset()
 	var first := _unlock_skill(0)
 	var second := _unlock_skill(1)
 	assert_eq(main._skills, [Skills.WEAPON, first, second, "potion"])
 
-	var seen := []
-	for i in 4:
-		main._skill_bar.slot_pressed.emit(_slot(2))
-		seen.append(main._skills[3])
-	for skill in [Skills.WEAPON, "potion", first, second]:
-		assert_has(seen, skill)
-	assert_does_not_have(seen, "")
+	main._skill_bar.slot_pressed.emit(3)
+
+	var picker: SkillPicker = main._skill_picker
+	assert_true(picker.visible)
+	assert_eq(picker.slot, 3)
+	assert_eq(picker.options.map(func(o): return o["option"]), [Skills.WEAPON, "potion", first, second])
+	assert_eq(picker.options.map(func(o): return o["slot"]), [0, 3, 1, 2], "入っている枠の番号")
+	assert_eq(picker.options[0]["skill"], "shot", "武器の枠は武器の初期スキルのアイコン")
+
+
+func test_コマンドで枠に入れたスキルも選択肢に出す():
+	main._reset()
+	DebugCommands.run(main, "skill blast 2")
+
+	main._skill_bar.slot_pressed.emit(3)
+
+	assert_has(main._skill_picker.options.map(func(o): return o["option"]), "blast")
+
+
+func test_選択肢から選ぶと枠に入りほかの枠のスキルなら入れ替えて保存する():
+	main._reset()
+	var first := _unlock_skill(0)
+	var second := _unlock_skill(1)
+	main._skill_bar.slot_pressed.emit(3)
+
+	main._skill_picker.chosen.emit(3, first)
+
+	assert_eq(main._skills, [Skills.WEAPON, "potion", second, first])
+	assert_eq(main._skill_bar.entries[3]["skill"], first)
+	assert_eq(RunSave.load_run()["skills"], main._skills)
+
+
+func test_同じ枠をもう一度クリックすると選択肢を閉じる():
+	main._reset()
+	main._skill_bar.slot_pressed.emit(1)
+	main._skill_bar.slot_pressed.emit(1)
+	assert_false(main._skill_picker.visible)
+
+	main._skill_bar.slot_pressed.emit(1)
+	main._skill_bar.slot_pressed.emit(2)
+	assert_true(main._skill_picker.visible, "別の枠ならその枠で開き直す")
+	assert_eq(main._skill_picker.slot, 2)
+
+
+func test_選択肢にカーソルを合わせるとそのスキルの説明が出る():
+	main._reset()
+	main._skill_bar.slot_pressed.emit(1)
+
+	main._skill_picker.option_hovered.emit("potion")
+	assert_true(main._tooltip.visible)
+	assert_string_contains(main._tooltip.text, Skills.label("potion"))
+
+	main._skill_picker.option_hovered.emit(Skills.WEAPON)
+	assert_eq(main._tooltip.text.split("\n")[0], main._equipment.get_item("weapon").base_name, "武器の選択肢は武器の名前で出す")
+
+	main._skill_picker.option_hovered.emit("")
+	assert_false(main._tooltip.visible)
+
+
+func test_状態を付けるスキルの直後に使うスキルを並べると枠に組み合わせの印が付く():
+	main._reset()
+	main._skills.assign([Skills.WEAPON, "slam", "shatter", "potion"])
+	main._refresh_skills()
+
+	assert_eq(main._skill_bar.entries.map(func(e): return e["link"]), [false, true, false, false])
 
 
 func test_スキル列は保存して続きから元どおりになる():
 	main._reset()
 	_unlock_skill()
-	main._skill_bar.slot_pressed.emit(_slot(1))
+	main._skill_picker.chosen.emit(_slot(1), Skills.WEAPON)
 	var skills: Array[String] = main._skills.duplicate()
 
 	var again := _launch()
@@ -447,7 +530,7 @@ func test_スキル列の武器の枠には装備している武器の初期ス�
 	assert_eq(main._skill_bar.entries.size(), Skills.SLOT_COUNT)
 	assert_eq(main._skill_bar.entries[0]["skill"], main._equipment.weapons()[0].get("skill", "shot"))
 	assert_true(main._skill_bar.entries[0]["weapon"])
-	main._skill_bar.slot_pressed.emit(0)
+	main._skill_picker.chosen.emit(0, "potion")
 	assert_eq(main._skills, ["potion", "potion", Skills.WEAPON, "potion"], "武器のスキルの枠も替えられる")
 
 
@@ -466,7 +549,7 @@ func test_戦闘中もスキル列の枠にカーソルを合わせるとスキ�
 
 	bar.slot_hovered.emit(0)
 	assert_true(main._battle_tooltip.visible)
-	assert_string_contains(main._battle_tooltip.text, Skills.label(main._stage_view.stage.skills[0]))
+	assert_eq(main._battle_tooltip.text.split("\n")[0], main._equipment.get_item("weapon").base_name, "武器の枠は武器の名前で出す")
 	bar.slot_hovered.emit(-1)
 	assert_false(main._battle_tooltip.visible)
 	bar.slot_hovered.emit(0)
@@ -486,7 +569,8 @@ func test_スキル列の枠と武器の初期スキルにカーソルを合わ�
 	assert_false(main._tooltip.visible)
 
 	main._skill_bar.slot_hovered.emit(0)
-	assert_string_contains(main._tooltip.text, Skills.label(main._equipment.weapons()[0].get("skill", "shot")))
+	assert_eq(main._tooltip.text.split("\n")[0], main._equipment.get_item("weapon").base_name, "武器の枠は武器の名前で出す")
+	assert_eq(main._tooltip.text.split("\n")[1], "武器の攻撃")
 	main._skills[3] = ""
 	main._refresh_skills()
 	main._skill_bar.slot_hovered.emit(3)
@@ -582,14 +666,28 @@ func test_ショップの画面でスキル列を変えても曲のパートは�
 	assert_eq(main._bgm.synth_music.song.next_layers, [], "パートが変わるのは戦闘中")
 
 
-func test_ウェーブを始めるとスキル列に合わせて曲のパートを変える():
+func test_ツリーのスキルを入れたウェーブから曲が始まりウェーブごとに楽器が1つ増える():
 	main._bgm.play()
+	main._start_stage()
+	assert_eq(main._bgm.synth_music.song.next_layers, [], "ツリーのスキルがなければ無音")
+
+	main._skills[1] = "slam"
+	for step in [1, 2, 3]:
+		main._start_stage()
+		assert_eq(main._bgm.synth_music.song.next_layers, Bgm.layers_for(step))
+
+
+func test_曲の段階は続きから始めても残り新しいランでは最初に戻る():
 	main._skills[1] = "slam"
 	main._start_stage()
+	main._start_stage()
+	main._autosave()
 
-	var stage: Stage = main._stage_view.stage
-	assert_eq(main._bgm.synth_music.song.next_layers, Bgm.layers_for(stage.skills))
-	assert_ne(main._bgm.synth_music.song.next_layers, [])
+	var again := _launch()
+	assert_eq(again._music_step, 2)
+
+	again._generate()
+	assert_eq(again._music_step, 0)
 
 
 func test_ショップの画面では曲をくぐもらせウェーブでは戻す():

@@ -13,6 +13,10 @@ const CURSOR_OFFSET := Vector2(16, 16)
 const BORDER_COLOR := Color("5b6070")
 ## 名前のあるノードの、種類の表示名
 const KIND_LABELS := {"notable": "ノータブル", "keystone": "キーストーン", "skill": "アクティブスキル"}
+## アイテムの説明の外に出す操作の案内と、その文字の大きさ
+const ITEM_HINT := "Shift で比較　Alt で詳細"
+const HINT_FONT_SIZE := 11
+
 ## 比較の説明どうしの隙間
 const GAP := 6.0
 
@@ -21,6 +25,8 @@ const COLOR_GOOD := Color("4ce64c")
 const COLOR_BAD := Color("ff5252")
 const COLOR_LABEL := Color("eae2a6")
 const COLOR_NOTE := Color("8a90a0")
+## スキルの説明の場合分けの条件の色（種類名の黄色と分ける）
+const COLOR_CONDITION := Color("8ec5ff")
 
 ## 表示している文章（見出しと本文。アイコンを除く）
 var text: String:
@@ -44,6 +50,12 @@ var detailed := false:
 			return
 		detailed = value
 		_compose()
+
+## 説明の枠の外の右下に小さく出す、操作の案内（アイテムだけ。本文は効果だけにする）
+var hint := "":
+	set(value):
+		hint = value
+		queue_redraw()
 
 ## 見出しの左の絵
 var picture := TooltipPicture.new()
@@ -101,6 +113,7 @@ func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false
 		hide()
 		return
 	_style.border_color = BORDER_COLOR
+	hint = ""
 	picture.hide()
 	# 名前のないノードは、見出しを出さずに効果から始める
 	_header.visible = node.name != ""
@@ -113,6 +126,7 @@ func show_node(node: SkillNode, allocation: SkillAllocation, show_genes := false
 func show_item(item: Item, equipment: Equipment, tree_effects := [], comparing := false) -> void:
 	var color: Color = Item.RARITY_COLORS[item.rarity]
 	_style.border_color = color
+	hint = "" if comparing else ITEM_HINT
 	picture.show_item(item.base_id)
 	_header.show()
 	var kind := "%s　%s" % [Item.RARITY_LABELS[item.rarity], Item.SLOT_LABELS[item.slot]]
@@ -132,6 +146,7 @@ func show_stat(stat: String, allocation: SkillAllocation, rarity_odds := []) -> 
 		hide()
 		return
 	_style.border_color = BORDER_COLOR
+	hint = ""
 	var value: float = allocation.stats()[stat]
 	picture.show_icon(load(Stats.icon_path(stat)))
 	_header.show()
@@ -161,23 +176,37 @@ func show_stat(stat: String, allocation: SkillAllocation, rarity_odds := []) -> 
 ## 後ろの括弧に武器のダメージに掛ける倍率と、効いているステータスのアイコンを出す（Brotato・TFT に倣う）。
 func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	_style.border_color = BORDER_COLOR
+	hint = ""
 	picture.hide()
 	_header.show()
 	var kind: String = KIND_LABELS["skill"]
 	if Skills.WEAPON_SKILLS.has(skill):
-		kind = "武器の初期スキル"
+		kind = "武器の攻撃"
 	elif Skills.BASIC_SKILLS.has(skill):
 		kind = "基本のスキル"
 	_set_header(Skills.label(skill), Color.WHITE, kind, COLOR_LABEL)
 	var def := Skills.definition(skill)
 	var stats := Stats.calculate(effects, {}, weapon)
 	var values := Skills.skill_values(skill, effects, weapon)
-	var detail: String = def["detail"]
-	for key in values:
-		var shown := _skill_damage_text(stats, values[key]) if values[key] is Dictionary else str(values[key])
-		detail = detail.replace("{%s}" % key, shown)
-	var lines: Array[String] = [detail]
+	var fill := func(template: String) -> String:
+		for key in values:
+			var shown := _skill_damage_text(stats, values[key]) if values[key] is Dictionary else str(values[key])
+			template = template.replace("{%s}" % key, shown)
+		return template
+	var lines: Array[String] = []
+	if def.has("detail"):
+		lines.append(fill.call(def["detail"]))
+	# 場合分けは、条件と効果を1行ずつ書き、効果は条件の下に字下げする
+	for case: Dictionary in Skills.cases(skill):
+		lines.append(_paint(case["when"] + "：", COLOR_CONDITION))
+		lines.append("[indent]%s[/indent]" % fill.call(case["detail"]))
 	_show_body(lines)
+
+
+## スキル列の武器の枠の説明。見出しは武器の名前で、説明は武器の攻撃の型（射撃・ストライク・回転斬り）をその武器の値で書く。
+func show_weapon_attack(item: Item, effects: Array) -> void:
+	show_skill(item.weapon.get("skill", "shot"), effects, item.weapon)
+	_title.text = item.base_name
 
 
 ## スキルのダメージ。「20（15.6 + 1.95×[アイコン]）」のように、今のステータスで計算した値と、括弧に計算式（StatInfo.formula）を出す。
@@ -189,6 +218,14 @@ func _skill_damage_text(stats: Dictionary, spec: Dictionary) -> String:
 static func _format(value: float) -> String:
 	var snapped := snappedf(value, 0.1)
 	return str(int(snapped)) if is_equal_approx(snapped, roundf(snapped)) else str(snapped)
+
+
+func _draw() -> void:
+	if hint == "":
+		return
+	var font := ThemeDB.fallback_font
+	draw_string(font, Vector2(0, size.y + HINT_FONT_SIZE + 3), hint,
+		HORIZONTAL_ALIGNMENT_RIGHT, size.x, HINT_FONT_SIZE, COLOR_NOTE)
 
 
 func _set_header(title: String, title_color: Color, subtitle: String, subtitle_color: Color) -> void:

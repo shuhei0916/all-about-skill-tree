@@ -76,6 +76,12 @@ const SKILL_COLORS := SkillBar.COLORS
 ## 画面の下の端とスキルバーの隙間
 const SKILL_BAR_MARGIN := 12.0
 const COLOR_BREAK := Color("ffcf5a")
+## とげの壁の板の色と、内側に並べるとげの数・幅・長さ（アリーナの座標）
+const COLOR_WALL := Color("8a6a44")
+const COLOR_WALL_SPIKE := Color("d9dce6")
+const WALL_SPIKES := 4
+const WALL_SPIKE_WIDTH := 10.0
+const WALL_SPIKE_LENGTH := 12.0
 const COLOR_BRAND := Color("ff5a6e")
 ## 戦闘中に浮かべる武器の絵の、長いほうの辺の長さ（アリーナの座標）と、撃った直後に手前へ引く距離・時間
 const WEAPON_LENGTH := 46.0
@@ -87,6 +93,15 @@ const WEAPON_KICK_TIME := 0.12
 const THRUST_TIME := 0.16
 ## 薙ぐ武器がプレイヤーの周りを1周する秒数
 const SWEEP_TIME := 0.16
+## 武器の絵は攻撃したときだけ出す（このゲームはスキルで戦うので、Brotato のように常には浮かべない）。
+## 射撃の武器を撃ってから消えるまでの秒数と、終わりぎわに薄くなっていく秒数
+const WEAPON_SHOW_TIME := 0.3
+const WEAPON_FADE_TIME := 0.1
+## 回転斬りの三日月の軌跡: 尾が刃先から遅れる秒数（軌跡の長さ）、刃先の側の太さ（アリーナの座標）、色
+const SLASH_TRAIL_LAG := 0.08
+const SLASH_TRAIL_WIDTH := 80.0
+const COLOR_SLASH := Color(1.0, 1.0, 1.0, 0.7)
+const COLOR_SLASH_EDGE := Color("ffe6a0")
 ## 武器の絵の、前（狙う向き）にあたる向き。弓は弧の側（左）、ほかは上
 const WEAPON_FORWARD := {"short_bow": Vector2.LEFT, "long_bow": Vector2.LEFT, "far_bow": Vector2.LEFT}
 ## 手触りの演出（Brotato のプレイ動画に倣う）
@@ -307,7 +322,8 @@ func _draw_skill_effects(view_scale: float) -> void:
 		var t: float = effect["age"] / SKILL_EFFECT_LIFETIME
 		var color: Color = SKILL_COLORS[cast["skill"]]
 		var origin := to_screen(_effect_origin(cast))
-		if cast.has("radius"):
+		# 回転斬りは輪ではなく三日月の軌跡で見せる（_draw_slash_trails）
+		if cast.has("radius") and cast["skill"] != "spin_slash":
 			var radius: float = cast["radius"] * view_scale * lerpf(0.5, 1.0, sqrt(t))
 			draw_circle(origin, radius, Color(color, 0.25 * (1.0 - t)))
 			draw_arc(origin, radius, 0.0, TAU, 48, Color(color, 1.0 - t), 4.0, true)
@@ -576,6 +592,7 @@ func _draw() -> void:
 		_draw_disc(coin_center, 4.5 * view_scale, COLOR_COIN)
 	for drop in stage.drops:
 		_draw_drop(drop, view_scale)
+	_draw_walls(view_scale)
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
@@ -583,6 +600,7 @@ func _draw() -> void:
 	_draw_particles(view_scale)
 	_draw_burst_rings(view_scale)
 	_draw_skill_effects(view_scale)
+	_draw_slash_trails(view_scale)
 	_draw_player(player, view_scale)
 	_draw_weapons()
 	_draw_hurt(player, view_scale)
@@ -635,6 +653,27 @@ func _draw_range(center: Vector2, radius: float, arena: Rect2) -> void:
 		draw_colored_polygon(polygon, COLOR_RANGE)
 
 
+## とげの壁の板。暗い縁の付いた木の板を描き、輪の内側の面にだけとげを並べる
+func _draw_walls(view_scale: float) -> void:
+	for wall in stage.walls:
+		var normal: Vector2 = wall["normal"]
+		var along: Vector2 = normal.orthogonal() * wall["length"] / 2.0
+		var across := normal * Skills.THORN_WALL_THICKNESS / 2.0
+		var center: Vector2 = wall["position"]
+		var board := PackedVector2Array([to_screen(center - along - across), to_screen(center + along - across),
+			to_screen(center + along + across), to_screen(center - along + across)])
+		for i in WALL_SPIKES:
+			# 内側の面から、原点に向けてとげを出す
+			var base := center - across + along * lerpf(-0.8, 0.8, (i + 0.5) / WALL_SPIKES)
+			var side := normal.orthogonal() * WALL_SPIKE_WIDTH / 2.0
+			var spike := PackedVector2Array([to_screen(base - side), to_screen(base - normal * WALL_SPIKE_LENGTH), to_screen(base + side)])
+			draw_colored_polygon(spike, COLOR_WALL_SPIKE)
+			draw_polyline(spike, COLOR_OUTLINE, 1.5, true)
+		draw_colored_polygon(board, COLOR_WALL)
+		board.append(board[0])
+		draw_polyline(board, COLOR_OUTLINE, 2.5 * view_scale, true)
+
+
 func _draw_player(center: Vector2, view_scale: float) -> void:
 	var radius := Stage.PLAYER_RADIUS * view_scale
 	_draw_disc(center, radius + 2.5, COLOR_OUTLINE)
@@ -670,15 +709,70 @@ func weapon_transform(index: int) -> Transform2D:
 	return Transform2D(aim.angle() - forward.angle(), Vector2.ONE * shrink, 0.0, origin)
 
 
-## Brotato のように、武器をプレイヤーの横に浮かべ、狙う敵の方へ向ける。
+## 回転斬りの軌跡が、振り始めから since 秒のときにかかる角度の範囲（狙った向きから測る）。x が尾、y が刃先。
+## 刃先は SWEEP_TIME で1周し、尾は SLASH_TRAIL_LAG 遅れて追う。x == y なら何も描かない
+static func slash_trail(since: float) -> Vector2:
+	var head := TAU * clampf(since / SWEEP_TIME, 0.0, 1.0)
+	var tail := TAU * clampf((since - SLASH_TRAIL_LAG) / SWEEP_TIME, 0.0, 1.0)
+	return Vector2(tail, head)
+
+
+## 回転斬りの三日月の軌跡。外側は届く範囲（射程）の弧で、刃先の側が太く、尾に向かって細くなる。
+## 尾が追いつくにつれて薄くなる
+func _draw_slash_trails(view_scale: float) -> void:
+	for i in stage.weapons.size():
+		if not stage.weapon_sweeping[i] or stage.weapon_fired_at[i] < 0.0:
+			continue
+		var trail := slash_trail(stage.time - stage.weapon_fired_at[i])
+		if trail.y - trail.x < 0.01:
+			continue
+		var start: float = stage.weapon_aims[i].angle()
+		var center := to_screen(stage.player_position)
+		var outer: float = stage.weapons[i]["range"] * view_scale
+		var width := minf(SLASH_TRAIL_WIDTH * view_scale, outer * 0.5)
+		var fade := 1.0 - trail.x / TAU
+		var steps := maxi(int((trail.y - trail.x) / 0.08), 4)
+		var edge := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for step in steps + 1:
+			var u := float(step) / steps
+			var angle := start + lerpf(trail.x, trail.y, u)
+			var direction := Vector2.from_angle(angle)
+			edge.append(center + direction * outer)
+			# 刃先（u = 1）で太く、尾（u = 0）で細い
+			inner.append(center + direction * (outer - width * u * u))
+		var crescent := edge.duplicate()
+		inner.reverse()
+		crescent.append_array(inner)
+		draw_colored_polygon(crescent, Color(COLOR_SLASH, COLOR_SLASH.a * fade))
+		draw_polyline(edge, Color(COLOR_SLASH_EDGE, fade), 3.0 * view_scale, true)
+
+
+## index 番目の武器の絵の濃さ。攻撃したときだけ出し、射撃は WEAPON_SHOW_TIME、突きと薙ぎは動きの間だけ出して、
+## 終わりぎわに薄くする。まだ攻撃していなければ 0
+func weapon_alpha(index: int) -> float:
+	if stage.weapon_fired_at[index] < 0.0:
+		return 0.0
+	var since: float = stage.time - stage.weapon_fired_at[index]
+	var shown := WEAPON_SHOW_TIME
+	if stage.weapon_sweeping[index]:
+		shown = SWEEP_TIME
+	elif Skills.is_melee(stage.weapons[index].get("skill", "shot")):
+		shown = THRUST_TIME
+	var fade := minf(WEAPON_FADE_TIME, shown * 0.5)
+	return clampf((shown - since) / fade, 0.0, 1.0)
+
+
+## 攻撃した武器を、自分と狙う敵を結ぶ線の上に、敵の方へ向けて出す。
 func _draw_weapons() -> void:
 	for i in stage.weapons.size():
 		var id: String = stage.weapons[i].get("base_id", "")
-		if id == "":
+		var alpha := weapon_alpha(i)
+		if id == "" or alpha <= 0.0:
 			continue
 		var cells := Vector2(ItemGenerator.find_base(id)["size"]) * WEAPON_CELL
 		draw_set_transform_matrix(weapon_transform(i))
-		ItemGlyph.draw(self, id, Rect2(-cells / 2.0, cells))
+		ItemGlyph.draw(self, id, Rect2(-cells / 2.0, cells), alpha)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -846,14 +940,57 @@ func _draw_damage_numbers() -> void:
 		draw_string(font, position, number["text"], HORIZONTAL_ALIGNMENT_CENTER, 40, font_size, color)
 
 
-## 左上に撃破数などを出す。HP と EXP のバーは画面の下のスキルバーに出す。
+## 右上の戦績の、画面の端からの余白、行の高さ（中心）、アイテムの記号の間隔と大きさ、文字の大きさ。
+## アイテムの記号は HUD_ITEM_LIMIT 個まで並べ、残りは「+3」のように数で出す
+const HUD_MARGIN := 24.0
+const HUD_CREDIT_Y := 34.0
+const HUD_ITEM_Y := 72.0
+const HUD_ITEM_STEP := 24.0
+const HUD_ITEM_SIZE := 8.0
+const HUD_ITEM_LIMIT := 12
+const HUD_FONT_SIZE := 26
+
+
+## 右上の戦績の置き方（Brotato に倣い、記号と数で出す。撃破数は出さない）。
+## coin（硬貨の中心）と credit_text（数。右端にそろえる）、items（拾ったアイテム1つずつの center と、レアリティの color）、more_text（並べきれない数）
+func hud_layout() -> Dictionary:
+	var font := ThemeDB.fallback_font
+	var right := size.x - HUD_MARGIN
+	var credit_text := str(stage.credits)
+	var text_width := font.get_string_size(credit_text, HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT_SIZE).x
+	var shown := mini(stage.loot.size(), HUD_ITEM_LIMIT)
+	var more := stage.loot.size() - shown
+	var more_text := "+%d" % more if more > 0 else ""
+	var items_right := right - (font.get_string_size(more_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 8.0 if more > 0 else 0.0)
+	var items := []
+	for i in shown:
+		var x := items_right - HUD_ITEM_SIZE - (shown - 1 - i) * HUD_ITEM_STEP
+		items.append({"center": Vector2(x, HUD_ITEM_Y), "color": Item.RARITY_COLORS[stage.loot[i].rarity]})
+	return {"coin": Vector2(right - text_width - 18.0, HUD_CREDIT_Y), "credit_text": credit_text, "credit_right": right,
+		"items": items, "more_text": more_text}
+
+
 func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
-	var text_pos := Vector2(22, 84)
-	var text := "撃破 %d　アイテム %d　クレジット %d" % [stage.kills, stage.loot.size(), stage.credits]
-	draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, COLOR_OUTLINE)
-	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
-
+	var hud := hud_layout()
+	var coin: Vector2 = hud["coin"]
+	_draw_disc(coin, 12.0, COLOR_OUTLINE)
+	_draw_disc(coin, 9.5, COLOR_COIN)
+	_draw_disc(coin, 4.0, COLOR_COIN.darkened(0.25))
+	var text_pos := Vector2(coin.x + 18.0, HUD_CREDIT_Y + HUD_FONT_SIZE * 0.36)
+	draw_string_outline(font, text_pos, hud["credit_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT_SIZE, 5, COLOR_OUTLINE)
+	draw_string(font, text_pos, hud["credit_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT_SIZE, COLOR_TEXT)
+	for item: Dictionary in hud["items"]:
+		# 地面に落ちているアイテムと同じひし形
+		var c: Vector2 = item["center"]
+		var r := HUD_ITEM_SIZE
+		var diamond := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
+		draw_colored_polygon(diamond, item["color"])
+		draw_polyline(diamond + PackedVector2Array([diamond[0]]), COLOR_OUTLINE, 2.0)
+	if hud["more_text"] != "":
+		var pos := Vector2(hud["credit_right"] - font.get_string_size(hud["more_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, HUD_ITEM_Y + 7)
+		draw_string_outline(font, pos, hud["more_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 4, COLOR_OUTLINE)
+		draw_string(font, pos, hud["more_text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
 
 
 ## 右上にデバッグ表示を出す。グラフは横軸がウェーブの時間で、上は敵の数、下は敵のHP。
@@ -861,7 +998,7 @@ func _draw_hud() -> void:
 ## 下: 予定の湧くHPの累計（灰）・湧いた敵のHPの累計（黄）・画面上の敵のHPの合計（赤）・プレイヤーの DPM で削れる量の累計（青。敵1体に当て続けた場合）
 func _draw_debug() -> void:
 	var font := ThemeDB.fallback_font
-	var panel := Rect2(Vector2(size.x - DEBUG_PANEL_SIZE.x - 16, 90), DEBUG_PANEL_SIZE)
+	var panel := Rect2(Vector2(size.x - DEBUG_PANEL_SIZE.x - 16, 100), DEBUG_PANEL_SIZE)
 	draw_rect(panel, COLOR_DEBUG_BACK)
 	var y := panel.position.y + 22
 	for line in debug_lines():

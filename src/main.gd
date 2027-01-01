@@ -14,6 +14,8 @@ var _allocation: SkillAllocation
 var _level: PlayerLevel
 ## 次に挑むウェーブ
 var _stage_number := 1
+## 曲の段階（鳴らす楽器の数。Bgm.next_step）。0 なら曲はまだ始まっていない
+var _music_step := 0
 var _route_bar: RouteBar
 ## ウェーブで拾ったアイテムと装備。ランをやり直すと空に戻る
 var _inventory := Inventory.new()
@@ -40,22 +42,21 @@ var _seed_edit: LineEdit
 var _battle_tooltip: NodeTooltip
 ## ツリー画面の中央の上の見出し（「ウェーブ 3 クリア！」など）と、その下の一言
 var _title_label: Label
-var _level_label: Label
-var _points_label: Label
-var _credits_label: Label
-var _exp_button: Button
 var _shop_view: ShopView
 ## スキル列（試作）: 並べたスキルと、その枠のボタン
 ## スキル列。ツリーでスキルのノードを取ると空いた枠に入る。空いた枠は ""
 var _skills: Array[String] = _empty_skills()
 ## ツリーの下の中央のスキルバー。先頭に装備している武器の初期スキル（押しても替わらない）、続けてスキル列の枠
 var _skill_bar: SkillBar
+## スキル列の枠をクリックしたときに枠の上に出す選択肢
+var _skill_picker: SkillPicker
 ## 開発用のコマンド欄（開発中の実行でだけ作る）と、無敵か（コマンドの god）
 var _debug_console: DebugConsole
 var _god := false
 var _reroll_button: Button
 var _stat_panel: StatPanel
 ## 見出しの下に出す一言（結果の詳細や、保存・読み込みの結果）
+var _exp_button: Button
 var _message_label: Label
 var _tooltip: NodeTooltip
 ## Shift を押している間、カーソルを合わせたアイテムの横に出す装備中のアイテムの説明（指輪は2つまで）
@@ -122,13 +123,14 @@ func _restore_run(run: Dictionary) -> void:
 	if _shop.offers.size() != Shop.OFFER_COUNT:
 		_shop.restock(_shop_rng, _level)
 	_stage_number = run["stage_number"]
+	_music_step = run["music_step"]
 	_title_label.text = "スキルツリー"
 	_message_label.text = ""
 	_show_run()
 
 
 func _autosave() -> void:
-	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop, _skills)
+	RunSave.save(_allocation, _level, _stage_number, _inventory, _equipment, _shop, _skills, _music_step)
 
 
 func _build_ui() -> void:
@@ -234,6 +236,10 @@ func _build_ui() -> void:
 		_tree_screen.add_child(compare)
 		compare.top_level = true
 		_compare_tooltips.append(compare)
+	_skill_picker = SkillPicker.new()
+	_tree_screen.add_child(_skill_picker)
+	_skill_picker.chosen.connect(_on_skill_chosen)
+	_skill_picker.option_hovered.connect(_on_skill_option_hovered)
 	_floating_message = FloatingMessage.new()
 	_tree_screen.add_child(_floating_message)
 	_floating_message.top_level = true
@@ -264,21 +270,12 @@ func _make_frame() -> PanelContainer:
 	return frame
 
 
-## 左の列: レベル・スキルポイント・クレジット・ステータスの表。
+## 左の列: EXP を買うボタンとステータスの表（取れるノードはツリーで光り、クレジットはショップの見出しに出る）。
 func _make_status_column() -> Control:
 	var frame := _make_frame()
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 6)
 	frame.add_child(lines)
-	_level_label = _make_label("")
-	lines.add_child(_level_label)
-	var wallet := HBoxContainer.new()
-	lines.add_child(wallet)
-	_points_label = _make_label("")
-	_points_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wallet.add_child(_points_label)
-	_credits_label = _make_label("")
-	wallet.add_child(_credits_label)
 	_exp_button = _make_button("EXP +%d（%d クレジット）" % [Shop.EXP_AMOUNT, Shop.EXP_PRICE], _buy_exp)
 	lines.add_child(_exp_button)
 	lines.add_child(HSeparator.new())
@@ -294,7 +291,8 @@ func _make_status_column() -> Control:
 	return column
 
 
-## ツリーの下のスキルバー。スキル列の枠をクリックするとスキルが替わり、カーソルを合わせると説明が出る。
+## ツリーの下のスキルバー。スキル列の枠をクリックすると持っているスキルの選択肢が出て、ドラッグすると枠どうしが入れ替わり、
+## カーソルを合わせると説明が出る。
 func _make_skill_bar() -> Control:
 	_skill_bar = SkillBar.new()
 	_skill_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -309,8 +307,39 @@ func _resolve_skill(skill: String) -> String:
 	return _first_weapon().get("skill", "shot") if skill == Skills.WEAPON else skill
 
 
+## 枠をクリックすると、その枠の上に持っているスキル（武器・ポーション・ツリーで取ったスキル）の選択肢を出す。
+## 開いている枠をもう一度クリックすると閉じる
 func _on_skill_slot_pressed(index: int) -> void:
-	_cycle_skill(index)
+	if _skill_picker.visible and _skill_picker.slot == index:
+		_skill_picker.close()
+		return
+	var owned := [Skills.WEAPON, Skills.POTION] + _learned_skills()
+	# 開発用のコマンド（skill）で枠に入れたスキルも選べるようにする
+	for skill in _skills:
+		if skill != "" and not owned.has(skill):
+			owned.append(skill)
+	var options := []
+	for option in owned:
+		var at := index if _skills[index] == option else _skills.find(option)
+		options.append({"option": option, "skill": _resolve_skill(option), "slot": at})
+	var rect := _skill_bar.slot_rects()[index]
+	_hide_tooltip()
+	_skill_picker.open(index, options, Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
+
+
+## 選択肢から選んだスキルを枠に入れる。ほかの枠にあればその枠と入れ替える（Skills.choose）
+func _on_skill_chosen(index: int, option: String) -> void:
+	_skills = Skills.choose(_skills, index, option)
+	_hide_tooltip()
+	_refresh_skills()
+	_autosave()
+
+
+func _on_skill_option_hovered(option: String) -> void:
+	if option == "":
+		_hide_tooltip()
+		return
+	_show_skill_tooltip(_resolve_skill(option), option == Skills.WEAPON, _skill_picker.get_global_rect())
 
 
 ## スキル列の枠どうしをドラッグすると入れ替える。武器の枠も動かせる。
@@ -330,9 +359,8 @@ func _on_skill_slot_hovered(index: int) -> void:
 	if entry["skill"] == "":
 		_hide_tooltip()
 		return
-	var weapon := _first_weapon()
 	var rect := _skill_bar.slot_rects()[index]
-	_show_skill_tooltip(entry["skill"], weapon, Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
+	_show_skill_tooltip(entry["skill"], entry["weapon"], Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
 
 
 ## ランの始めのスキル列（射撃とポーションの交互）
@@ -347,13 +375,6 @@ func _learned_skills() -> Array:
 		if effect["type"] == "skill" and not learned.has(effect["skill"]):
 			learned.append(effect["skill"])
 	return learned
-
-
-## 枠をクリックすると、武器のスキル・ポーション・取ったスキルを順に入れ替える（空きにはしない）。
-func _cycle_skill(index: int) -> void:
-	_skills[index] = Skills.next(_skills[index], [Skills.WEAPON, Skills.POTION] + _learned_skills())
-	_refresh_skills()
-	_autosave()
 
 
 ## 取ったスキルがまだ列になければ、ランの始めに置いてあった枠（空き・ポーション・2つ目からの武器の枠）を左から置き換える。
@@ -371,8 +392,11 @@ func _slot_new_skills() -> void:
 
 func _refresh_skills() -> void:
 	var entries := []
-	for skill in _skills:
-		entries.append({"skill": _resolve_skill(skill), "weapon": skill == Skills.WEAPON, "charge": 1.0, "active": true})
+	var links := Skills.links(_skills.map(_resolve_skill))
+	for i in _skills.size():
+		var skill := _skills[i]
+		entries.append({"skill": _resolve_skill(skill), "weapon": skill == Skills.WEAPON, "charge": 1.0, "active": true,
+			"link": links[i]})
 	_skill_bar.entries = entries
 
 
@@ -569,6 +593,7 @@ func _show_tree(tree: SkillTree) -> void:
 	_skills = _empty_skills()
 	_allocation.extra_sources = _equipment.sources()
 	_stage_number = 1
+	_music_step = 0
 	_title_label.text = "スキルツリー"
 	_message_label.text = ""
 	_show_run()
@@ -610,6 +635,7 @@ func _seed_from_text(text: String) -> int:
 
 
 func _start_stage() -> void:
+	_skill_picker.close()
 	_tree_screen.hide()
 	_hide_tooltip()
 	_stage_view.show()
@@ -620,8 +646,9 @@ func _start_stage() -> void:
 	if _bgm.has_music():
 		stage.use_music(_bgm.clock, _bgm.grid)
 	_bgm.muffle(false)
-	# スキルが2つそろうと曲が鳴りはじめ、スキルごとに楽器が加わる。変わるのは戦闘中（ショップの画面では今の曲のまま）
-	_bgm.set_skills(stage.skills)
+	# ツリーのスキルが1つ入ると曲が始まり、ウェーブごとに楽器が1つ増える。変わるのは戦闘中（ショップの画面では今の曲のまま）
+	_music_step = Bgm.next_step(_music_step, stage.skills)
+	_bgm.set_step(_music_step)
 	_set_climax(stage)
 	# 攻撃速度が上がると曲のテンポが上がる（次の小節の頭から）
 	_bgm.set_tempo(Bgm.tempo(stage._stats()["speed"]))
@@ -658,8 +685,8 @@ func _on_stage_finished(stage: Stage) -> void:
 		_stage_number += 1
 		_title_label.text = "ウェーブ %d クリア！" % stage.number
 		_shop.credits += stage.credits
-		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　クレジット +%d　アイテム +%d" \
-			% [stage.kills, stage.exp, gained, stage.credits, stage.loot.size()]
+		# 見出しだけにする（撃破数・EXP・クレジットなどは書かない）。入りきらずに売ったときだけ _store_loot が書く
+		_message_label.text = ""
 		_store_loot(stage.loot)
 		_shop.restock(_shop_rng, _level)
 		_refresh_status()
@@ -670,7 +697,7 @@ func _on_stage_finished(stage: Stage) -> void:
 		_randomize_seed()
 		_autosave()
 		_title_label.text = "ウェーブ %d で力尽きた" % reached
-		_message_label.text = "新しいツリーでウェーブ1から"
+		_message_label.text = ""
 
 
 ## 拾ったアイテムを、レアリティの高いものから順にインベントリに入れる。入りきらないものは売り、結果の文に書き足す。
@@ -689,11 +716,6 @@ func _store_loot(loot: Array[Item]) -> void:
 
 
 func _refresh_status() -> void:
-	_level_label.text = "レベル %d　（EXP %d / %d）" % [_level.level, _level.exp, _level.exp_to_next()]
-	_points_label.text = "スキルポイント %d" % _allocation.points
-	# 振れるポイントが残っていれば目立たせる
-	_points_label.add_theme_color_override("font_color", Color("f2c14e") if _allocation.points > 0 else Color("b8bcc8"))
-	_credits_label.text = "クレジット %d" % _shop.credits
 	_exp_button.disabled = not _shop.can_buy_exp()
 	_reroll_button.text = "リロール\n%d" % _shop.reroll_price()
 	_reroll_button.disabled = not _shop.can_reroll()
@@ -739,11 +761,15 @@ func _on_item_hovered(item: Item) -> void:
 
 
 ## スキルバーの枠にカーソルを合わせたときに、skill の説明を枠（rect、画面の座標）の上に出す。
-## ダメージは weapon と、ツリー・装備の効果で計算する。
-func _show_skill_tooltip(skill: String, weapon: Dictionary, rect: Rect2, tooltip: NodeTooltip = null) -> void:
+## ダメージは1つ目の武器と、ツリー・装備の効果で計算する。武器の枠（weapon_slot）は、武器の名前で武器の攻撃として出す。
+func _show_skill_tooltip(skill: String, weapon_slot: bool, rect: Rect2, tooltip: NodeTooltip = null) -> void:
 	if tooltip == null:
 		tooltip = _tooltip
-	tooltip.show_skill(skill, _allocation.all_effects(), weapon)
+	var weapon_item := _first_weapon_item()
+	if weapon_slot and weapon_item != null:
+		tooltip.show_weapon_attack(weapon_item, _allocation.all_effects())
+	else:
+		tooltip.show_skill(skill, _allocation.all_effects(), _first_weapon())
 	_anchor = rect
 	_anchor_side = ANCHOR_ABOVE
 	_move_tooltip(tooltip)
@@ -756,13 +782,22 @@ func _on_battle_slot_hovered(index: int) -> void:
 		_battle_tooltip.hide()
 		return
 	var rect := bar.slot_rects()[index]
-	_show_skill_tooltip(bar.entries[index]["skill"], _first_weapon(), Rect2(bar.get_global_rect().position + rect.position, rect.size), _battle_tooltip)
+	_show_skill_tooltip(bar.entries[index]["skill"], bar.entries[index]["weapon"], Rect2(bar.get_global_rect().position + rect.position, rect.size), _battle_tooltip)
 
 
 ## スキル列のスキルのダメージの元になる、1つ目の武器（なければ素手）
 func _first_weapon() -> Dictionary:
-	var weapons: Array = _equipment.weapons()
-	return weapons[0] if not weapons.is_empty() else {}
+	var item := _first_weapon_item()
+	return item.weapon if item != null else {}
+
+
+## 装備している1つ目の武器のアイテム（なければ null）
+func _first_weapon_item() -> Item:
+	for slot in Equipment.SLOTS:
+		var item := _equipment.get_item(slot)
+		if item != null and item.slot == "weapon":
+			return item
+	return null
 
 
 ## 説明と、比較のために横に出した説明をまとめて隠す。

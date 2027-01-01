@@ -185,6 +185,40 @@ func test_武器の絵は狙う向きに回り撃った直後は手前に引く(
 	assert_lt(kicked.origin.y, still.origin.y, "撃った直後は狙う向きの反対へ引く")
 
 
+func test_武器の絵は攻撃したときだけ出してすぐ消す():
+	var bow := ItemGenerator.create("short_bow", "common").weapon
+	var armed := Stage.new([], 1, 1, null, [bow])
+	armed.spawning = false
+	view.start(armed)
+	assert_eq(view.weapon_alpha(0), 0.0, "まだ撃っていなければ出さない")
+
+	armed.weapon_fired_at[0] = armed.time
+	assert_eq(view.weapon_alpha(0), 1.0, "撃った直後は出す")
+	armed.time += StageView.WEAPON_SHOW_TIME - StageView.WEAPON_FADE_TIME / 2.0
+	assert_almost_eq(view.weapon_alpha(0), 0.5, 0.01, "終わりぎわに薄くなる")
+	armed.time += StageView.WEAPON_FADE_TIME
+	assert_eq(view.weapon_alpha(0), 0.0, "しばらくすると消える")
+
+
+func test_近接の武器は振っている間だけ出す():
+	var dagger := Stage.new([], 1, 1, null, [ItemGenerator.create("mist_dagger", "common").weapon])
+	view.start(dagger)
+	dagger.weapon_fired_at[0] = dagger.time
+	dagger.time += StageView.THRUST_TIME * 0.3
+	assert_eq(view.weapon_alpha(0), 1.0)
+	dagger.time += StageView.THRUST_TIME
+	assert_eq(view.weapon_alpha(0), 0.0)
+
+	var sword := Stage.new([], 1, 1, null, [ItemGenerator.create("sword", "common").weapon])
+	view.start(sword)
+	sword.weapon_fired_at[0] = sword.time
+	sword.weapon_sweeping[0] = true
+	sword.time += StageView.SWEEP_TIME * 0.3
+	assert_eq(view.weapon_alpha(0), 1.0)
+	sword.time += StageView.SWEEP_TIME
+	assert_eq(view.weapon_alpha(0), 0.0)
+
+
 func test_攻撃が当たった直後の敵は白く光りすぐに戻る():
 	var enemy := stage.spawn_enemy(Vector2(100, 100))
 	assert_eq(view.hit_flash(enemy), 0.0)
@@ -412,3 +446,54 @@ func test_ドロップの柱は現れてから伸びきる():
 func test_戦闘中のスキルバーはカーソルを合わせられるが操作はできない():
 	assert_ne(view.skill_bar.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_false(view.skill_bar.interactive)
+
+
+func test_剣の軌跡は刃先を追って伸び刃先が1周したあと尾が追いついて消える():
+	assert_eq(StageView.slash_trail(0.0).y - StageView.slash_trail(0.0).x, 0.0, "振り始めは長さがない")
+	var mid := StageView.slash_trail(StageView.SWEEP_TIME / 2.0)
+	assert_almost_eq(mid.y, PI, 0.01, "先は刃先の角度")
+	assert_almost_eq(mid.y - mid.x, StageView.SWEEP_TIME / 2.0 / StageView.SWEEP_TIME * TAU, 0.01, "振り始めから伸びる")
+	var late := StageView.slash_trail(StageView.SWEEP_TIME)
+	assert_almost_eq(late.y, TAU, 0.01)
+	assert_almost_eq(late.y - late.x, StageView.SLASH_TRAIL_LAG / StageView.SWEEP_TIME * TAU, 0.01, "尾は刃先から遅れて追う")
+	var gone := StageView.slash_trail(StageView.SWEEP_TIME + StageView.SLASH_TRAIL_LAG)
+	assert_almost_eq(gone.y - gone.x, 0.0, 0.01, "尾が追いつくと消える")
+
+
+# --- 右上の戦績（Brotato に倣い、記号と数で出す。撃破数は出さない） ---
+
+func test_右上にクレジットを硬貨の記号と数で出す():
+	view.size = Vector2(1280, 720)
+	stage.credits = 12
+
+	var hud := view.hud_layout()
+
+	assert_eq(hud["credit_text"], "12")
+	assert_gt(hud["coin"].x, view.size.x / 2.0, "右側")
+	assert_lt(hud["coin"].y, 80.0, "上の端")
+	assert_false(hud.has("kills"), "撃破数は出さない")
+
+
+func test_拾ったアイテムはレアリティの色の記号を1つずつ右上に並べる():
+	view.size = Vector2(1280, 720)
+	stage.loot.assign([ItemGenerator.create("iron_ring", "common"), ItemGenerator.create("ruby_ring", "epic")])
+
+	var items: Array = view.hud_layout()["items"]
+
+	assert_eq(items.size(), 2)
+	assert_eq(items[1]["color"], Item.RARITY_COLORS["epic"])
+	for item: Dictionary in items:
+		assert_true(Rect2(Vector2.ZERO, view.size).has_point(item["center"]), "画面の中")
+		assert_gt(item["center"].x, view.size.x / 2.0)
+	assert_lt(items[0]["center"].x, items[1]["center"].x, "拾った順に左から")
+
+
+func test_拾ったアイテムが多いと記号は決まった数までにして残りは数で出す():
+	view.size = Vector2(1280, 720)
+	for i in StageView.HUD_ITEM_LIMIT + 3:
+		stage.loot.append(ItemGenerator.create("iron_ring", "common"))
+
+	var hud := view.hud_layout()
+
+	assert_eq(hud["items"].size(), StageView.HUD_ITEM_LIMIT)
+	assert_eq(hud["more_text"], "+3")

@@ -29,9 +29,15 @@ const COLOR_EXP := Color.WHITE
 const COLOR_BAR_BACK := Color(0.12, 0.12, 0.14, 0.9)
 ## スキルごとの枠の色
 const COLORS := {"slam": Color("ffcf5a"), "shatter": Color("ffe9a8"), "brand": Color("ff5a6e"), "sweep": Color("ffb0bb"),
-	"shot": Color("9fd3ff"), "strike": Color("d9dce6"), "thrust_sweep": Color("d9dce6"), "potion": Color("e04a5a")}
+	"thorn_wall": Color("9be07a"), "blast": Color("ffffff"),
+	"shot": Color("9fd3ff"), "strike": Color("d9dce6"), "spin_slash": Color("d9dce6"), "potion": Color("e04a5a")}
 
-## 並べる枠。{skill（"" は空き枠）, weapon（武器の初期スキルか）, charge（次に撃つまでの溜まり具合 0〜1）, active（溜めている最中か）}
+## 組み合わせ（状態を付けるスキルの直後に使うスキル。Skills.links）の印の大きさと色。印は枠と枠の間に出し、撃つ向き（右）を指す
+const LINK_SIZE := Vector2(16, 26)
+const COLOR_LINK := Color("ffd86a")
+
+## 並べる枠。{skill（"" は空き枠）, weapon（武器の初期スキルか）, charge（次に撃つまでの溜まり具合 0〜1）, active（溜めている最中か）,
+## link（その枠と次の枠が組み合わせになるか。なくてもよい）}
 var entries: Array = []:
 	set(value):
 		entries = value
@@ -92,6 +98,26 @@ func slot_rects() -> Array[Rect2]:
 		rects.append(Rect2(Vector2(x, 0.0), Vector2.ONE * SLOT))
 		x += SLOT + GAP
 	return rects
+
+
+## 組み合わせの印の位置。つながる2つの枠の間に置く。最後の枠と最初の枠のつながりは、列が回ることを表すよう右端と左端に1つずつ置く
+func link_marks() -> Array[Rect2]:
+	var marks: Array[Rect2] = []
+	var rects := slot_rects()
+	for i in entries.size():
+		if not entries[i].get("link", false):
+			continue
+		var y := rects[i].get_center().y
+		if i + 1 < rects.size():
+			marks.append(_link_rect(Vector2((rects[i].end.x + rects[i + 1].position.x) / 2.0, y)))
+		else:
+			marks.append(_link_rect(Vector2(rects[i].end.x + GAP / 2.0, y)))
+			marks.append(_link_rect(Vector2(rects[0].position.x - GAP / 2.0, y)))
+	return marks
+
+
+func _link_rect(center: Vector2) -> Rect2:
+	return Rect2(center - LINK_SIZE / 2.0, LINK_SIZE)
 
 
 func hp_rect() -> Rect2:
@@ -165,6 +191,8 @@ func _draw() -> void:
 	var rects := slot_rects()
 	for i in rects.size():
 		_draw_slot(slot_draw_rect(i), entries[i], i == _hovered)
+	for mark in link_marks():
+		_draw_link(mark)
 	if _dragging and _pressed >= 0 and _pressed < entries.size() and entries[_pressed]["skill"] != "":
 		# ドラッグ中のスキルをカーソルに付けて描く
 		draw_texture_rect(icon(entries[_pressed]["skill"]), Rect2(_cursor - Vector2.ONE * SLOT * 0.4, Vector2.ONE * SLOT * 0.8), false, Color(1, 1, 1, 0.8))
@@ -199,6 +227,18 @@ func _draw_slot(rect: Rect2, entry: Dictionary, hovered: bool) -> void:
 	var frame := color if entry["active"] or hovered or pulse > 0.0 else Color(color, 0.4)
 	draw_rect(rect, COLOR_OUTLINE, false, 4.0)
 	draw_rect(rect.grow(-1.0), frame, false, 2.5 if entry["active"] or pulse > 0.0 else 1.5)
+
+
+## 組み合わせの印: 枠の縁にかかる小さな札に、右向きの矢じり
+func _draw_link(rect: Rect2) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = COLOR_LINK
+	style.border_color = COLOR_OUTLINE
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(5)
+	draw_style_box(style, rect)
+	var c := rect.get_center()
+	draw_polyline(PackedVector2Array([c + Vector2(-3, -6), c + Vector2(3, 0), c + Vector2(-3, 6)]), COLOR_OUTLINE, 2.5, true)
 
 
 func _draw_bar(rect: Rect2, ratio: float, color: Color, text: String, align: HorizontalAlignment, font_size: int) -> void:

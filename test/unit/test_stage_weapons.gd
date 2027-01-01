@@ -57,15 +57,18 @@ func test_武器のスキルもほかのスキルと順番に撃つ():
 	assert_eq(stage.take_casts().map(func(c): return c["skill"]), ["shot", "slam"])
 
 
-func test_射程の中に敵がいなくても武器のスキルを今向いている方向に撃つ():
+func test_射程の中に敵がいなければ撃つたびに向きを変えて撃つ():
 	var stage := _stage([{"range": 200}])
 	stage.weapon_aims[0] = Vector2.UP
 
 	_run(stage, BEAT + 0.05)
+	assert_eq(stage.take_events().count("shoot"), 1, "敵がいなくても撃つ")
+	var first: Vector2 = stage.projectiles[0].velocity.normalized()
+	assert_almost_eq(first, Vector2.UP.rotated(Stage.IDLE_AIM_TURN), Vector2.ONE * 0.001, "向いていた方向から回す")
 
-	assert_eq(stage.take_events().count("shoot"), 1)
-	assert_eq(stage.projectiles.size(), 1)
-	assert_almost_eq(stage.projectiles[0].velocity.normalized(), Vector2.UP, Vector2.ONE * 0.001)
+	_run(stage, BEAT)
+	var second: Vector2 = stage.projectiles.back().velocity.normalized()
+	assert_almost_eq(second, first.rotated(Stage.IDLE_AIM_TURN), Vector2.ONE * 0.001, "同じ所を続けて撃たない")
 
 
 func test_連射の武器は敵がいなくても続けて撃つ():
@@ -158,7 +161,35 @@ func test_重い敵ほどノックバックに強い():
 	assert_gt(StageEnemy.new(Vector2.ZERO, "charger").knockback_resistance, 0.5)
 
 
-func test_武器が1つなら自分の右にある():
+func test_武器の向きは撃った向きのまま変えない():
+	var stage := _stage([{"damage": 10, "range": 400}])
+	var enemy := _target(stage, 0)
+	enemy.position = stage.player_position + Vector2(0, -300)
+	_run(stage, BEAT + 0.05)
+	var shot: Vector2 = stage.projectiles[0].velocity.normalized()
+
+	# 敵が動いても、次に撃つまでは弓を矢の向き（弓と垂直）から動かさない
+	enemy.position = stage.player_position + Vector2(300, 0)
+	_run(stage, 0.1)
+
+	assert_almost_eq(stage.weapon_aims[0], shot, Vector2.ONE * 0.001)
+
+
+func test_撃つときは自分と武器と敵が一直線に並ぶ():
+	var stage := _stage([{"damage": 10, "range": 400}])
+	var enemy := _target(stage, 0)
+	enemy.position = stage.player_position + Vector2(-120, -200)
+
+	_run(stage, BEAT + 0.05)
+
+	var to_enemy := stage.player_position.direction_to(enemy.position)
+	var to_weapon := stage.player_position.direction_to(stage.weapon_position(0))
+	assert_almost_eq(to_weapon, to_enemy, Vector2.ONE * 0.01, "武器は自分から敵の方へ離れた所にある")
+	assert_almost_eq(stage.player_position.distance_to(stage.weapon_position(0)), Stage.WEAPON_DISTANCE, 0.01)
+	assert_almost_eq(stage.projectiles[0].velocity.normalized(), to_enemy, Vector2.ONE * 0.01, "矢も同じ線の上を飛ぶ")
+
+
+func test_撃つ前の武器は自分の右にある():
 	var stage := _stage([{"damage": 10}])
 
 	assert_gt(stage.weapon_position(0).x, stage.player_position.x)
@@ -317,48 +348,30 @@ func test_弾を広げる角度は武器ごとに変えられる():
 	assert_almost_eq(angles[2] - angles[0], 40.0, 0.5)
 
 
-# --- 剣（付点のリズム「ターンタ」で、突きと薙ぎを続けて出す） ---
+# --- 剣（拍ごとに1回、回転斬りで射程内の敵すべてを薙ぐ） ---
 
-const SWORD := {"damage": 6, "skill": "thrust_sweep", "range": 200}
+const SWORD := {"damage": 6, "skill": "spin_slash", "range": 200}
 
 
-func test_剣は拍の頭でいちばん近い敵だけを突き付点8分音符のあとに射程内の敵すべてを薙ぐ():
+func test_剣は拍ごとに1回射程内の敵すべてを薙ぐ():
 	var stage := _stage([SWORD])
 	var near := _target(stage, 100)
 	var middle := _target(stage, 150)
 	var outside := _target(stage, 260)
 
-	_run(stage, BEAT + 0.7)
-	assert_almost_eq(100000.0 - near.hp, 6.0, 0.01, "突き")
-	assert_eq(middle.hp, 100000.0, "突きは1体だけ")
+	_run(stage, BEAT + 0.9)
 
-	_run(stage, 0.1)
-	assert_almost_eq(100000.0 - near.hp, 12.0, 0.01, "薙ぎも突きと同じダメージ")
+	assert_almost_eq(100000.0 - near.hp, 6.0, 0.01, "1拍に1回だけ")
 	assert_almost_eq(100000.0 - middle.hp, 6.0, 0.01)
 	assert_eq(outside.hp, 100000.0, "射程の外には当たらない")
 	assert_eq(stage.projectiles.size(), 0)
 
 
-func test_剣の薙ぎは曲のテンポに合わせて付点8分音符の位置で出る():
-	var stage := _stage([SWORD])
-	stage.beat_grid = BeatGrid.new(120.0)
-	_target(stage, 100)
-	var times: Array[float] = []
-	for i in roundi(0.95 * 120.0):
-		stage.step(1.0 / 120.0, Vector2.ZERO)
-		for event in stage.take_events():
-			if event == "strike":
-				times.append(stage.time)
-
-	assert_eq(times.size(), 2)
-	assert_almost_eq(times[1] - times[0], 0.375, 2.0 / 120.0, "BPM 120 の付点8分音符")
-
-
-func test_薙ぎは届く範囲の輪を残す():
+func test_剣の薙ぎは届く範囲を演出用に記録する():
 	var stage := _stage([SWORD])
 
-	_run(stage, BEAT + 0.8)
+	_run(stage, BEAT + 0.1)
 
-	var rings := stage.take_casts().filter(func(c): return c.has("radius"))
-	assert_eq(rings.size(), 1, "突きには輪がない")
-	assert_almost_eq(float(rings[0]["radius"]), 200.0, 0.01)
+	var slashes := stage.take_casts().filter(func(c): return c["skill"] == "spin_slash" and c.has("radius"))
+	assert_eq(slashes.size(), 1)
+	assert_almost_eq(float(slashes[0]["radius"]), 200.0, 0.01)

@@ -33,3 +33,14 @@ func test_スキルのダメージは基礎値とステータスと攻撃力か�
 
 	# (12 + 4 × 150%) × 150% = 27
 	assert_eq(Stats.skill_damage(stats, Skills.damage_spec("slam", "damage", [], {})), 27.0)
+
+
+func test_とげの壁の説明には一度に置く枚数を入れ工学で増える():
+	assert_eq(Skills.skill_values("thorn_wall", [], {})["count"], 1)
+	var engineered := [{"type": "flat", "stat": "engineering", "value": Skills.ENGINEERING_PER_WALL * 2 + 1}]
+	assert_eq(Skills.skill_values("thorn_wall", engineered, {})["count"], 3)
+
+
+func test_吹き飛ばしの説明には押す距離を入れる():
+	var farther := [{"type": "skill_mod", "skill": "blast", "mod": "push", "value": 40}]
+	assert_eq(str(Skills.skill_values("blast", farther, {})["push"]), "300")

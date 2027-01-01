@@ -300,15 +300,15 @@ func test_武器は最終的な性能を1つにまとめ足し引きの行や空
 		[{"type": "flat", "stat": "attack", "value": 100}])
 
 	# ナイフ 7 × (1 + 100%) = 14 を2発
-	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "スキル：射撃", "ダメージ：14 × 2（7 + 0.8× ）",
+	assert_eq(tooltip.text, "\n".join(["投げナイフ", "アンコモン　武器", "攻撃：射撃", "ダメージ：14 × 2（7 + 0.8× ）",
 		"射程：260", "ノックバック：3",
 		"  クリティカル率 +5%", "  クリティカルダメージ +50%"]))
 
 
-func test_武器は初期スキルの名前を書く():
+func test_武器は攻撃の型の名前を書く():
 	tooltip.show_item(ItemGenerator.create("mist_dagger", "common"), Equipment.new())
 
-	assert_string_contains(tooltip.text, "スキル：ストライク")
+	assert_string_contains(tooltip.text, "攻撃：ストライク")
 
 
 func test_武器の数字はその武器だけのときより良くなっていれば緑にする():
@@ -328,6 +328,20 @@ func test_比較で横に出す説明にだけ装備中と書く():
 
 	tooltip.show_item(ring, Equipment.new(), [], true)
 	assert_string_contains(tooltip.text, "コモン　指輪　装備中")
+
+
+func test_アイテムの説明の外の右下にだけ操作の案内を出す():
+	var ring := ItemGenerator.create("iron_ring", "common")
+
+	tooltip.show_item(ring, Equipment.new())
+	assert_eq(tooltip.hint, "Shift で比較　Alt で詳細")
+	assert_false(tooltip.text.contains("Shift"), "案内は本文に入れない")
+
+	tooltip.show_item(ring, Equipment.new(), [], true)
+	assert_eq(tooltip.hint, "", "比較で横に出す説明には出さない")
+
+	tooltip.show_node(a, allocation)
+	assert_eq(tooltip.hint, "", "ノードの説明には出さない")
 
 
 func test_武器に付いた体への効果は性能に続けて書く():
@@ -421,7 +435,8 @@ func test_数を強化するスキルは強化した数を出す():
 	tooltip.show_skill("sweep", [{"type": "skill_mod", "skill": "sweep", "mod": "count", "value": 1}], SKILL_WEAPON)
 
 	assert_string_contains(tooltip.text, "近い敵%d体" % (Skills.SWEEP_COUNT + 1))
-	assert_string_contains(tooltip.text, "烙印の敵には 30（30 + 3×", "10 × 3倍")
+	assert_string_contains(tooltip.text, "敵に烙印があるとき：", "条件")
+	assert_string_contains(tooltip.text, "30（30 + 3×", "10 × 3倍")
 
 
 func test_武器の初期スキルの説明はその武器のダメージで計算する():
@@ -433,7 +448,67 @@ func test_武器の初期スキルの説明はその武器のダメージで計�
 
 func test_すべてのスキルに説明の型がある():
 	for skill in Skills.DEFS.keys() + Skills.WEAPON_SKILLS.keys():
-		assert_string_contains(Skills.definition(skill).get("detail", ""), "{damage}", skill)
+		var texts: Array = Skills.cases(skill).map(func(c): return c["detail"])
+		texts.append(Skills.definition(skill).get("detail", ""))
+		assert_string_contains("".join(texts), "{damage}", skill)
+
+
+func test_場合分けのあるスキルは条件と効果を1行ずつ書く():
+	var tooltip: NodeTooltip = autofree(NodeTooltip.new())
+	tooltip.show_skill("potion", [], {})
+
+	var lines := Array(tooltip.text.split("\n").slice(2)).map(func(l: String): return l.strip_edges())
+	assert_eq(lines, ["HPが満タンでないとき：", "HPを %d 回復する" % Skills.POTION_HEAL,
+		"HPが満タンのとき：", "何もしない"])
+	assert_string_contains(tooltip.bbcode, _colored("HPが満タンでないとき：", NodeTooltip.COLOR_CONDITION), "条件は条件の色")
+	assert_ne(NodeTooltip.COLOR_CONDITION, NodeTooltip.COLOR_LABEL, "種類（基本のスキルなど）とは別の色にする")
+	assert_string_contains(tooltip.bbcode, "[indent]HPを %d 回復する[/indent]" % Skills.POTION_HEAL, "効果は条件の下に字下げする")
+	assert_string_contains(tooltip.bbcode, "[indent]何もしない[/indent]")
+
+
+func test_場合分けの前に共通の説明があれば先に書く():
+	tooltip.show_skill("sweep", [], SKILL_WEAPON)
+
+	var lines := Array(tooltip.text.split("\n")).map(func(l: String): return l.strip_edges())
+	assert_eq(lines[2], "近い敵%d体を打つ" % Skills.SWEEP_COUNT)
+	assert_false(tooltip.bbcode.contains("[indent]近い敵"), "共通の説明は字下げしない")
+	assert_eq(lines[3], "敵に烙印がないとき：")
+	assert_eq(lines[5], "敵に烙印があるとき：")
+
+
+func test_射撃の説明はダメージと放つものだけを書き放つものを決めていない武器は弾にする():
+	tooltip.show_skill("shot", [], {"damage": 10.0, "interval": 1.0, "skill": "shot", "scaling": {"ranged_damage": 100}})
+
+	assert_string_contains(tooltip.text, "10（10 + ")
+	assert_string_contains(tooltip.text, "のダメージを与える弾を放つ")
+
+
+func test_武器の攻撃の説明は見出しに武器の名前と武器の攻撃であることを出す():
+	tooltip.show_weapon_attack(ItemGenerator.create("short_bow", "common"), [])
+
+	var lines := tooltip.text.split("\n")
+	assert_eq(lines[0], "短弓")
+	assert_eq(lines[1], "武器の攻撃")
+
+
+func test_武器の攻撃の説明は武器ごとに放つものを書く():
+	var expected := {"short_bow": "矢", "crossbow": "矢", "throwing_knives": "ナイフ", "giant_sling": "石", "wand": "魔弾",
+		"revolver": "弾"}
+	for id in expected:
+		var base := ItemGenerator.find_base(id)
+		tooltip.show_weapon_attack(ItemGenerator.create(id, base["from_rarity"]), [])
+		assert_string_contains(tooltip.text, "のダメージを与える%sを放つ" % expected[id], id)
+
+
+func test_近接の武器の攻撃の説明はその武器の攻撃の型で書く():
+	tooltip.show_weapon_attack(ItemGenerator.create("sword", "common"), [])
+
+	assert_eq(tooltip.text.split("\n")[0], "剣")
+	assert_string_contains(tooltip.text, "射程内の敵すべて")
+
+
+func test_場合分けのないスキルはそのまま1行で書く():
+	assert_eq(Skills.cases("slam"), [])
 
 
 func test_武器のダメージの後ろの括弧に伸びるステータスの割合とアイコンを出す():
@@ -456,11 +531,12 @@ func test_連射の武器はダメージの後ろに連射の数を書く():
 	assert_string_contains(tooltip.text, "ダメージ：%d × 3連射" % ItemGenerator.create("burst_rifle", "common").weapon["damage"])
 
 
-func test_剣はダメージの後ろに2連撃と書く():
+func test_1回だけ打つ剣はダメージの後ろに連撃と書かない():
 	var sword := ItemGenerator.create("sword", "common")
 	tooltip.show_item(sword, Equipment.new())
 
-	assert_string_contains(tooltip.text, "ダメージ：%d × 2連撃（" % sword.weapon["damage"])
+	assert_string_contains(tooltip.text, "ダメージ：%d（" % sword.weapon["damage"])
+	assert_false(tooltip.text.contains("連撃"))
 
 
 func test_貫くたびに弱まる武器は貫通の行に減り方を書く():
@@ -484,3 +560,4 @@ func test_ポーションの説明は基本のスキルと出し回復する量�
 
 	assert_string_contains(tooltip.text, "基本のスキル")
 	assert_string_contains(tooltip.text, "HPを %d 回復する" % Skills.POTION_HEAL)
+	assert_false(tooltip.text.contains("満タンなら"), "場合分けして書くので文の中には書かない")
