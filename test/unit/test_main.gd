@@ -497,6 +497,9 @@ func test_選択肢にカーソルを合わせるとそのスキルの説明が�
 	assert_true(main._tooltip.visible)
 	assert_string_contains(main._tooltip.text, Skills.label("potion"))
 
+	main._skill_picker.option_hovered.emit(Skills.WEAPON)
+	assert_eq(main._tooltip.text.split("\n")[0], main._equipment.get_item("weapon").base_name, "武器の選択肢は武器の名前で出す")
+
 	main._skill_picker.option_hovered.emit("")
 	assert_false(main._tooltip.visible)
 
@@ -546,7 +549,7 @@ func test_戦闘中もスキル列の枠にカーソルを合わせるとスキ�
 
 	bar.slot_hovered.emit(0)
 	assert_true(main._battle_tooltip.visible)
-	assert_string_contains(main._battle_tooltip.text, Skills.label(main._stage_view.stage.skills[0]))
+	assert_eq(main._battle_tooltip.text.split("\n")[0], main._equipment.get_item("weapon").base_name, "武器の枠は武器の名前で出す")
 	bar.slot_hovered.emit(-1)
 	assert_false(main._battle_tooltip.visible)
 	bar.slot_hovered.emit(0)
@@ -566,7 +569,8 @@ func test_スキル列の枠と武器の初期スキルにカーソルを合わ�
 	assert_false(main._tooltip.visible)
 
 	main._skill_bar.slot_hovered.emit(0)
-	assert_string_contains(main._tooltip.text, Skills.label(main._equipment.weapons()[0].get("skill", "shot")))
+	assert_eq(main._tooltip.text.split("\n")[0], main._equipment.get_item("weapon").base_name, "武器の枠は武器の名前で出す")
+	assert_eq(main._tooltip.text.split("\n")[1], "武器の攻撃")
 	main._skills[3] = ""
 	main._refresh_skills()
 	main._skill_bar.slot_hovered.emit(3)

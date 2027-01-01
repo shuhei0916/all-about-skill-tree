@@ -339,7 +339,7 @@ func _on_skill_option_hovered(option: String) -> void:
 	if option == "":
 		_hide_tooltip()
 		return
-	_show_skill_tooltip(_resolve_skill(option), _first_weapon(), _skill_picker.get_global_rect())
+	_show_skill_tooltip(_resolve_skill(option), option == Skills.WEAPON, _skill_picker.get_global_rect())
 
 
 ## スキル列の枠どうしをドラッグすると入れ替える。武器の枠も動かせる。
@@ -359,9 +359,8 @@ func _on_skill_slot_hovered(index: int) -> void:
 	if entry["skill"] == "":
 		_hide_tooltip()
 		return
-	var weapon := _first_weapon()
 	var rect := _skill_bar.slot_rects()[index]
-	_show_skill_tooltip(entry["skill"], weapon, Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
+	_show_skill_tooltip(entry["skill"], entry["weapon"], Rect2(_skill_bar.get_global_rect().position + rect.position, rect.size))
 
 
 ## ランの始めのスキル列（射撃とポーションの交互）
@@ -762,11 +761,15 @@ func _on_item_hovered(item: Item) -> void:
 
 
 ## スキルバーの枠にカーソルを合わせたときに、skill の説明を枠（rect、画面の座標）の上に出す。
-## ダメージは weapon と、ツリー・装備の効果で計算する。
-func _show_skill_tooltip(skill: String, weapon: Dictionary, rect: Rect2, tooltip: NodeTooltip = null) -> void:
+## ダメージは1つ目の武器と、ツリー・装備の効果で計算する。武器の枠（weapon_slot）は、武器の名前で武器の攻撃として出す。
+func _show_skill_tooltip(skill: String, weapon_slot: bool, rect: Rect2, tooltip: NodeTooltip = null) -> void:
 	if tooltip == null:
 		tooltip = _tooltip
-	tooltip.show_skill(skill, _allocation.all_effects(), weapon)
+	var weapon_item := _first_weapon_item()
+	if weapon_slot and weapon_item != null:
+		tooltip.show_weapon_attack(weapon_item, _allocation.all_effects())
+	else:
+		tooltip.show_skill(skill, _allocation.all_effects(), _first_weapon())
 	_anchor = rect
 	_anchor_side = ANCHOR_ABOVE
 	_move_tooltip(tooltip)
@@ -779,13 +782,22 @@ func _on_battle_slot_hovered(index: int) -> void:
 		_battle_tooltip.hide()
 		return
 	var rect := bar.slot_rects()[index]
-	_show_skill_tooltip(bar.entries[index]["skill"], _first_weapon(), Rect2(bar.get_global_rect().position + rect.position, rect.size), _battle_tooltip)
+	_show_skill_tooltip(bar.entries[index]["skill"], bar.entries[index]["weapon"], Rect2(bar.get_global_rect().position + rect.position, rect.size), _battle_tooltip)
 
 
 ## スキル列のスキルのダメージの元になる、1つ目の武器（なければ素手）
 func _first_weapon() -> Dictionary:
-	var weapons: Array = _equipment.weapons()
-	return weapons[0] if not weapons.is_empty() else {}
+	var item := _first_weapon_item()
+	return item.weapon if item != null else {}
+
+
+## 装備している1つ目の武器のアイテム（なければ null）
+func _first_weapon_item() -> Item:
+	for slot in Equipment.SLOTS:
+		var item := _equipment.get_item(slot)
+		if item != null and item.slot == "weapon":
+			return item
+	return null
 
 
 ## 説明と、比較のために横に出した説明をまとめて隠す。

@@ -181,7 +181,7 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 	_header.show()
 	var kind: String = KIND_LABELS["skill"]
 	if Skills.WEAPON_SKILLS.has(skill):
-		kind = "武器の初期スキル"
+		kind = "武器の攻撃"
 	elif Skills.BASIC_SKILLS.has(skill):
 		kind = "基本のスキル"
 	_set_header(Skills.label(skill), Color.WHITE, kind, COLOR_LABEL)
@@ -201,6 +201,12 @@ func show_skill(skill: String, effects: Array, weapon: Dictionary) -> void:
 		lines.append(_paint(case["when"] + "：", COLOR_CONDITION))
 		lines.append("[indent]%s[/indent]" % fill.call(case["detail"]))
 	_show_body(lines)
+
+
+## スキル列の武器の枠の説明。見出しは武器の名前で、説明は武器の攻撃の型（射撃・ストライク・回転斬り）をその武器の値で書く。
+func show_weapon_attack(item: Item, effects: Array) -> void:
+	show_skill(item.weapon.get("skill", "shot"), effects, item.weapon)
+	_title.text = item.base_name
 
 
 ## スキルのダメージ。「20（15.6 + 1.95×[アイコン]）」のように、今のステータスで計算した値と、括弧に計算式（StatInfo.formula）を出す。

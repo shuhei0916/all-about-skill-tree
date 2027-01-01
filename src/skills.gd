@@ -6,12 +6,14 @@ extends RefCounted
 ## スキル列には、敵に状態を「付ける」スキルと、その状態を「使う」スキルがあり、付けた直後に使うと強い。
 ## 状態（スタン・烙印）はすぐに消える（Stage.STATUS_DURATION）ので、付けるスキルの直後に使うスキルを並べるのがよい。
 
-## 武器の初期スキル -> 表示名と、短い説明、強化できる項目。射撃は弾を撃ち、ストライクは射程内の敵をすぐに打つ（弾は出ない）。
+## 武器の攻撃の型 -> 表示名と、短い説明、強化できる項目。射撃は弾を撃ち、ストライクは射程内の敵をすぐに打つ（弾は出ない）。
+## スキル列の武器の枠は「武器の攻撃」として武器の名前で見せ、説明はこの型をその武器の値で書く（左クリックの通常攻撃のような扱い）。
+## 射撃の説明の {noun} は武器の放つもの（武器の noun。なければ弾）。
 ## rhythm は1回撃つ間に攻撃を出す位置（拍。0.75 は付点8分音符のあと）。
 ## スキル列では WEAPON の枠に入り、装備中の武器の初期スキルになる
 const WEAPON_SKILLS := {
 	"shot": {"name": "射撃", "text": "いちばん近い敵に弾を撃つ", "mods": {"percent": "のダメージ"},
-		"detail": "{damage} のダメージを与える矢を放つ"},
+		"detail": "{damage} のダメージを与える{noun}を放つ"},
 	"strike": {"name": "ストライク", "text": "いちばん近い敵を突く", "mods": {"percent": "のダメージ"},
 		"detail": "いちばん近い敵を突いて {damage} のダメージ"},
 	"spin_slash": {"name": "回転斬り", "text": "射程内の敵すべてを薙ぐ", "mods": {"percent": "のダメージ"},
@@ -152,6 +154,8 @@ static func skill_values(skill: String, effects: Array, weapon: Dictionary) -> D
 		return {"heal": POTION_HEAL}
 	var count := int(mod_total(effects, skill, "count"))
 	var values := {"damage": damage_spec(skill, "damage", effects, weapon)}
+	if WEAPON_SKILLS.has(skill):
+		values["noun"] = weapon.get("noun", "弾")
 	match skill:
 		"brand":
 			values["count"] = BRAND_COUNT + count
